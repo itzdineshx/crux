@@ -179,6 +179,10 @@ class ImageAnalysisController(
         if (path == null || question.isBlank() || _isAnswering.value || _isAnalyzing.value) return
 
         val assistantMsgId = UUID.randomUUID().toString()
+        val priorTurns = _followUpMessages.value
+            .filter { it.isComplete && it.text.isNotBlank() }
+            .map { it.isUser to it.text }
+
         _followUpMessages.update {
             it + listOf(
                 ChatMessage(id = UUID.randomUUID().toString(), isUser = true, text = question.trim(), timestamp = "Just now"),
@@ -200,7 +204,7 @@ class ImageAnalysisController(
                     }
                 }
                 var lastEmit = 0L
-                orchestrator.streamImageFollowUp(path, question, priorSummary).collect { token ->
+                orchestrator.streamImageFollowUp(path, question, priorSummary, priorTurns).collect { token ->
                     buffer.append(token)
                     val now = System.currentTimeMillis()
                     if (now - lastEmit >= 60) {
@@ -217,6 +221,22 @@ class ImageAnalysisController(
                 _isAnswering.value = false
             }
         }
+    }
+
+    fun extractTextPreset() {
+        askFollowUp("Extract all legible text, serial numbers, labels, tables, and specifications visible in this image verbatim. Format in Markdown.")
+    }
+
+    fun checkForDamagePreset() {
+        askFollowUp("Inspect this image closely for any physical damage, wear, burn marks, discoloration, leaks, loose connections, or irregularities. Report observations.")
+    }
+
+    fun explainDiagramPreset() {
+        askFollowUp("Explain the diagram, schematic, flowchart, or visual layout in this image step-by-step. What are the key components and their interactions?")
+    }
+
+    fun maintenanceTipsPreset() {
+        askFollowUp("What practical maintenance, inspection, or care procedures apply to what is shown in this image?")
     }
 
     private fun updateAssistantFollowUp(id: String, text: String, isComplete: Boolean) {

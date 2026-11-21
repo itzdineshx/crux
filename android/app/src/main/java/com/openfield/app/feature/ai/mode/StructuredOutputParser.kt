@@ -477,4 +477,62 @@ object StructuredOutputParser {
             suggestedCategory = category
         )
     }
+
+    // =================================================================
+    // Diagnostic Step Photo Inspection
+    // =================================================================
+
+    fun parseStepImageInspection(raw: String, validOptionIds: List<String>): StepImageInspection {
+        var recOption: String? = null
+        var observation = ""
+        var caution: String? = null
+
+        val lines = raw.lines().map { it.trim() }
+        for (line in lines) {
+            when {
+                line.startsWith("RECOMMENDED_OPTION:", ignoreCase = true) -> {
+                    val rawOption = line.substringAfter(":").trim().uppercase()
+                    val letter = Regex("[A-Z]").find(rawOption)?.value
+                    if (letter != null && (validOptionIds.isEmpty() || validOptionIds.contains(letter))) {
+                        recOption = letter
+                    }
+                }
+                line.startsWith("OBSERVATION:", ignoreCase = true) -> {
+                    observation = line.substringAfter(":").trim()
+                }
+                line.startsWith("CAUTION:", ignoreCase = true) -> {
+                    val c = line.substringAfter(":").trim()
+                    if (!c.equals("None", ignoreCase = true) && c.isNotBlank()) {
+                        caution = c
+                    }
+                }
+            }
+        }
+
+        if (observation.isBlank()) {
+            val nonKeyLines = lines.filter {
+                !it.startsWith("RECOMMENDED_OPTION:", ignoreCase = true) &&
+                !it.startsWith("CAUTION:", ignoreCase = true) &&
+                it.isNotBlank() &&
+                !it.startsWith("```")
+            }
+            observation = nonKeyLines.joinToString(" ").take(300)
+        }
+
+        if (recOption == null) {
+            for (optId in validOptionIds) {
+                if (Regex("\\bOption\\s+$optId\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw) ||
+                    Regex("\\bRecommend(?:ed)?\\s+(?:Option\\s+)?$optId\\b", RegexOption.IGNORE_CASE).containsMatchIn(raw)) {
+                    recOption = optId
+                    break
+                }
+            }
+        }
+
+        return StepImageInspection(
+            recommendedOptionId = recOption,
+            observation = observation.ifBlank { "Visual inspection completed based on the provided photo." },
+            caution = caution
+        )
+    }
 }

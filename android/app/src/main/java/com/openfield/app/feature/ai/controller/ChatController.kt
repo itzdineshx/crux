@@ -8,6 +8,7 @@ import com.openfield.app.feature.ai.mode.AiOrchestrator
 import com.openfield.app.feature.ai.mode.LearningLevel
 import com.openfield.app.feature.ai.mode.ModeConfigRegistry
 import com.openfield.app.feature.ai.mode.OpenFieldMode
+import com.openfield.app.feature.ai.mode.PromptBuilder
 import com.openfield.app.feature.document.rag.CrossSourceRetriever
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -205,7 +206,12 @@ class ChatController(
                         }
                     }
                     mode.equals("EXPLAIN", ignoreCase = true) || mode.equals("LEARN", ignoreCase = true) -> {
-                        orchestrator.streamLessonGeneration(userPrompt, LearningLevel.BEGINNER)
+                        val lessonPrompt = PromptBuilder.buildChatLessonPrompt(userPrompt)
+                        orchestrator.aiEngine.generateConversationStream(
+                            sessionId,
+                            lessonPrompt,
+                            ModeConfigRegistry.get(OpenFieldMode.LEARN_EXPLAIN).defaultGenConfig
+                        )
                     }
                     mode.equals("SOLVE", ignoreCase = true) || mode.equals("TROUBLESHOOT", ignoreCase = true) -> {
                         val prompt = "You are a stateful diagnostic assistant. Analyze the user's issue and propose the first safe diagnostic step. Include Step Action, Rationale, Expected Observation, and Hazard Warning:\n\n$userPrompt"

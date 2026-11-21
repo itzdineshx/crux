@@ -105,6 +105,9 @@ fun ChatScreen(
 ) {
     val allMessages by repository.messagesBySession.collectAsState()
     val messages = remember(allMessages, sessionId) { allMessages[sessionId] ?: emptyList() }
+    val conversationMode = remember(messages) {
+        messages.lastOrNull { !it.isUser && it.mode != null }?.mode
+    }
     val isGenerating by repository.chatController.isGenerating.collectAsState()
     val savedAnswers by repository.savedAnswers.collectAsState()
     val listState = rememberLazyListState()
@@ -251,6 +254,7 @@ fun ChatScreen(
                 isGenerating = isGenerating,
                 onStopGenerating = { repository.chatController.stopGeneration() },
                 placeholder = "Ask a follow-up, attach photo or pack…",
+                initialMode = conversationMode,
                 onNavigateToStudio = onNavigateToStudio,
                 modifier = Modifier.imePadding()
             )

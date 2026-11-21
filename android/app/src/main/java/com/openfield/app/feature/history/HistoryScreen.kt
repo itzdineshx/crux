@@ -23,8 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -36,6 +38,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,6 +76,8 @@ fun HistoryScreen(
     val sessions by repository.sessions.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
     var sessionToDeleteId by remember { mutableStateOf<String?>(null) }
+    var sessionToRenameId by remember { mutableStateOf<String?>(null) }
+    var renameText by remember { mutableStateOf("") }
 
     val filteredSessions by produceState(initialValue = sessions, key1 = sessions, key2 = searchQuery) {
         value = if (searchQuery.isBlank()) {
@@ -163,7 +168,8 @@ fun HistoryScreen(
                         ChatSessionCard(
                             session = session,
                             onClick = { onNavigateToChat(session.id) },
-                            onDelete = { sessionToDeleteId = session.id }
+                            onDelete = { sessionToDeleteId = session.id },
+                            onRename = { sessionToRenameId = session.id; renameText = session.title }
                         )
                     }
 
@@ -187,6 +193,34 @@ fun HistoryScreen(
         },
         onDismiss = { sessionToDeleteId = null }
     )
+
+    if (sessionToRenameId != null) {
+        AlertDialog(
+            onDismissRequest = { sessionToRenameId = null },
+            title = { Text("Rename Conversation") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        sessionToRenameId?.let { repository.renameSession(it, renameText) }
+                        sessionToRenameId = null
+                    },
+                    enabled = renameText.isNotBlank()
+                ) { Text("Rename") }
+            },
+            dismissButton = {
+                TextButton(onClick = { sessionToRenameId = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -194,6 +228,7 @@ fun ChatSessionCard(
     session: ChatSession,
     onClick: () -> Unit,
     onDelete: () -> Unit,
+    onRename: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -277,6 +312,18 @@ fun ChatSessionCard(
             }
 
             IconButton(
+                onClick = onRename,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Rename",
+                    tint = OpenFieldSecondaryText.copy(alpha = 0.5f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            IconButton(
                 onClick = onDelete,
                 modifier = Modifier.size(32.dp)
             ) {
@@ -290,4 +337,3 @@ fun ChatSessionCard(
         }
     }
 }
-

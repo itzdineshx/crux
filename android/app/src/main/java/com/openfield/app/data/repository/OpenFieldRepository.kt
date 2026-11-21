@@ -627,6 +627,14 @@ class OpenFieldRepository(
         }
     }
 
+    fun renameSession(sessionId: String, newTitle: String) {
+        if (newTitle.isBlank()) return
+        scope.launch {
+            val entity = database.chatDao().getSession(sessionId) ?: return@launch
+            database.chatDao().updateSession(entity.copy(title = newTitle.trim()))
+        }
+    }
+
     fun clearSessionMessages(sessionId: String) {
         scope.launch {
             database.chatDao().deleteMessagesForSession(sessionId)

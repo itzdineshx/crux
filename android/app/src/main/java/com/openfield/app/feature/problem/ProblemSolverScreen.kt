@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -67,11 +69,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.openfield.app.core.components.AnswerOptionRow
 import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.GeneratingCard
@@ -102,6 +107,7 @@ import com.openfield.app.data.repository.OpenFieldRepository
 import com.openfield.app.feature.ai.controller.TroubleshootingUiState
 import com.openfield.app.feature.ai.mode.DiagnosticAssessment
 import com.openfield.app.feature.ai.mode.DiagnosticStepHistory
+import com.openfield.app.feature.ai.mode.StepImageInspection
 import com.openfield.app.feature.voice.SpeechSynthesisManager
 
 private val exampleProblems = listOf(
@@ -138,6 +144,39 @@ fun ProblemSolverScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) controller.setImage(context, uri)
+    }
+
+    var stepCameraPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    val stepTakePhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success: Boolean ->
+        if (success && stepCameraPhotoUri != null) {
+            controller.attachStepImage(context, stepCameraPhotoUri!!)
+        }
+    }
+    val stepPickImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            controller.attachStepImage(context, uri)
+        }
+    }
+    val onTakeStepPhoto = {
+        try {
+            val photoFile = java.io.File(context.cacheDir, "step_cam_${System.currentTimeMillis()}.jpg")
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                photoFile
+            )
+            stepCameraPhotoUri = uri
+            stepTakePhotoLauncher.launch(uri)
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(context, "Could not open camera: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    val onPickStepPhoto = {
+        stepPickImageLauncher.launch("image/*")
     }
 
     LaunchedEffect(Unit) {
@@ -251,6 +290,12 @@ fun ProblemSolverScreen(
                     assessment = state.assessment,
                     selectedOptionId = state.selectedOptionId,
                     history = history,
+                    stepImageUri = state.stepImageUri,
+                    isInspectingImage = state.isInspectingImage,
+                    imageInspectionResult = state.imageInspectionResult,
+                    onAttachPhoto = onPickStepPhoto,
+                    onTakePhoto = onTakeStepPhoto,
+                    onRemovePhoto = { controller.removeStepImage() },
                     onSelect = { controller.selectOption(it) },
                     onNext = { controller.submitAnswerAndProceed() },
                     onCustomAnswer = { controller.submitCustomAnswer(it) }
@@ -432,6 +477,12 @@ private fun StepContent(
     assessment: DiagnosticAssessment,
     selectedOptionId: String?,
     history: List<DiagnosticStepHistory>,
+    stepImageUri: Uri? = null,
+    isInspectingImage: Boolean = false,
+    imageInspectionResult: StepImageInspection? = null,
+    onAttachPhoto: () -> Unit = {},
+    onTakePhoto: () -> Unit = {},
+    onRemovePhoto: () -> Unit = {},
     onSelect: (String) -> Unit,
     onNext: () -> Unit,
     onCustomAnswer: (String) -> Unit
@@ -468,11 +519,23 @@ private fun StepContent(
             )
         }
 
+        // In-Step Diagnostic Photo Inspection
+        StepPhotoInspectionSection(
+            stepImageUri = stepImageUri,
+            isInspecting = isInspectingImage,
+            inspection = imageInspectionResult,
+            onAttachPhoto = onAttachPhoto,
+            onTakePhoto = onTakePhoto,
+            onRemovePhoto = onRemovePhoto
+        )
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             assessment.options.forEach { option ->
+                val isRecommended = imageInspectionResult?.recommendedOptionId == option.id
                 AnswerOptionRow(
                     text = option.text,
                     state = if (!otherSelected && selectedOptionId == option.id) OptionState.SELECTED else OptionState.DEFAULT,
+                    badge = if (isRecommended) "★ Suggested from photo" else null,
                     onClick = {
                         otherSelected = false
                         onSelect(option.id)
@@ -507,6 +570,235 @@ private fun StepContent(
         if (history.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             HistoryList(history)
+        }
+    }
+}
+
+@Composable
+private fun StepPhotoInspectionSection(
+    stepImageUri: Uri?,
+    isInspecting: Boolean,
+    inspection: StepImageInspection?,
+    onAttachPhoto: () -> Unit,
+    onTakePhoto: () -> Unit,
+    onRemovePhoto: () -> Unit
+) {
+    if (stepImageUri == null) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = OpenFieldPrimaryBlueLight.copy(alpha = 0.45f),
+            border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhotoCamera,
+                        contentDescription = null,
+                        tint = OpenFieldPrimaryBlue,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Inspect component with photo",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                        )
+                        Text(
+                            text = "Gemma will inspect the photo and suggest an option",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = OpenFieldSecondaryText)
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = OpenFieldBackground,
+                        border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onTakePhoto)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.PhotoCamera, contentDescription = "Camera", tint = OpenFieldPrimaryBlue, modifier = Modifier.size(13.dp))
+                            Text("Camera", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = OpenFieldBackground,
+                        border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onAttachPhoto)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Gallery", tint = OpenFieldPrimaryBlue, modifier = Modifier.size(13.dp))
+                            Text("Gallery", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = OpenFieldBackground,
+            border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current).data(stepImageUri).crossfade(true).build(),
+                                contentDescription = "Step photo inspection",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isInspecting) OpenFieldPrimaryBlue else OpenFieldSuccess)
+                                )
+                                Text(
+                                    text = if (isInspecting) "Inspecting Component…" else "Visual Inspection Complete",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isInspecting) OpenFieldPrimaryBlue else OpenFieldSuccess,
+                                        fontSize = 11.5.sp
+                                    )
+                                )
+                            }
+                            Text(
+                                text = if (isInspecting) "Analyzing physical condition with on-device vision" else "Inspection grounded on this photo",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, color = OpenFieldSecondaryText)
+                            )
+                        }
+                    }
+
+                    IconButton(onClick = onRemovePhoto, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Remove photo", tint = OpenFieldError, modifier = Modifier.size(18.dp))
+                    }
+                }
+
+                if (isInspecting) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            color = OpenFieldPrimaryBlue,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Gemma is visually evaluating this check...",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                color = OpenFieldPrimaryBlue,
+                                fontWeight = FontWeight.Medium
+                            )
+                        )
+                    }
+                } else if (inspection != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = OpenFieldPrimaryBlueLight,
+                        border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "GEMMA OBSERVATION",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = OpenFieldPrimaryBlue,
+                                        fontSize = 10.5.sp,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                )
+                                if (inspection.recommendedOptionId != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = OpenFieldPrimaryBlue,
+                                        modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                                    ) {
+                                        Text(
+                                            text = "Suggested: Option ${inspection.recommendedOptionId}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.5.sp
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = inspection.observation,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 17.sp,
+                                    color = OpenFieldNavyText
+                                )
+                            )
+                            if (inspection.caution != null) {
+                                Text(
+                                    text = "Caution: ${inspection.caution}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.5.sp,
+                                        color = OpenFieldError,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

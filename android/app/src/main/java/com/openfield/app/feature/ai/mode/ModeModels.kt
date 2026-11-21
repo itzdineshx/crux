@@ -16,6 +16,12 @@ data class DiagnosticStepHistory(
     val selectedOptionText: String
 )
 
+data class StepImageInspection(
+    val recommendedOptionId: String?,
+    val observation: String,
+    val caution: String? = null
+)
+
 data class DiagnosticAssessment(
     val category: String,
     val safetyNotice: String? = null,

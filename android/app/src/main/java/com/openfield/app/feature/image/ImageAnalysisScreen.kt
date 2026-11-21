@@ -315,12 +315,30 @@ fun ImageAnalysisScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    SectionTitle("Quick Visual Inquiries")
+                    SuggestionChips(
+                        suggestions = listOf(
+                            "Extract text / OCR",
+                            "Check for damage",
+                            "Explain diagram",
+                            "Maintenance tips"
+                        ),
+                        onClick = { chip ->
+                            when (chip) {
+                                "Extract text / OCR" -> controller.extractTextPreset()
+                                "Check for damage" -> controller.checkForDamagePreset()
+                                "Explain diagram" -> controller.explainDiagramPreset()
+                                "Maintenance tips" -> controller.maintenanceTipsPreset()
+                                else -> controller.askFollowUp(chip)
+                            }
+                        }
+                    )
                 }
             }
 
             if (followUps.isNotEmpty()) {
-                SectionTitle("Follow-up questions")
-                Column {
+                SectionTitle("Visual Conversation (${(followUps.size + 1) / 2} exchanges)")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     followUps.forEach { msg ->
                         ChatMessageBubble(isUser = msg.isUser, message = msg.text, isComplete = msg.isComplete)
                     }

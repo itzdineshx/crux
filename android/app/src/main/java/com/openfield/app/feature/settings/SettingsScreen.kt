@@ -26,7 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
@@ -43,6 +45,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -69,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ScreenTopBar
 import com.openfield.app.core.theme.CardShape
+import com.openfield.app.feature.ai.memory.MemoryCategory
 import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
 import com.openfield.app.core.theme.OpenFieldNavyText
@@ -104,6 +108,10 @@ fun SettingsScreen(
     var showMemoryDialog by remember { mutableStateOf(false) }
     var showClearAllDataDialog by remember { mutableStateOf(false) }
     var editedMemory by remember(settings.userCustomMemory) { mutableStateOf(settings.userCustomMemory) }
+    val structuredMemories by repository.localMemoryManager.memories.collectAsState()
+    var showAddMemoryDialog by remember { mutableStateOf(false) }
+    var newMemoryText by remember { mutableStateOf("") }
+    var selectedMemoryCategory by remember { mutableStateOf(MemoryCategory.PREFERENCES) }
 
     val scope = rememberCoroutineScope()
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -312,6 +320,88 @@ fun SettingsScreen(
                 }
             }
 
+            // Smart Memory card
+            if (structuredMemories.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = OpenFieldPrimaryBlue.copy(alpha = 0.05f),
+                    border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.18f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Smart Memory · ${structuredMemories.size} item${if (structuredMemories.size != 1) "s" else ""}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = OpenFieldPrimaryBlue,
+                                    fontSize = 11.sp
+                                )
+                            )
+                            TextButton(
+                                onClick = { repository.localMemoryManager.clearAll() },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                            ) {
+                                Text("Clear all", style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFFD32F2F), fontSize = 10.sp))
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        structuredMemories.forEach { mem ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = OpenFieldPrimaryBlue.copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = mem.category.displayName,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = OpenFieldPrimaryBlue,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(7.dp))
+                                Text(
+                                    text = mem.content,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = OpenFieldNavyText,
+                                        fontSize = 12.sp
+                                    ),
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                IconButton(
+                                    onClick = { repository.localMemoryManager.deleteMemory(mem.id) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove", tint = OpenFieldSecondaryText.copy(alpha = 0.5f), modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            TextButton(
+                onClick = { newMemoryText = ""; selectedMemoryCategory = MemoryCategory.PREFERENCES; showAddMemoryDialog = true },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = OpenFieldPrimaryBlue, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.width(3.dp))
+                Text("Add memory", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldPrimaryBlue, fontWeight = FontWeight.SemiBold, fontSize = 11.sp))
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
             // ── STORAGE ────────────────────────────────────────────────────
@@ -471,6 +561,66 @@ fun SettingsScreen(
                     }) {
                         Text("Clear All", color = Color(0xFFD32F2F))
                     }
+                },
+                shape = RoundedCornerShape(16.dp),
+                containerColor = OpenFieldBackground
+            )
+        }
+
+        if (showAddMemoryDialog) {
+            AlertDialog(
+                onDismissRequest = { showAddMemoryDialog = false },
+                title = { Text("Add Memory", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = OpenFieldNavyText)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Choose a category:", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontWeight = FontWeight.SemiBold))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MemoryCategory.entries.forEach { cat ->
+                                val isSelected = selectedMemoryCategory == cat
+                                Surface(
+                                    onClick = { selectedMemoryCategory = cat },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldSecondaryBackground,
+                                    border = BorderStroke(1.dp, if (isSelected) OpenFieldPrimaryBlue else OpenFieldCardBorder),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = cat.displayName.substringBefore(" "),
+                                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = if (isSelected) Color.White else OpenFieldNavyText,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 10.sp
+                                        ),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = newMemoryText,
+                            onValueChange = { newMemoryText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text(selectedMemoryCategory.description, fontSize = 11.sp) },
+                            minLines = 2,
+                            maxLines = 4
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            if (newMemoryText.isNotBlank()) {
+                                repository.localMemoryManager.addMemory(selectedMemoryCategory, newMemoryText)
+                                showAddMemoryDialog = false
+                                Toast.makeText(context, "Memory saved", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        enabled = newMemoryText.isNotBlank()
+                    ) { Text("Save", color = OpenFieldPrimaryBlue, fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showAddMemoryDialog = false }) { Text("Cancel") }
                 },
                 shape = RoundedCornerShape(16.dp),
                 containerColor = OpenFieldBackground

@@ -93,12 +93,56 @@ Describe what is visible in the image. Organize your response into the following
 """.trimIndent()
     }
 
-    fun buildImageFollowUpPrompt(userQuestion: String, priorSummary: String?): String {
-        val context = if (!priorSummary.isNullOrBlank()) {
-            "Prior image analysis summary:\n$priorSummary\n\n"
+    fun buildImageFollowUpPrompt(
+        userQuestion: String,
+        priorSummary: String?,
+        conversationHistory: List<Pair<Boolean, String>> = emptyList()
+    ): String {
+        val summaryContext = if (!priorSummary.isNullOrBlank()) {
+            "[Visual Context & Initial Analysis]:\n$priorSummary\n\n"
         } else ""
 
-        return "${context}User's follow-up question about this image: $userQuestion\n\nAnswer directly and clearly based on the visual content of the image."
+        val historyBlock = if (conversationHistory.isNotEmpty()) {
+            val compacted = ContextWindowOptimizer.compactConversationHistory(conversationHistory, maxHistoryTokens = 1500)
+            val historyBuilder = StringBuilder("[Prior Visual Conversation History]:\n")
+            for ((isUser, text) in compacted) {
+                val role = if (isUser) "User" else "Assistant"
+                historyBuilder.append("$role: ${text.trim()}\n")
+            }
+            historyBuilder.append("\n")
+            historyBuilder.toString()
+        } else ""
+
+        return """
+${summaryContext}${historyBlock}[User's Current Question]:
+$userQuestion
+
+INSTRUCTION:
+Answer directly and clearly based on the visual features of the image and the dialogue context above. Maintain persistent visual grounding.
+""".trimIndent()
+    }
+
+    fun buildStepPhotoInspectionPrompt(assessment: DiagnosticAssessment): String {
+        val optionsText = assessment.options.joinToString("\n") { "Option ${it.id}: ${it.text}" }
+        val explanationText = if (!assessment.explanation.isNullOrBlank()) "\nContext: ${assessment.explanation}" else ""
+
+        return """
+You are an expert diagnostic technician inspecting a physical photograph of a component/equipment.
+Diagnostic Check: "${assessment.question}"$explanationText
+
+Possible Observation Options:
+$optionsText
+
+Inspect the physical photo carefully.
+1. Determine what is visibly observable (e.g. burn marks, discoloration, corrosion, leak, mechanical damage, alignment, LED indicator state, loose wiring).
+2. Recommend which of the options (${assessment.options.map { it.id }.joinToString(", ")}) matches the observed visual evidence. If unclear, recommend the option closest to the visible symptoms.
+3. Note any immediate safety cautions or wear observations.
+
+OUTPUT FORMAT:
+RECOMMENDED_OPTION: <Single Option Letter, e.g. A, B, or C>
+OBSERVATION: <1-2 clear, factual sentences describing what is visible in the photo>
+CAUTION: <Safety notice or wear caveat if visible, else None>
+""".trimIndent()
     }
 
     fun buildDocumentQaPrompt(
@@ -542,4 +586,51 @@ REVISED CONTENT:
 (Provide only the revised content without introductory or concluding conversational text)
 """.trimIndent()
     }
+
+    /**
+     * Chat-inline lesson prompt. Generates clean markdown with an optional Mermaid diagram
+     * (for process/sequence topics) plus a QUIZ block compatible with parseLessonQuiz().
+     */
+    fun buildChatLessonPrompt(topic: String): String = """
+You are a clear, engaging tutor. Create a focused lesson about: "$topic"
+
+Write clean MARKDOWN. Use ## for section headers and **bold** for key terms.
+
+Required structure — follow it exactly:
+
+## [Short title for "$topic"]
+[2-3 sentence overview: what it is and why it matters]
+
+## Key Concepts
+- **[Term 1]:** [brief definition]
+- **[Term 2]:** [brief definition]
+- **[Term 3]:** [brief definition]
+
+## How It Works
+[If "$topic" involves a clear process, sequence, or cycle, include exactly one Mermaid diagram:]
+```mermaid
+flowchart LR
+    A[Step one] --> B[Step two] --> C[Result]
+```
+[Then 1-2 short paragraphs explaining the mechanism. If the topic has no process, skip the diagram entirely.]
+
+## Real-World Example
+[One concrete, relatable everyday analogy or example]
+
+---
+QUIZ: [Multiple-choice question that tests genuine understanding of "$topic"]
+A) [option]
+B) [option]
+C) [option]
+D) [option]
+ANSWER: [correct letter A/B/C/D]
+WHY: [one sentence explaining why that answer is correct]
+---
+
+Rules:
+- Include the Mermaid diagram ONLY if the topic has a clear step-by-step process or cycle.
+- Keep the entire response under 420 words.
+- Use accurate, well-known facts only.
+- Never add commentary outside this structure.
+""".trimIndent()
 }

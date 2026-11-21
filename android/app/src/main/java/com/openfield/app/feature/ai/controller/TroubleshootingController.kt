@@ -8,6 +8,7 @@ import com.openfield.app.feature.ai.mode.AiOrchestrator
 import com.openfield.app.feature.ai.mode.DiagnosticAssessment
 import com.openfield.app.feature.ai.mode.DiagnosticOption
 import com.openfield.app.feature.ai.mode.DiagnosticStepHistory
+import com.openfield.app.feature.ai.mode.StepImageInspection
 import com.openfield.app.feature.ai.mode.StructuredOutputParser
 import com.openfield.app.feature.ai.mode.ValidationResult
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +29,10 @@ sealed interface TroubleshootingUiState {
     data class Generating(val stepMessage: String) : TroubleshootingUiState
     data class DiagnosticStep(
         val assessment: DiagnosticAssessment,
-        val selectedOptionId: String? = null
+        val selectedOptionId: String? = null,
+        val stepImageUri: Uri? = null,
+        val isInspectingImage: Boolean = false,
+        val imageInspectionResult: StepImageInspection? = null
     ) : TroubleshootingUiState
     data class Resolution(
         val assessment: DiagnosticAssessment,
@@ -177,6 +181,63 @@ class TroubleshootingController(
         }
     }
 
+    fun attachStepImage(context: Context, uri: Uri) {
+        val current = _uiState.value as? TroubleshootingUiState.DiagnosticStep ?: return
+        _uiState.value = current.copy(
+            stepImageUri = uri,
+            isInspectingImage = true,
+            imageInspectionResult = null
+        )
+
+        scope.launch(Dispatchers.IO) {
+            try {
+                val tempFile = File(context.cacheDir, "step_inspect_${System.currentTimeMillis()}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(tempFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                val tempPath = tempFile.absolutePath
+
+                val inspection = orchestrator.executeStepPhotoInspection(tempPath, current.assessment)
+                val updatedState = _uiState.value as? TroubleshootingUiState.DiagnosticStep
+                if (updatedState != null && updatedState.assessment.currentStepNumber == current.assessment.currentStepNumber) {
+                    val recommended = inspection.recommendedOptionId
+                    val newSelection = if (recommended != null && current.assessment.options.any { it.id == recommended }) {
+                        recommended
+                    } else {
+                        updatedState.selectedOptionId
+                    }
+                    _uiState.value = updatedState.copy(
+                        isInspectingImage = false,
+                        imageInspectionResult = inspection,
+                        selectedOptionId = newSelection
+                    )
+                }
+            } catch (e: Exception) {
+                val updatedState = _uiState.value as? TroubleshootingUiState.DiagnosticStep
+                if (updatedState != null) {
+                    _uiState.value = updatedState.copy(
+                        isInspectingImage = false,
+                        imageInspectionResult = StepImageInspection(
+                            recommendedOptionId = null,
+                            observation = "Photo attached, but automated inspection could not complete: ${e.message}"
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun removeStepImage() {
+        val current = _uiState.value as? TroubleshootingUiState.DiagnosticStep ?: return
+        _uiState.value = current.copy(
+            stepImageUri = null,
+            isInspectingImage = false,
+            imageInspectionResult = null
+        )
+    }
+
     fun submitAnswerAndProceed() {
         val current = _uiState.value
         if (current is TroubleshootingUiState.DiagnosticStep) {
@@ -184,10 +245,14 @@ class TroubleshootingController(
             val selectedOption = current.assessment.options.find { it.id == selectedId }
             val chosenText = selectedOption?.text ?: selectedId
 
+            val photoObservation = current.imageInspectionResult?.let {
+                if (it.observation.isNotBlank()) " [Visual check: ${it.observation}]" else ""
+            } ?: ""
+
             val historyEntry = DiagnosticStepHistory(
                 stepIndex = current.assessment.currentStepNumber,
                 question = current.assessment.question,
-                selectedOptionText = chosenText
+                selectedOptionText = "$chosenText$photoObservation"
             )
             _history.value = _history.value + historyEntry
 

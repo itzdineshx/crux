@@ -76,10 +76,11 @@ class AiOrchestrator(
         imagePath: String,
         userQuestion: String,
         priorSummary: String?,
+        conversationHistory: List<Pair<Boolean, String>> = emptyList(),
         customConfig: AiGenerationConfig? = null
     ): Flow<String> {
         val config = customConfig ?: ModeConfigRegistry.get(OpenFieldMode.ANALYZE_IMAGE).defaultGenConfig
-        val prompt = PromptBuilder.buildImageFollowUpPrompt(userQuestion, priorSummary)
+        val prompt = PromptBuilder.buildImageFollowUpPrompt(userQuestion, priorSummary, conversationHistory)
         return aiEngine.generateWithImageStream(imagePath, prompt, config)
     }
 
@@ -167,6 +168,36 @@ class AiOrchestrator(
             throw e
         } catch (e: Exception) {
             return ValidationResult.Failure("Diagnostic generation failed: ${e.message}", rawBuffer.toString())
+        }
+    }
+
+    fun streamStepPhotoInspection(
+        imagePath: String,
+        assessment: DiagnosticAssessment,
+        customConfig: AiGenerationConfig? = null
+    ): Flow<String> {
+        val config = customConfig ?: ModeConfigRegistry.get(OpenFieldMode.SOLVE_PROBLEM).defaultGenConfig
+        val prompt = PromptBuilder.buildStepPhotoInspectionPrompt(assessment)
+        return aiEngine.generateWithImageStream(imagePath, prompt, config)
+    }
+
+    suspend fun executeStepPhotoInspection(
+        imagePath: String,
+        assessment: DiagnosticAssessment
+    ): StepImageInspection {
+        val rawBuffer = StringBuilder()
+        try {
+            streamStepPhotoInspection(imagePath, assessment).collect { token ->
+                rawBuffer.append(token)
+            }
+            return StructuredOutputParser.parseStepImageInspection(rawBuffer.toString(), assessment.options.map { it.id })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return StepImageInspection(
+                recommendedOptionId = null,
+                observation = "Could not complete visual inspection: ${e.message}"
+            )
         }
     }
 

@@ -114,6 +114,9 @@ fun HomeScreen(
     val messages = remember(allMessages, activeSessionId) {
         activeSessionId?.let { allMessages[it] } ?: emptyList()
     }
+    val conversationMode = remember(messages) {
+        messages.lastOrNull { !it.isUser && it.mode != null }?.mode
+    }
 
     val isGenerating by repository.chatController.isGenerating.collectAsState()
     val savedAnswers by repository.savedAnswers.collectAsState()
@@ -321,6 +324,7 @@ fun HomeScreen(
                 isGenerating = isGenerating,
                 onStopGenerating = { repository.chatController.stopGeneration() },
                 placeholder = if (messages.isEmpty()) "Ask anything, attach image or pack…" else "Ask a follow-up…",
+                initialMode = conversationMode,
                 onNavigateToStudio = onNavigateToCreateWrite,
                 modifier = Modifier.imePadding()
             )
@@ -357,7 +361,7 @@ fun HomeScreen(
                             sourcePage = msg.sourcePage,
                             isComplete = msg.isComplete,
                             mode = msg.mode,
-                            onFollowUpAction = { actionText -> send(actionText) },
+                            onFollowUpAction = { actionText -> send(actionText, mode = msg.mode ?: conversationMode) },
                             onSpeakClick = if (!msg.isUser && msg.text.isNotBlank()) {
                                 {
                                     if (isSpeaking && currentUtteranceId == msg.id) speechManager.stop()

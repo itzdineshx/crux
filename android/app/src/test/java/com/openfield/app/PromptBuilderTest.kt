@@ -44,6 +44,27 @@ class PromptBuilderTest {
     }
 
     @Test
+    fun buildImageFollowUpPrompt_withMultiTurnConversationHistory_maintainsContext() {
+        val history = listOf(
+            true to "Is this cap margin striate?",
+            false to "Yes, faint radial striations are visible near the margin.",
+            true to "Does it have a ring on the stem?",
+            false to "A distinct white pendulous annulus is visible midway down the stipe."
+        )
+        val prompt = PromptBuilder.buildImageFollowUpPrompt(
+            userQuestion = "Could it be Amanita caesarea instead?",
+            priorSummary = "Subject: Yellow-orange capped mushroom",
+            conversationHistory = history
+        )
+        assertTrue(prompt.contains("Yellow-orange capped mushroom"))
+        assertTrue(prompt.contains("User: Is this cap margin striate?"))
+        assertTrue(prompt.contains("Assistant: Yes, faint radial striations are visible near the margin."))
+        assertTrue(prompt.contains("User: Does it have a ring on the stem?"))
+        assertTrue(prompt.contains("Could it be Amanita caesarea instead?"))
+        assertTrue(prompt.contains("Maintain persistent visual grounding"))
+    }
+
+    @Test
     fun buildDocumentQaPrompt_includesExcerptsAndCitations() {
         val excerpts = listOf(
             1 to "The safety switch is located on the rear panel.",

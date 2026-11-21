@@ -44,8 +44,12 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -639,50 +643,103 @@ private fun TroubleshootResultCard(
     isComplete: Boolean,
     onFollowUpAction: ((String) -> Unit)?
 ) {
+    val step = remember(text) { parseTroubleshootStep(text) }
     val hasHazardWarning = text.contains("hazard", ignoreCase = true) ||
             text.contains("safety", ignoreCase = true) ||
             text.contains("warning", ignoreCase = true) ||
             text.contains("caution", ignoreCase = true)
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        if (hasHazardWarning) {
+        if (step != null) {
+            // Structured diagnostic step view
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = OpenFieldWarningBg,
-                border = BorderStroke(1.dp, OpenFieldWarning.copy(alpha = 0.4f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
+                shape = RoundedCornerShape(6.dp),
+                color = Color(0xFF0D9488).copy(alpha = 0.1f)
             ) {
                 Row(
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = "Safety Alert",
-                        tint = OpenFieldWarning,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Icon(Icons.Default.Build, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(13.dp))
                     Text(
-                        text = "Safety Precaution: Ensure proper safety measures before inspecting components.",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = OpenFieldNavyText,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.5.sp
+                        text = "DIAGNOSTIC STEP",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold, fontSize = 10.5.sp,
+                            color = Color(0xFF0D9488), letterSpacing = 0.5.sp
                         )
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = step.action,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText, fontSize = 14.sp
+                )
+            )
+            if (step.rationale != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Info, contentDescription = null, tint = OpenFieldPrimaryBlue,
+                        modifier = Modifier.size(14.dp).padding(top = 1.dp))
+                    Text(text = step.rationale, style = MaterialTheme.typography.bodySmall.copy(
+                        color = OpenFieldSecondaryText, fontSize = 12.5.sp))
+                }
+            }
+            if (step.expectedObservation != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = OpenFieldPrimaryBlue.copy(alpha = 0.06f),
+                    border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.15f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Default.Visibility, contentDescription = null, tint = OpenFieldPrimaryBlue,
+                            modifier = Modifier.size(14.dp).padding(top = 1.dp))
+                        Text(text = "Expected: ${step.expectedObservation}",
+                            style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldNavyText, fontSize = 12.sp))
+                    }
+                }
+            }
+            if (step.hazardWarning != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = OpenFieldWarningBg,
+                    border = BorderStroke(1.dp, OpenFieldWarning.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = OpenFieldWarning, modifier = Modifier.size(18.dp))
+                        Text(text = step.hazardWarning, style = MaterialTheme.typography.bodySmall.copy(
+                            color = OpenFieldNavyText, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp))
+                    }
+                }
+            }
+        } else {
+            // Fallback: plain markdown with hazard banner
+            if (hasHazardWarning) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = OpenFieldWarningBg,
+                    border = BorderStroke(1.dp, OpenFieldWarning.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                ) {
+                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Warning, contentDescription = "Safety Alert", tint = OpenFieldWarning, modifier = Modifier.size(18.dp))
+                        Text(text = "Safety Precaution: Ensure proper safety measures before inspecting components.",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = OpenFieldNavyText, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp))
+                    }
+                }
+            }
+            MarkdownContent(text = text, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
         }
-
-        MarkdownContent(
-            text = text,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 2.dp)
-        )
 
         if (!isComplete) {
             Spacer(modifier = Modifier.height(4.dp))
@@ -692,9 +749,7 @@ private fun TroubleshootResultCard(
                 Text(
                     text = "Analyzing diagnostic step...",
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 11.sp,
-                        color = OpenFieldPrimaryBlue,
-                        fontWeight = FontWeight.Medium
+                        fontSize = 11.sp, color = OpenFieldPrimaryBlue, fontWeight = FontWeight.Medium
                     )
                 )
             }
@@ -703,34 +758,27 @@ private fun TroubleshootResultCard(
             Text(
                 text = "FEEDBACK OBSERVATION:",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = OpenFieldSecondaryText,
-                    letterSpacing = 0.5.sp
+                    fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    color = OpenFieldSecondaryText, letterSpacing = 0.5.sp
                 )
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ObservationActionButton(
-                    icon = Icons.Default.CheckCircle,
-                    label = "Fixed / Worked",
+                    icon = Icons.Default.CheckCircle, label = "Fixed / Worked",
                     tint = Color(0xFF2E7D32),
                     onClick = { onFollowUpAction("It worked! The issue is resolved.") }
                 )
                 ObservationActionButton(
-                    icon = Icons.Default.Cancel,
-                    label = "Still Broken / Next Step",
+                    icon = Icons.Default.Cancel, label = "Still Broken / Next Step",
                     tint = Color(0xFFC62828),
                     onClick = { onFollowUpAction("I completed this check, but the issue remains. What should I inspect next?") }
                 )
                 ObservationActionButton(
-                    icon = Icons.AutoMirrored.Filled.HelpOutline,
-                    label = "Need Simpler Step",
+                    icon = Icons.AutoMirrored.Filled.HelpOutline, label = "Need Simpler Step",
                     tint = OpenFieldPrimaryBlue,
                     onClick = { onFollowUpAction("Can you explain this step more simply or provide a safer alternative check?") }
                 )
@@ -908,6 +956,27 @@ private fun TutorLessonResultCard(
                                     fontSize = 12.sp
                                 )
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isCorrect) OpenFieldSuccessBg else OpenFieldSecondaryBackground,
+                                border = BorderStroke(1.dp, if (isCorrect) OpenFieldSuccess.copy(alpha = 0.4f) else OpenFieldCardBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isCorrect) "🎯 Quiz Complete · 1/1 Correct" else "📖 Review the lesson above and try again on the next one",
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = if (isCorrect) OpenFieldSuccess else OpenFieldSecondaryText,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -941,6 +1010,11 @@ private fun TutorLessonResultCard(
                         label = "Summarize",
                         onClick = { onFollowUpAction("Summarize the key takeaway of this lesson in 2 bullet points.") }
                     )
+                    HandoffChip(
+                        icon = Icons.AutoMirrored.Filled.ArrowForward,
+                        label = "Next Topic",
+                        onClick = { onFollowUpAction("I understood that. What's the next related concept I should learn?") }
+                    )
                 }
             }
         }
@@ -956,7 +1030,10 @@ private fun WritingStudioResultCard(
     onFollowUpAction: ((String) -> Unit)?
 ) {
     var isRawMode by remember { mutableStateOf(false) }
-    val wordCount = remember(text) { text.split(Regex("\\s+")).count { it.isNotBlank() } }
+    var isEditing by remember { mutableStateOf(false) }
+    var editedText by remember(text) { mutableStateOf(text) }
+    val clipboardManager = LocalClipboardManager.current
+    val wordCount = remember(editedText) { editedText.split(Regex("\\s+")).count { it.isNotBlank() } }
     val readTime = (wordCount / 200).coerceAtLeast(1)
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -994,59 +1071,101 @@ private fun WritingStudioResultCard(
                     }
 
                     Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(OpenFieldSecondaryBackground)
-                            .padding(2.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Surface(
-                            onClick = { isRawMode = false },
-                            shape = RoundedCornerShape(4.dp),
-                            color = if (!isRawMode) OpenFieldBackground else Color.Transparent
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(OpenFieldSecondaryBackground)
+                                .padding(2.dp)
                         ) {
-                            Text(
-                                text = "Preview",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = if (!isRawMode) OpenFieldPrimaryBlue else OpenFieldSecondaryText,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp
+                            Surface(
+                                onClick = { isRawMode = false; isEditing = false },
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (!isRawMode && !isEditing) OpenFieldBackground else Color.Transparent
+                            ) {
+                                Text(
+                                    text = "Preview",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (!isRawMode && !isEditing) OpenFieldPrimaryBlue else OpenFieldSecondaryText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp
+                                    )
                                 )
-                            )
+                            }
+                            Surface(
+                                onClick = { isRawMode = true; isEditing = false },
+                                shape = RoundedCornerShape(4.dp),
+                                color = if (isRawMode) OpenFieldBackground else Color.Transparent
+                            ) {
+                                Text(
+                                    text = "Raw",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (isRawMode) OpenFieldPrimaryBlue else OpenFieldSecondaryText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp
+                                    )
+                                )
+                            }
                         }
                         Surface(
-                            onClick = { isRawMode = true },
-                            shape = RoundedCornerShape(4.dp),
-                            color = if (isRawMode) OpenFieldBackground else Color.Transparent
+                            onClick = { isEditing = !isEditing; if (isEditing) isRawMode = false },
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (isEditing) OpenFieldPrimaryBlue.copy(alpha = 0.12f) else Color.Transparent
                         ) {
-                            Text(
-                                text = "Raw Text",
+                            Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = if (isRawMode) OpenFieldPrimaryBlue else OpenFieldSecondaryText,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp
-                                )
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = null,
+                                    tint = if (isEditing) OpenFieldPrimaryBlue else OpenFieldSecondaryText,
+                                    modifier = Modifier.size(12.dp))
+                                Text("Edit", style = MaterialTheme.typography.labelSmall.copy(
+                                    color = if (isEditing) OpenFieldPrimaryBlue else OpenFieldSecondaryText,
+                                    fontWeight = FontWeight.SemiBold, fontSize = 11.sp))
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                if (isRawMode) {
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            color = OpenFieldNavyText
-                        ),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
-                } else {
-                    MarkdownContent(text = text, modifier = Modifier.fillMaxWidth())
+                when {
+                    isEditing -> {
+                        BasicTextField(
+                            value = editedText,
+                            onValueChange = { editedText = it },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
+                            textStyle = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp,
+                                color = OpenFieldNavyText
+                            ),
+                            cursorBrush = SolidColor(OpenFieldPrimaryBlue),
+                            decorationBox = { innerTextField ->
+                                Box(modifier = Modifier.padding(4.dp)) { innerTextField() }
+                            }
+                        )
+                    }
+                    isRawMode -> {
+                        Text(
+                            text = editedText,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                                color = OpenFieldNavyText
+                            ),
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
+                    else -> {
+                        MarkdownContent(text = editedText, modifier = Modifier.fillMaxWidth())
+                    }
                 }
             }
         }
@@ -1073,7 +1192,11 @@ private fun WritingStudioResultCard(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HandoffChip(icon = Icons.Default.ContentCopy, label = "Copy Draft", onClick = onCopyClick)
+                HandoffChip(
+                    icon = Icons.Default.ContentCopy,
+                    label = "Copy Draft",
+                    onClick = { clipboardManager.setText(AnnotatedString(editedText)) }
+                )
                 if (onSaveClick != null) {
                     HandoffChip(icon = Icons.Default.Bookmark, label = "Save to Library", onClick = onSaveClick)
                 }
@@ -1218,6 +1341,39 @@ private fun parseLessonQuiz(text: String): ParsedQuiz? {
 
     if (options.isEmpty()) return null
     return ParsedQuiz(question, options, answerLetter, whyText)
+}
+
+private data class TroubleshootStep(
+    val action: String,
+    val rationale: String?,
+    val expectedObservation: String?,
+    val hazardWarning: String?
+)
+
+private fun parseTroubleshootStep(text: String): TroubleshootStep? {
+    val lines = text.lines()
+    var action: String? = null
+    var rationale: String? = null
+    var observation: String? = null
+    var hazard: String? = null
+    for (line in lines) {
+        val t = line.trim()
+        when {
+            t.startsWith("Step Action:", ignoreCase = true) ->
+                action = t.removePrefix("Step Action:").trim().ifBlank { null }
+            t.startsWith("Action:", ignoreCase = true) && action == null ->
+                action = t.removePrefix("Action:").trim().ifBlank { null }
+            t.startsWith("Rationale:", ignoreCase = true) ->
+                rationale = t.removePrefix("Rationale:").trim().ifBlank { null }
+            t.startsWith("Expected Observation:", ignoreCase = true) ->
+                observation = t.removePrefix("Expected Observation:").trim().ifBlank { null }
+            t.startsWith("Hazard Warning:", ignoreCase = true) ->
+                hazard = t.removePrefix("Hazard Warning:").trim().ifBlank { null }
+            t.startsWith("⚠️") ->
+                if (hazard == null) hazard = t.removePrefix("⚠️").trim().ifBlank { null }
+        }
+    }
+    return if (action != null) TroubleshootStep(action, rationale, observation, hazard) else null
 }
 
 private fun detectModeFromContent(text: String, imageUri: Any?, sourcePage: String?): String? {

@@ -188,6 +188,7 @@ fun AnswerOptionRow(
     state: OptionState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    badge: String? = null,
     enabled: Boolean = true
 ) {
     val (border, bg, mark) = when (state) {
@@ -239,6 +240,24 @@ fun AnswerOptionRow(
                 ),
                 modifier = Modifier.weight(1f)
             )
+            if (badge != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = OpenFieldPrimaryBlue.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OpenFieldPrimaryBlue
+                        ),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+            }
         }
     }
 }

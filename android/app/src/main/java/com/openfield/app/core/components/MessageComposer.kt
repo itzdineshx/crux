@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.openfield.app.feature.ai.IntentDetector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -497,6 +498,55 @@ fun UnifiedOmnibar(
                 .padding(horizontal = 14.dp, vertical = 8.dp)
                 .fillMaxWidth()
         ) {
+            // Intent suggestion chip — shown when typing and no mode is manually set
+            val suggestedMode = if (activeMode == null && value.length >= 6) IntentDetector.detect(value) else null
+            if (suggestedMode != null) {
+                val (suggIcon, suggLabel) = when (suggestedMode.uppercase()) {
+                    "EXPLAIN" -> Icons.Default.Lightbulb to "Learn mode suggested"
+                    "SOLVE" -> Icons.Default.Build to "Troubleshoot mode"
+                    "WRITE" -> Icons.Default.EditNote to "Write mode"
+                    "SUMMARIZE" -> Icons.Default.Description to "Summarize mode"
+                    "TRANSLATE" -> Icons.Default.Translate to "Translate mode"
+                    else -> Icons.Default.AutoAwesome to "${suggestedMode} mode"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.Start
+                ) {
+                    Surface(
+                        onClick = { activeMode = suggestedMode },
+                        shape = RoundedCornerShape(16.dp),
+                        color = OpenFieldPrimaryBlue.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(suggIcon, contentDescription = null, tint = OpenFieldPrimaryBlue, modifier = Modifier.size(13.dp))
+                            Text(
+                                text = suggLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = OpenFieldPrimaryBlue,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                    fontSize = 11.5.sp
+                                )
+                            )
+                            Text(
+                                text = "· tap to apply",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = OpenFieldPrimaryBlue.copy(alpha = 0.6f),
+                                    fontSize = 11.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
             // Dynamic Scope & Attachment Tray
             val hasActivePills = attachedImageUri != null || activeScopeId != null || activeMode != null
             if (hasActivePills) {
@@ -825,6 +875,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.AutoAwesome,
                     title = "Ask AI",
                     subtitle = "General chat",
+                    accentColor = Color(0xFF3B82F6),
                     modifier = Modifier.weight(1f),
                     onClick = { onSelectMode(null) }
                 )
@@ -832,6 +883,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.CameraAlt,
                     title = "Vision",
                     subtitle = "Analyze image",
+                    accentColor = Color(0xFF06B6D4),
                     modifier = Modifier.weight(1f),
                     onClick = {
                         onSelectMode("IMAGE")
@@ -842,6 +894,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.Description,
                     title = "Document",
                     subtitle = "Ground in PDF",
+                    accentColor = Color(0xFFF59E0B),
                     modifier = Modifier.weight(1f),
                     onClick = {
                         onSelectMode("DOCUMENT")
@@ -858,6 +911,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.Build,
                     title = "Troubleshoot",
                     subtitle = "Solve a problem",
+                    accentColor = Color(0xFFF97316),
                     modifier = Modifier.weight(1f),
                     onClick = { onSelectMode("SOLVE") }
                 )
@@ -865,6 +919,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.Lightbulb,
                     title = "Learn",
                     subtitle = "Tutor & quiz",
+                    accentColor = Color(0xFF10B981),
                     modifier = Modifier.weight(1f),
                     onClick = { onSelectMode("EXPLAIN") }
                 )
@@ -872,6 +927,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.EditNote,
                     title = "Write",
                     subtitle = "Studio draft",
+                    accentColor = Color(0xFF8B5CF6),
                     modifier = Modifier.weight(1f),
                     onClick = { onSelectMode("WRITE") }
                 )
@@ -922,6 +978,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.CameraAlt,
                     title = "Snap Photo",
                     subtitle = "Open camera",
+                    accentColor = Color(0xFF3B82F6),
                     modifier = Modifier.weight(1f),
                     onClick = onPickCamera
                 )
@@ -929,6 +986,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.Description,
                     title = "Summarize",
                     subtitle = "Key takeaways",
+                    accentColor = Color(0xFF14B8A6),
                     modifier = Modifier.weight(1f),
                     onClick = { onSelectMode("SUMMARIZE") }
                 )
@@ -936,6 +994,7 @@ fun OmnibarCapabilitySheet(
                     icon = Icons.Default.Translate,
                     title = "Translate",
                     subtitle = "Multi-lingual",
+                    accentColor = Color(0xFFEC4899),
                     modifier = Modifier.weight(1f),
                     onClick = { onSelectMode("TRANSLATE") }
                 )
@@ -1012,21 +1071,30 @@ private fun OmnibarGridAction(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    accentColor: Color = OpenFieldPrimaryBlue,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = OpenFieldSecondaryBackground,
-        border = BorderStroke(1.dp, OpenFieldCardBorder),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.18f)),
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(12.dp),
             horizontalAlignment = Alignment.Start
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = OpenFieldPrimaryBlue, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(accentColor.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(20.dp))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium.copy(
