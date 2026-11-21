@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.CruxLogo
 import com.openfield.app.core.components.PrimaryButton
-import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldMutedText
 import com.openfield.app.core.theme.OpenFieldNavyText
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
@@ -47,7 +46,6 @@ fun SplashScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(OpenFieldBackground)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -59,10 +57,11 @@ fun SplashScreen(
         ) {
             Spacer(modifier = Modifier.weight(1f))
 
-            // Centered CRUX Emblem — Pure PNG, no background box
+            // Centered CRUX Emblem — light logo, transparent background
             CruxLogo(
-                size = 112.dp,
-                showText = false
+                size = 120.dp,
+                showText = false,
+                forceLightMode = true
             )
 
             Spacer(modifier = Modifier.height(26.dp))
