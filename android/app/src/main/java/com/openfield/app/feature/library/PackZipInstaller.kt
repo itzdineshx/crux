@@ -51,7 +51,15 @@ class PackZipInstaller(
             val byteStream = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             var bytesRead: Int
+            var totalRead = 0L
+            val MAX_ARCHIVE_SIZE = 50 * 1024 * 1024L // 50 MB limit
             while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                totalRead += bytesRead
+                if (totalRead > MAX_ARCHIVE_SIZE) {
+                    return@withContext Result.failure(
+                        SecurityException("Security violation: Archive exceeds maximum allowable size of 50 MB")
+                    )
+                }
                 byteStream.write(buffer, 0, bytesRead)
             }
             val zipBytes = byteStream.toByteArray()
@@ -71,6 +79,8 @@ class PackZipInstaller(
             var manifestJsonStr: String? = null
             var articlesJsonStr: String? = null
             val rawMarkdownFiles = mutableListOf<Pair<String, String>>() // Path to content
+            var totalUncompressedBytes = 0L
+            val MAX_UNCOMPRESSED_SIZE = 100 * 1024 * 1024L // 100 MB decompressed limit
 
             var entry = zipInput.nextEntry
             while (entry != null) {
@@ -83,6 +93,10 @@ class PackZipInstaller(
 
                 if (!entry.isDirectory) {
                     val entryBytes = zipInput.readBytes()
+                    totalUncompressedBytes += entryBytes.size
+                    if (totalUncompressedBytes > MAX_UNCOMPRESSED_SIZE) {
+                        throw SecurityException("Security violation: Zip bomb detected (uncompressed size exceeds 100 MB)")
+                    }
                     val textContent = String(entryBytes, Charsets.UTF_8)
 
                     when {
@@ -215,17 +229,18 @@ class PackZipInstaller(
                 topicsJson = topicsFormatted
             )
 
-            // Insert pack metadata and all articles
+            // Insert pack metadata and all articles (deduplicating duplicate article ids safely)
+            val uniqueArticles = articles.distinctBy { it.id }
             dao.insertAll(listOf(packEntity))
             dao.deleteArticlesForPack(packId)
-            dao.insertArticles(articles)
+            dao.insertArticles(uniqueArticles)
 
             Result.success(
                 KnowledgePackInstallResult(
                     packId = packId,
                     title = title,
                     version = version,
-                    articleCount = articles.size
+                    articleCount = uniqueArticles.size
                 )
             )
         } catch (e: Exception) {

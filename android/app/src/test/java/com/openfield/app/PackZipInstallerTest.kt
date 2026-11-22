@@ -321,4 +321,41 @@ class PackZipInstallerTest {
             assertTrue(articles.any { it.title.contains("Tourniquet") || it.title.contains("Hemorrhage") })
         }
     }
+
+    @Test
+    fun installFromZipStream_duplicateArticleIds_deduplicatesSafely() = runBlocking {
+        val manifestJson = """{"pack_id":"dup_pack","title":"Dup Pack","category":"Tech","version":"1.0.0","description":"Test"}"""
+        val articlesJson = """
+            [
+                {"id":"same_id","title":"First Copy","section":"S1","content":"Content 1"},
+                {"id":"same_id","title":"Second Copy","section":"S1","content":"Content 2"}
+            ]
+        """.trimIndent()
+        val zipBytes = createZipArchive(mapOf("manifest.json" to manifestJson, "articles.json" to articlesJson))
+        val result = installer.installFromZipStream(ByteArrayInputStream(zipBytes))
+        assertTrue(result.isSuccess)
+        assertEquals(1, result.getOrThrow().articleCount)
+        assertEquals(1, dao.getArticlesForPack("dup_pack").size)
+    }
+
+    @Test
+    fun installFromZipStream_backslashZipSlip_rejectedWithSecurityException() = runBlocking {
+        val manifestJson = """{"pack_id":"slip_pack","title":"Slip Pack","category":"Tech","version":"1.0.0","description":"Test"}"""
+        val zipBytes = createZipArchive(mapOf("manifest.json" to manifestJson, "..\\..\\secret.txt" to "secret content"))
+        val result = installer.installFromZipStream(ByteArrayInputStream(zipBytes))
+        assertTrue("Backslash zip-slip must fail with SecurityException", result.isFailure)
+        assertTrue(result.exceptionOrNull() is SecurityException)
+    }
+
+    @Test
+    fun installFromZipStream_emptyArticlesList_createsFallbackOverviewArticle() = runBlocking {
+        val manifestJson = """{"pack_id":"empty_art_pack","title":"Empty Art Pack","category":"General","version":"1.0.0","description":"A pack with no articles"}"""
+        val zipBytes = createZipArchive(mapOf("manifest.json" to manifestJson))
+        val result = installer.installFromZipStream(ByteArrayInputStream(zipBytes))
+        assertTrue(result.isSuccess)
+        val articles = dao.getArticlesForPack("empty_art_pack")
+        assertEquals(1, articles.size)
+        assertEquals("empty_art_pack_overview", articles.first().id)
+        assertTrue(articles.first().content.contains("A pack with no articles"))
+    }
 }
