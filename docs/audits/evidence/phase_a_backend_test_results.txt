@@ -1,0 +1,34 @@
+================================================================================
+CRUX v1.1.0 BACKEND API TEST REPORT
+================================================================================
+Timestamp: 2026-11-23T00:41:20+05:30
+Python Version: Python 3.14.0
+Test Suite: backend/tests/test_api.py
+
+TEST RESULTS:
+[PASS] test_health_endpoint
+       - Checks GET /health returns status="healthy", service="crux-catalog-service", version="1.1.0"
+[PASS] test_openapi_schema_generation
+       - Validates OpenAPI 3.1.0 spec title="CRUX Offline Knowledge Pack Catalog Service"
+[PASS] test_packs_matches_catalog_json_and_real_zips
+       - Validates backend in-memory catalog matches catalog/packs.json and physical zip files in catalog/
+[PASS] test_list_packs_no_filter
+       - Validates GET /api/v1/packs returns all 8 authoritative knowledge packs
+[PASS] test_list_packs_category_filter
+       - Tests case-insensitive category filtering and non-existent category handling
+[PASS] test_list_packs_query_filter
+       - Validates query matching across title, description, and topics
+[PASS] test_list_packs_pagination_boundaries
+       - Tests offset and limit bounds
+[PASS] test_get_pack_by_id
+       - Tests fetching pack metadata by ID and 404 on invalid ID
+[PASS] test_download_url_endpoint
+       - Tests GET /api/v1/packs/{id}/download returns valid GitHub release asset URL
+
+SUMMARY:
+Total Tests: 9
+Passed: 9
+Failed: 0
+================================================================================
+STATUS: PASS (100% GREEN)
+================================================================================

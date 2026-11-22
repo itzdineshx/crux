@@ -1,0 +1,76 @@
+================================================================================
+CRUX v1.1.0 UNIT TEST SUITE EXECUTION REPORT
+================================================================================
+Timestamp: 2026-11-23T00:28:05+05:30
+Branch: test/v1-blackbox-hardening
+Commit: c27acac
+Gradle: 9.7.1
+AGP: 9.3.1
+Kotlin: 2.4.21
+KSP: 2.3.14
+JVM: OpenJDK 17.0.12 (Java 17 compile target)
+
+EXECUTION SUMMARY:
+- Runs Executed: 3 consecutive clean runs
+- Test Suites: 50
+- Total Tests: 311
+- Passed: 311
+- Failed: 0
+- Errors: 0
+- Skipped: 0
+- Flaky Tests Detected: 0
+
+TEST SUITES VERIFIED:
+ 1. AboutScreenVersionTest (1 test)
+ 2. BackupManagerTest (6 tests)
+ 3. CatalogClientTest (1 test)
+ 4. CitationPipelineTest (1 test)
+ 5. CitationValidatorTest (11 tests)
+ 6. ClearUserDataTest (1 test)
+ 7. CollectionCleanupTest (2 tests)
+ 8. CollectionSourceIdentityTest (3 tests)
+ 9. ContextWindowOptimizerTest (4 tests)
+10. CrossSourcePromptTest (1 test)
+11. CrossSourceRetrieverTest (1 test)
+12. DatabaseMigrationTest (9 tests)
+13. DateTimeCalculatorTest (10 tests)
+14. DeterministicMathEngineTest (16 tests)
+15. DocumentChunkerTest (5 tests)
+16. EvidenceExplorerDestinationTest (1 test)
+17. FakeLocalAiEngineTest (5 tests)
+18. IntentDetectorTest (9 tests)
+19. KnowledgePackManagerTest (5 tests)
+20. LenientParsingTest (8 tests)
+21. LessonMarkupParserTest (11 tests)
+22. LocalMemoryManagerTest (6 tests)
+23. ManifestPermissionTest (2 tests)
+24. MarkdownTest (4 tests)
+25. ModeConfigurationTest (8 tests)
+26. ModelCatalogTest (6 tests)
+27. OcrExtractionTest (1 test)
+28. OutputValidatorTest (4 tests)
+29. PackagingConfigTest (1 test)
+30. PackZipInstallerTest (6 tests)
+31. PdfIndexingLifecycleTest (2 tests)
+32. PerformanceTrackerTest (4 tests)
+33. PersonalizedPromptTest (1 test)
+34. PromptBuilderTest (14 tests)
+35. PromptEfficiencyTest (5 tests)
+36. RetrievalBenchmarkTest (2 tests)
+37. RetrievalOptimizerTest (5 tests)
+38. SavedAnswerLifecycleTest (1 test)
+39. SentenceStreamingBufferTest (7 tests)
+40. SharedContextManagerTest (10 tests)
+41. SpeechToTextLifecycleTest (2 tests)
+42. StructuredDataInspectorTest (5 tests)
+43. StructuredOutputParserTest (13 tests)
+44. SyntaxHighlighterAndMermaidTest (4 tests)
+45. TaskPlanningTest (1 test)
+46. UnifiedSearchEngineTest (11 tests)
+47. UserAgentTest (1 test)
+48. VisualConversationAndDiagnosticInspectionTest (1 test)
+49. VoiceCallLifecycleTest (7 tests)
+50. VoiceInputLifecycleTest (2 tests)
+================================================================================
+STATUS: PASS (100% GREEN)
+================================================================================
