@@ -1038,6 +1038,7 @@ class OpenFieldRepository(
         database.collectionDao().clearAllCrossRefs()
         database.collectionDao().clearAllCollections()
         database.savedAnswerDao().clearAllSavedAnswers()
+        localMemoryManager.clearAll()
         clearUserCustomMemory()
     }
 
