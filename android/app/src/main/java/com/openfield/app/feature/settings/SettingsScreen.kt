@@ -176,6 +176,26 @@ fun SettingsScreen(
     }
     val isModelReady = modelState is ModelInstallationState.Installed
 
+    val modelDownloadProgress = (modelState as? ModelInstallationState.Downloading)?.progressPercent
+
+    val modelBytes = when (val s = modelState) {
+        is ModelInstallationState.Installed -> s.activeFile.length()
+        is ModelInstallationState.Downloading -> s.bytesDownloaded
+        else -> 0L
+    }
+    val packsDocsBytes = remember(packs, documents) {
+        packs.filter { it.isInstalled }.sumOf { StorageCalculator.parseFormattedSize(it.size) } +
+            documents.sumOf { StorageCalculator.parseFormattedSize(it.size) }
+    }
+    val cacheBytes = remember {
+        runCatching {
+            context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }.getOrDefault(0L)
+    }
+    val storageBreakdown = remember(modelBytes, packsDocsBytes, cacheBytes) {
+        StorageCalculator.calculateBreakdown(modelBytes, packsDocsBytes, cacheBytes)
+    }
+
     // Computed setting values for display
     val currentThemeValue = when {
         settings.themeMode.contains("Dark", ignoreCase = true) ||
@@ -239,7 +259,9 @@ fun SettingsScreen(
                 modelStatusLabel = modelStatusLabel,
                 isModelReady = isModelReady,
                 installedPacksCount = installedPacksCount,
-                documentCount = documents.size
+                documentCount = documents.size,
+                storageBreakdown = storageBreakdown,
+                modelDownloadProgress = modelDownloadProgress
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -410,13 +432,31 @@ fun SettingsScreen(
                         Text("$installedPacksCount packs · ${documents.size} docs", style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp))
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
-                            Box(modifier = Modifier.weight(0.80f).height(5.dp).background(OpenFieldPrimaryBlue))
-                            Box(modifier = Modifier.weight(0.12f).height(5.dp).background(Color(0xFF0D9488)))
-                            Box(modifier = Modifier.weight(0.08f).height(5.dp).background(Color(0xFF94A3B8)))
+                            if (storageBreakdown.totalBytes > 0L) {
+                                if (storageBreakdown.modelWeight > 0.001f) {
+                                    Box(modifier = Modifier.weight(storageBreakdown.modelWeight).height(5.dp).background(OpenFieldPrimaryBlue))
+                                }
+                                if (storageBreakdown.packsDocsWeight > 0.001f) {
+                                    Box(modifier = Modifier.weight(storageBreakdown.packsDocsWeight).height(5.dp).background(Color(0xFF0D9488)))
+                                }
+                                if (storageBreakdown.cacheWeight > 0.001f) {
+                                    Box(modifier = Modifier.weight(storageBreakdown.cacheWeight).height(5.dp).background(Color(0xFF94A3B8)))
+                                }
+                            } else {
+                                Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(Color(0xFFE2E8F0)))
+                            }
                         }
                         Spacer(modifier = Modifier.height(5.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            listOf(OpenFieldPrimaryBlue to "Model ~2.6 GB", Color(0xFF0D9488) to "Packs & Docs", Color(0xFF94A3B8) to "Cache").forEach { (clr, lbl) ->
+                            val modelLabel = if (isModelReady) "Model ${storageBreakdown.formattedModelSize}" else "Model: Not installed"
+                            val packsLabel = "Packs & Docs (${storageBreakdown.formattedPacksDocsSize})"
+                            val cacheLabel = "Cache (${storageBreakdown.formattedCacheSize})"
+
+                            listOf(
+                                OpenFieldPrimaryBlue to modelLabel,
+                                Color(0xFF0D9488) to packsLabel,
+                                Color(0xFF94A3B8) to cacheLabel
+                            ).forEach { (clr, lbl) ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(clr))
                                     Text(lbl, style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 10.sp))
@@ -714,7 +754,9 @@ private fun ModelHeroCard(
     modelStatusLabel: String,
     isModelReady: Boolean,
     installedPacksCount: Int,
-    documentCount: Int
+    documentCount: Int,
+    storageBreakdown: StorageBreakdown,
+    modelDownloadProgress: Int? = null
 ) {
     val isDark = com.openfield.app.core.theme.LocalCruxPalette.current.isDark
     Surface(
@@ -782,15 +824,41 @@ private fun ModelHeroCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
-                Box(modifier = Modifier.weight(0.80f).height(5.dp).background(Color.White.copy(alpha = 0.90f)))
-                Box(modifier = Modifier.weight(0.12f).height(5.dp).background(Color.White.copy(alpha = 0.50f)))
-                Box(modifier = Modifier.weight(0.08f).height(5.dp).background(Color.White.copy(alpha = 0.25f)))
+            if (modelDownloadProgress != null && modelDownloadProgress in 0..99) {
+                val fraction = (modelDownloadProgress / 100f).coerceIn(0.01f, 1f)
+                Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
+                    Box(modifier = Modifier.weight(fraction).height(5.dp).background(Color.White.copy(alpha = 0.90f)))
+                    if (fraction < 1f) {
+                        Box(modifier = Modifier.weight(1f - fraction).height(5.dp).background(Color.White.copy(alpha = 0.20f)))
+                    }
+                }
+            } else if (storageBreakdown.totalBytes > 0L) {
+                Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
+                    if (storageBreakdown.modelWeight > 0.001f) {
+                        Box(modifier = Modifier.weight(storageBreakdown.modelWeight).height(5.dp).background(Color.White.copy(alpha = 0.90f)))
+                    }
+                    if (storageBreakdown.packsDocsWeight > 0.001f) {
+                        Box(modifier = Modifier.weight(storageBreakdown.packsDocsWeight).height(5.dp).background(Color.White.copy(alpha = 0.50f)))
+                    }
+                    if (storageBreakdown.cacheWeight > 0.001f) {
+                        Box(modifier = Modifier.weight(storageBreakdown.cacheWeight).height(5.dp).background(Color.White.copy(alpha = 0.25f)))
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color.White.copy(alpha = 0.15f))
+                )
             }
             Spacer(modifier = Modifier.height(7.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    "Model ~2.6 GB",
+                    if (modelDownloadProgress != null && modelDownloadProgress in 0..99) "Downloading $modelDownloadProgress%"
+                    else if (isModelReady) "Model ${storageBreakdown.formattedModelSize}"
+                    else "Model: ${storageBreakdown.formattedModelSize}",
                     style = MaterialTheme.typography.labelSmall.copy(color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp)
                 )
                 Text(
