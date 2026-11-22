@@ -428,9 +428,9 @@ fun SettingsScreen(
                 SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.CleaningServices, title = "Clear Cache", subtitle = "Free temporary files", onClick = { repository.clearAppCache(context); Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show() })
                 SettingsDivider()
-                SettingsActionRow(icon = Icons.Default.Download, title = "Export Backup", subtitle = "Save chats and drafts to storage", onClick = { val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date()); exportBackupLauncher.launch("crux_backup_$ts.json") })
+                SettingsActionRow(icon = Icons.Default.Download, title = "Export Backup", subtitle = "Save chats, drafts, and sessions (excludes docs & packs)", onClick = { val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date()); exportBackupLauncher.launch("crux_backup_$ts.json") })
                 SettingsDivider()
-                SettingsActionRow(icon = Icons.Default.Upload, title = "Restore Backup", subtitle = "Restore from a previous export", onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) })
+                SettingsActionRow(icon = Icons.Default.Upload, title = "Restore Backup", subtitle = "Restore chats, drafts, and sessions from backup", onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) })
                 SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.DeleteForever, title = "Clear All Data", subtitle = "Reset chats, docs, and local indexes", tint = Color(0xFFD32F2F), onClick = { showClearAllDataDialog = true })
             }
