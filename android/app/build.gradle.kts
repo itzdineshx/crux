@@ -1,3 +1,6 @@
+import java.util.Properties
+import java.io.FileInputStream
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -24,10 +27,36 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val keystoreConfigFile = rootProject.file("keystore.properties")
+            if (keystoreConfigFile.exists()) {
+                val props = Properties().apply {
+                    FileInputStream(keystoreConfigFile).use { load(it) }
+                }
+                storeFile = file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            } else if (System.getenv("CRUX_KEYSTORE_FILE") != null) {
+                storeFile = file(System.getenv("CRUX_KEYSTORE_FILE"))
+                storePassword = System.getenv("CRUX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CRUX_KEY_ALIAS")
+                keyPassword = System.getenv("CRUX_KEY_PASSWORD")
+            } else {
+                val debugConfig = getByName("debug")
+                storeFile = debugConfig.storeFile
+                storePassword = debugConfig.storePassword
+                keyAlias = debugConfig.keyAlias
+                keyPassword = debugConfig.keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

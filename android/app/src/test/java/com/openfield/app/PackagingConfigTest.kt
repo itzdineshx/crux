@@ -15,4 +15,14 @@ class PackagingConfigTest {
             content.contains("""abiFilters += listOf("arm64-v8a")""") || content.contains("""abiFilters += setOf("arm64-v8a")""")
         )
     }
+
+    @Test
+    fun buildGradle_configuresReleaseSigning() {
+        val gradleFile = File("build.gradle.kts")
+        val content = gradleFile.readText()
+        assertTrue(
+            "app/build.gradle.kts must configure release signingConfig from keystore.properties",
+            content.contains("signingConfigs.getByName(\"release\")") && content.contains("keystore.properties")
+        )
+    }
 }
