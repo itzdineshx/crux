@@ -75,7 +75,7 @@ fun AboutScreen(
             )
 
             Text(
-                text = "Version 1.0.1 (Hands-Free Voice)",
+                text = "Version 1.1.0",
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = OpenFieldSecondaryText
                 )
