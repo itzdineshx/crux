@@ -3,7 +3,6 @@ package com.openfield.app.navigation
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -202,29 +200,6 @@ fun AppNavigation(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .pointerInput(Unit) {
-                    var startY = 0f
-                    var totalDy = 0f
-                    var tracking = false
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            startY = offset.y
-                            totalDy = 0f
-                            tracking = startY > size.height * 0.78f
-                        },
-                        onDrag = { change, dragAmount ->
-                            if (tracking) {
-                                totalDy += dragAmount.y
-                                if (totalDy < -60f) {
-                                    tracking = false
-                                    showProfileSheet = true
-                                }
-                            }
-                        },
-                        onDragEnd = { tracking = false },
-                        onDragCancel = { tracking = false }
-                    )
-                }
         ) {
             NavHost(
                 navController = navController,

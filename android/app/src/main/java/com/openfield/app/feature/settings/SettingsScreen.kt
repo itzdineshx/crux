@@ -49,17 +49,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,9 +104,6 @@ fun SettingsScreen(
     val modelState by repository.modelRepository.installationState.collectAsState()
     val metrics by PerformanceTracker.metrics.collectAsState()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("AI Model", "Appearance", "Memory", "Storage", "Privacy")
-
     var showModelDialog by remember { mutableStateOf(false) }
     var showMemoryDialog by remember { mutableStateOf(false) }
     var showClearAllDataDialog by remember { mutableStateOf(false) }
@@ -152,35 +146,11 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            Column {
-                ScreenTopBar(
-                    title = "Settings",
-                    canNavigateBack = true,
-                    onNavigateBack = onNavigateBack
-                )
-                ScrollableTabRow(
-                    selectedTabIndex = selectedTab,
-                    containerColor = OpenFieldBackground,
-                    contentColor = OpenFieldPrimaryBlue,
-                    edgePadding = 12.dp
-                ) {
-                    tabs.forEachIndexed { index, label ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 13.sp
-                                    )
-                                )
-                            }
-                        )
-                    }
-                }
-            }
+            ScreenTopBar(
+                title = "Settings",
+                canNavigateBack = true,
+                onNavigateBack = onNavigateBack
+            )
         },
         modifier = modifier
             .fillMaxSize()
@@ -196,8 +166,7 @@ fun SettingsScreen(
         ) {
             Spacer(modifier = Modifier.height(6.dp))
 
-            // ── Tab: AI MODEL (AI ENGINE + AI BEHAVIOR) ───────────────────
-            if (selectedTab == 0) {
+            // ── AI ENGINE ──────────────────────────────────────────────────
             SettingsSectionHeader("AI ENGINE")
             SettingsCard {
                 // Offline Mode
@@ -253,10 +222,8 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            } // end tab 0
 
-            // ── Tab: APPEARANCE ────────────────────────────────────────────
-            if (selectedTab == 1) {
+            // ── APPEARANCE ─────────────────────────────────────────────────
             SettingsSectionHeader("APPEARANCE")
             SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -292,10 +259,8 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            } // end tab 1
 
-            // ── Tab: AI BEHAVIOR (part of AI Model tab) ───────────────────
-            if (selectedTab == 0) {
+            // ── AI BEHAVIOR ────────────────────────────────────────────────
             SettingsSectionHeader("AI BEHAVIOR")
             SettingsCard {
                 Text("Explanation Depth", style = MaterialTheme.typography.labelMedium.copy(color = OpenFieldSecondaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp))
@@ -355,15 +320,6 @@ fun SettingsScreen(
                 }
             }
 
-            } // end tab 0 AI BEHAVIOR card
-
-            // ── Tab: MEMORY ────────────────────────────────────────────────
-            if (selectedTab == 2) {
-            if (structuredMemories.isEmpty()) {
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                    Text("No smart memories yet. Start chatting to build context.", style = MaterialTheme.typography.bodyMedium.copy(color = OpenFieldSecondaryText))
-                }
-            }
             // Smart Memory card
             if (structuredMemories.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -447,10 +403,8 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            } // end tab 2
 
-            // ── Tab: STORAGE ───────────────────────────────────────────────
-            if (selectedTab == 3) {
+            // ── STORAGE ────────────────────────────────────────────────────
             SettingsSectionHeader("STORAGE")
             SettingsCard {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -489,10 +443,8 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            } // end tab 3
 
-            // ── Tab: PRIVACY ───────────────────────────────────────────────
-            if (selectedTab == 4) {
+            // ── INFO & PRIVACY ─────────────────────────────────────────────
             SettingsSectionHeader("INFO & PRIVACY")
             SettingsCard {
                 SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.0.1 · Apache 2.0", onClick = onNavigateToAbout)
@@ -542,7 +494,6 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
-            } // end tab 4
         }
 
         // =====================================================================

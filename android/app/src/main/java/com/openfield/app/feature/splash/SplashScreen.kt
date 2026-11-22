@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,8 +31,12 @@ fun SplashScreen(
     onGetStarted: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -44,11 +49,10 @@ fun SplashScreen(
         ) {
             Spacer(modifier = Modifier.weight(1f))
 
-            // Logo — light variant, transparent container, no card or surface behind it
+            // Logo — adapts to current theme (light in light mode, dark variant in dark mode)
             CruxLogo(
                 size = 200.dp,
-                showText = false,
-                forceLightMode = true
+                showText = false
             )
 
             Spacer(modifier = Modifier.weight(1.4f))
@@ -72,4 +76,5 @@ fun SplashScreen(
             )
         }
     }
+    } // Surface
 }

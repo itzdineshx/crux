@@ -1341,6 +1341,7 @@ def main():
     print(f"Wrote catalog to {packs_json_path}")
 
     # 2. Write KnowledgePackContent.kt
+    articles_body = ',\n'.join(kotlin_articles)
     content_kt = f"""package com.openfield.app.feature.library
 
 import com.openfield.app.data.local.entity.KnowledgePackArticleEntity
@@ -1352,7 +1353,7 @@ import com.openfield.app.data.local.entity.KnowledgePackArticleEntity
 object KnowledgePackContent {{
 
     val CURATED_ARTICLES: List<KnowledgePackArticleEntity> = listOf(
-{',\n'.join(kotlin_articles)}
+{articles_body}
     )
 }}
 """

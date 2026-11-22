@@ -774,9 +774,15 @@ private fun TroubleshootResultCard(
                     }
                 }
             }
-            if (step.remainingText.isNotBlank()) {
+            val cleanRemaining = step.remainingText
+                .replace(Regex("""(?s)```(?:[a-zA-Z0-9_-]+)?\s*[\s\S]*?```"""), "")
+                .replace(Regex("""(?s)```[\s\S]*"""), "")
+                .replace(Regex("""(?s)\{[\s\S]*?\}"""), "")
+                .replace(Regex("""(?s)\{[\s\S]*"""), "")
+                .trim()
+            if (cleanRemaining.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                MarkdownContent(text = step.remainingText, modifier = Modifier.fillMaxWidth())
+                MarkdownContent(text = cleanRemaining, modifier = Modifier.fillMaxWidth())
             }
         } else {
             // Fallback: plain markdown with hazard banner
@@ -1555,7 +1561,10 @@ private fun parseTroubleshootStep(text: String): TroubleshootStep? {
 
                 // Strip the matched JSON code block so it doesn't get rendered as raw code
                 val remaining = text
-                    .replace(Regex("""(?s)```(?:json)?\s*\{[\s\S]*?\}\s*```"""), "")
+                    .replace(Regex("""(?s)```(?:[a-zA-Z0-9_-]+)?\s*[\s\S]*?```"""), "")
+                    .replace(Regex("""(?s)```[\s\S]*"""), "")
+                    .replace(Regex("""(?s)\{[\s\S]*?\}"""), "")
+                    .replace(Regex("""(?s)\{[\s\S]*"""), "")
                     .replace(jsonCandidate, "")
                     .trim()
 
@@ -1585,8 +1594,10 @@ private fun parseTroubleshootStep(text: String): TroubleshootStep? {
         val hazard = if (rawHazard.equals("null", ignoreCase = true) || rawHazard.equals("none", ignoreCase = true)) null else rawHazard
 
         val remaining = text
-            .replace(Regex("""(?s)```(?:json)?\s*\{[\s\S]*?\}\s*```"""), "")
-            .replace(Regex("""(?s)\{[\s\S]*?"(?:step_action|diagnostic_step)"[\s\S]*?\}"""), "")
+            .replace(Regex("""(?s)```(?:[a-zA-Z0-9_-]+)?\s*[\s\S]*?```"""), "")
+            .replace(Regex("""(?s)```[\s\S]*"""), "")
+            .replace(Regex("""(?s)\{[\s\S]*?\}"""), "")
+            .replace(Regex("""(?s)\{[\s\S]*"""), "")
             .trim()
 
         return TroubleshootStep(
