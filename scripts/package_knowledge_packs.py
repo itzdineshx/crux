@@ -1316,7 +1316,7 @@ def main():
         zip_bytes = zip_path.read_bytes()
         sha256_hash = hashlib.sha256(zip_bytes).hexdigest()
         size_str = format_size(len(zip_bytes))
-        download_url = f"https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/{zip_filename}"
+        download_url = f"https://github.com/itzdineshx/crux/releases/download/v1.0.0/{zip_filename}"
 
         print(f"  [OK] {pack_id} v{version} ({len(pack['articles'])} articles, {size_str}) -> SHA256: {sha256_hash}")
 

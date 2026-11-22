@@ -7,7 +7,7 @@
     "version": "1.1.0",
     "size": "21.6 KB",
     "icon_color_hex": 4293212469,
-    "checksum_sha256": "c08f728a774476fce5b5be1359dec1a5ca582890d6b211c1bcd5a98440770a33",
+    "checksum_sha256": "41a76b94387d7135e9cf044c742687688a53edcc4ac2792991099a0cf46e0821",
     "provenance": "CRUX Curated Corpus (AHA / ERC / TCCC Guidelines)",
     "topics": [
       "CPR & Resuscitation",
@@ -18,7 +18,7 @@
       "Environmental Shock",
       "Venom & Bites"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/first_aid-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/first_aid-1.1.0.zip"
   },
   {
     "id": "field_electronics",
@@ -28,7 +28,7 @@
     "version": "1.1.0",
     "size": "14.5 KB",
     "icon_color_hex": 4294942720,
-    "checksum_sha256": "3ea000a54cbffecd58bc2d9394d13035c7470a2fa7a2ea405415ebddac6e4468",
+    "checksum_sha256": "742c7b46af1a211ac5e7cd65ac47febb46bfbad48e758e38783344392488c4d1",
     "provenance": "CRUX Curated Corpus (IPC-A-610 / IEEE Standards)",
     "topics": [
       "Multimeter Diagnostics",
@@ -38,7 +38,7 @@
       "Field Signal Integrity",
       "Wire Splicing"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/field_electronics-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/field_electronics-1.1.0.zip"
   },
   {
     "id": "wilderness_survival",
@@ -48,7 +48,7 @@
     "version": "1.1.0",
     "size": "11.3 KB",
     "icon_color_hex": 4281236786,
-    "checksum_sha256": "81e778ffea95511598b6a33da13fb20aa46b6b749b6569ab93f800ccc6a84326",
+    "checksum_sha256": "b97a536a005fd1f947af91bf358ac225c1d70d544fa0865cde0607182a6ee4e1",
     "provenance": "CRUX Curated Corpus (US Army FM 3-05.70 Standards)",
     "topics": [
       "Water Sourcing & Purification",
@@ -58,7 +58,7 @@
       "Ground-to-Air Signaling",
       "Bushcraft Knots"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/wilderness_survival-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/wilderness_survival-1.1.0.zip"
   },
   {
     "id": "dev_cheatsheets",
@@ -68,7 +68,7 @@
     "version": "1.1.0",
     "size": "8.7 KB",
     "icon_color_hex": 4278356177,
-    "checksum_sha256": "029e1f468157e44d0c38024f05151411b98467b9f9716d9a17777f7b038576df",
+    "checksum_sha256": "d5f911616f4349428301a09c94f6965c1c7ee46585df70ec10e88bf272b76ff0",
     "provenance": "CRUX Curated Corpus (JetBrains / Git / POSIX Standards)",
     "topics": [
       "Kotlin Concurrency",
@@ -78,7 +78,7 @@
       "SQL Query Optimization",
       "Docker CLI"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/dev_cheatsheets-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/dev_cheatsheets-1.1.0.zip"
   },
   {
     "id": "comp_tech",
@@ -88,7 +88,7 @@
     "version": "1.3.0",
     "size": "4.3 KB",
     "icon_color_hex": 4282622023,
-    "checksum_sha256": "a3b9539b411b40ef224d661c062590819c62f05b5578ea4f9de32ecfa22c3f14",
+    "checksum_sha256": "e3a5b17caa396de07d194abe35ab54ac0180afe5da145381bf17621338289de3",
     "provenance": "CRUX Curated Corpus (POSIX / Linux Standards)",
     "topics": [
       "Linux Permissions",
@@ -98,7 +98,7 @@
       "Operating Systems",
       "Networking"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/comp_tech-1.3.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/comp_tech-1.3.0.zip"
   },
   {
     "id": "devices_repairs",
@@ -108,7 +108,7 @@
     "version": "1.4.0",
     "size": "3.7 KB",
     "icon_color_hex": 4282622023,
-    "checksum_sha256": "a3341dc0d28cc136134757ded5d52138798765be15e3008cd9482d079142cb5d",
+    "checksum_sha256": "ce3a055caad1941efd129efa67cb8a21dbdc9e2d9d916f9e02b5589d72e3894a",
     "provenance": "CRUX Curated Corpus (IPC-A-610 Workmanship)",
     "topics": [
       "Soldering",
@@ -117,7 +117,7 @@
       "Component Replacement",
       "Power Supplies"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/devices_repairs-1.4.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/devices_repairs-1.4.0.zip"
   },
   {
     "id": "learning",
@@ -127,7 +127,7 @@
     "version": "1.1.0",
     "size": "2.9 KB",
     "icon_color_hex": 4286470082,
-    "checksum_sha256": "3a02922e3e92fdd399369f04442003313ede02ffce756c3fc75bf53b311f95eb",
+    "checksum_sha256": "606d1abb3d6a368cf73cf8171caecd8aa113ec8c245d666976ff7738a7f9b654",
     "provenance": "CRUX Curated Corpus (IUPAC / Scientific Standards)",
     "topics": [
       "Physics Formulas",
@@ -136,7 +136,7 @@
       "Mechanics",
       "Chemistry"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/learning-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/learning-1.1.0.zip"
   },
   {
     "id": "programming",
@@ -146,7 +146,7 @@
     "version": "1.2.0",
     "size": "2.5 KB",
     "icon_color_hex": 4280191205,
-    "checksum_sha256": "68d9388502236f10729841986ac95fcd127e3345f4000a3f7c125c5279f7442a",
+    "checksum_sha256": "ff801ac5cb69b9da80d9898964564def7f1d980b30abdba810a8b10271153bbe",
     "provenance": "CRUX Curated Corpus (JetBrains / Google Android)",
     "topics": [
       "Kotlin Coroutines",
@@ -154,7 +154,7 @@
       "Clean Architecture",
       "Data Structures"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/programming-1.2.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/programming-1.2.0.zip"
   },
   {
     "id": "languages",
@@ -164,7 +164,7 @@
     "version": "1.1.0",
     "size": "2.0 KB",
     "icon_color_hex": 4278234305,
-    "checksum_sha256": "a14bf444ae7b3c9d2ddcb8d3d65a0c41bc9a63bed319428c1310e8d7699bc1b2",
+    "checksum_sha256": "9591edf6d2e860e6426c88a497ec7ac192a3d3dbec9b8a27b6d2e8ed4b2f6f40",
     "provenance": "CRUX Curated Corpus (IPA / ISO 639 Standards)",
     "topics": [
       "Typology",
@@ -173,6 +173,6 @@
       "Phonetics",
       "Translation"
     ],
-    "download_url": "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0/languages-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/languages-1.1.0.zip"
   }
 ]

@@ -9,10 +9,10 @@
 
 ---
 
-[![Download APK](https://img.shields.io/github/v/release/itzdineshx/openfield-ai?label=Download%20APK&logo=android&color=1E88E5&style=for-the-badge)](https://github.com/itzdineshx/openfield-ai/releases/latest)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/itzdineshx/openfield-ai/android-ci.yml?branch=master&label=Android%20CI&logo=github&style=for-the-badge)](https://github.com/itzdineshx/openfield-ai/actions)
+[![Download APK](https://img.shields.io/github/v/release/itzdineshx/crux?label=Download%20APK&logo=android&color=1E88E5&style=for-the-badge)](https://github.com/itzdineshx/crux/releases/latest)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/itzdineshx/crux/android-ci.yml?branch=master&label=Android%20CI&logo=github&style=for-the-badge)](https://github.com/itzdineshx/crux/actions)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=for-the-badge)](LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/itzdineshx/openfield-ai?style=for-the-badge&color=FFD700)](https://github.com/itzdineshx/openfield-ai/stargazers)
+[![GitHub Stars](https://img.shields.io/github/stars/itzdineshx/crux?style=for-the-badge&color=FFD700)](https://github.com/itzdineshx/crux/stargazers)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=for-the-badge)](CONTRIBUTING.md)
 
 <br/>
@@ -24,7 +24,7 @@
 
 <br/>
 
-**[Download Latest APK](https://github.com/itzdineshx/openfield-ai/releases/latest)** •
+**[Download Latest APK](https://github.com/itzdineshx/crux/releases/latest)** •
 **[Explore Features](#-core-workspaces--capabilities)** •
 **[Architecture](#-system-architecture)** •
 **[Documentation](#-documentation)** •
@@ -237,7 +237,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 ## 🚀 Quick Start & Installation
 
 ### Option 1: Install Pre-Built APK (Ready to Use)
-1. Download the latest official release APK from **[GitHub Releases](https://github.com/itzdineshx/openfield-ai/releases/latest)**:
+1. Download the latest official release APK from **[GitHub Releases](https://github.com/itzdineshx/crux/releases/latest)**:
    - **Production APK:** `app-release.apk` (R8 Minified)
    - **Size:** `~103.05 MB (108,058,029 bytes)`
    - **SHA-256 Checksum:** `22F6655513686F7629570B634D31B86850E68B359D21B2F777D60B9A0EEAC151`
@@ -254,8 +254,8 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 
 ```powershell
 # 1. Clone the repository
-git clone https://github.com/itzdineshx/openfield-ai.git
-cd openfield-ai/android
+git clone https://github.com/itzdineshx/crux.git
+cd crux/android
 
 # 2. Run unit tests (266 tests)
 .\gradlew.bat testDebugUnitTest
@@ -296,8 +296,8 @@ This generates `.zip` bundles in `catalog/packs/` and updates `catalog/packs.jso
 
 We welcome contributions from developers, researchers, technical writers, and designers around the world!
 
-- 🐛 **Report a Bug:** [Open an Issue](https://github.com/itzdineshx/openfield-ai/issues/new?template=bug_report.md)
-- 💡 **Request a Feature:** [Submit an Idea](https://github.com/itzdineshx/openfield-ai/issues/new?template=feature_request.md)
+- 🐛 **Report a Bug:** [Open an Issue](https://github.com/itzdineshx/crux/issues/new?template=bug_report.md)
+- 💡 **Request a Feature:** [Submit an Idea](https://github.com/itzdineshx/crux/issues/new?template=feature_request.md)
 - 📖 **Contribution Guidelines:** Read our comprehensive **[CONTRIBUTING.md](CONTRIBUTING.md)** guide.
 - 💬 **Code of Conduct:** Please treat all contributors with respect and kindness.
 
@@ -307,7 +307,7 @@ We welcome contributions from developers, researchers, technical writers, and de
 
 If you believe in **offline-first, privacy-preserving AI for everyone**, please give this repository a ⭐ on GitHub! It helps more developers, travelers, and field workers discover the project.
 
-[![Star History Chart](https://api.star-history.com/svg?repos=itzdineshx/openfield-ai&type=Date)](https://star-history.com/#itzdineshx/openfield-ai&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=itzdineshx/crux&type=Date)](https://star-history.com/#itzdineshx/crux&Date)
 
 ---
 
