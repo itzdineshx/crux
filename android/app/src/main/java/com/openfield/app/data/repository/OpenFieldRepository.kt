@@ -1,5 +1,7 @@
 package com.openfield.app.data.repository
 
+import android.annotation.SuppressLint
+
 import android.content.Context
 import android.net.Uri
 import com.openfield.app.core.components.StepItem
@@ -1139,6 +1141,7 @@ class OpenFieldRepository(
     }
 
     companion object {
+        @SuppressLint("StaticFieldLeak")
         @Volatile
         private var INSTANCE: OpenFieldRepository? = null
 

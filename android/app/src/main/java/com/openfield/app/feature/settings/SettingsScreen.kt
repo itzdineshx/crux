@@ -26,13 +26,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.filled.ShortText
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Memory
@@ -92,12 +94,10 @@ import com.openfield.app.feature.voice.SpeechSynthesisManager
 import com.openfield.app.feature.voice.VoicePersona
 import com.openfield.app.feature.voice.ui.VoicePersonaSelectorSheet
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.ShortText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -206,9 +206,9 @@ fun SettingsScreen(
         SettingsOption(Icons.Default.Psychology, "Advanced", "Deep, technical explanations", "Advanced")
     )
     val lengthOptions = listOf(
-        SettingsOption(Icons.Default.ShortText, "Concise", "Brief, direct answers", "Concise"),
-        SettingsOption(Icons.Default.FormatListBulleted, "Balanced", "Moderate depth and detail", "Balanced"),
-        SettingsOption(Icons.Default.Article, "Detailed", "Thorough, comprehensive answers", "Detailed")
+        SettingsOption(Icons.AutoMirrored.Filled.ShortText, "Concise", "Brief, direct answers", "Concise"),
+        SettingsOption(Icons.AutoMirrored.Filled.FormatListBulleted, "Balanced", "Moderate depth and detail", "Balanced"),
+        SettingsOption(Icons.AutoMirrored.Filled.Article, "Detailed", "Thorough, comprehensive answers", "Detailed")
     )
 
     Scaffold(
@@ -289,7 +289,7 @@ fun SettingsScreen(
                 )
                 SettingsDivider()
                 SettingsValueRow(
-                    icon = Icons.Default.FormatListBulleted,
+                    icon = Icons.AutoMirrored.Filled.FormatListBulleted,
                     title = "Response Length",
                     value = currentLength,
                     onClick = { showLengthPicker = true }
