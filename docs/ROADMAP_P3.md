@@ -1206,7 +1206,7 @@ Use GitHub Issues/Projects as the source of truth. Check items only after implem
 - [x] Archive release evidence.
 - [x] Finalize Phase 3 implementation report.
 
-**Gate 12 Completion:** Final stable release v1.0.0 verified on physical hardware LAVA LXX503 in both connected and airplane modes, 186 unit tests passing (100% green), signed release APK built (115,003,298 bytes, SHA-256: 04F152CCAE8865E005EF289B4D83648FF32D939910A329C9061E86691D651C14). — **COMPLETE (Release v1.0.0)**
+**Gate 12 Completion:** Final stable release v1.0.0 verified on physical hardware LAVA LXX503 in both connected and airplane modes, 266 unit tests passing (100% green), signed R8 minified release APK built (108,058,029 bytes, SHA-256: `22F6655513686F7629570B634D31B86850E68B359D21B2F777D60B9A0EEAC151`). — **COMPLETE (Release v1.0.0)**
 
 ---
 
