@@ -7,6 +7,10 @@ data class MermaidStep(
 )
 
 object MermaidParser {
+    private val ARROW_REGEX = Regex("([^\\[\\{\\(\\)]+?(?:\\[.*?\\]|\\{.*?\\}|\\(.*?\\))?)\\s*-->(?:\\|([^|]+)\\|)?\\s*([^\\[\\{\\(\\)]+?(?:\\[.*?\\]|\\{.*?\\}|\\(.*?\\))?)")
+    private val BRACKET_REGEX = Regex("\\[(.*?)\\]|\\{(.*?)\\}|\\((.*?)\\)")
+    private val ID_CLEAN_REGEX = Regex("^[A-Za-z0-9_]+\\s*")
+
     fun isMermaidCode(text: String): Boolean {
         val trimmed = text.trim()
         return trimmed.startsWith("graph ", ignoreCase = true) ||
@@ -18,13 +22,12 @@ object MermaidParser {
     }
 
     fun parseSteps(mermaid: String): List<MermaidStep> {
-        val lines = mermaid.lines().map { it.trim() }.filter { it.isNotBlank() }
+        val lines = mermaid.lines().take(200).map { it.trim() }.filter { it.isNotBlank() }
         val steps = mutableListOf<MermaidStep>()
 
-        val arrowRegex = Regex("([^\\[\\{\\(\\)]+?(?:\\[.*?\\]|\\{.*?\\}|\\(.*?\\))?)\\s*-->(?:\\|([^|]+)\\|)?\\s*([^\\[\\{\\(\\)]+?(?:\\[.*?\\]|\\{.*?\\}|\\(.*?\\))?)")
-
         for (line in lines) {
-            val match = arrowRegex.find(line)
+            if (line.length > 1000 || !line.contains("-->")) continue
+            val match = ARROW_REGEX.find(line)
             if (match != null) {
                 val from = cleanNodeText(match.groupValues[1])
                 val edge = match.groupValues[2].trim().takeIf { it.isNotBlank() }
@@ -39,11 +42,11 @@ object MermaidParser {
 
     private fun cleanNodeText(raw: String): String {
         var s = raw.trim()
-        val bracketMatch = Regex("\\[(.*?)\\]|\\{(.*?)\\}|\\((.*?)\\)").find(s)
+        val bracketMatch = BRACKET_REGEX.find(s)
         if (bracketMatch != null) {
             val inner = bracketMatch.groupValues.drop(1).firstOrNull { it.isNotBlank() }
             if (!inner.isNullOrBlank()) return inner.trim()
         }
-        return s.replace(Regex("^[A-Za-z0-9_]+\\s*"), "").ifBlank { s }
+        return s.replace(ID_CLEAN_REGEX, "").ifBlank { s }
     }
 }
