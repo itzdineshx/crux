@@ -230,4 +230,48 @@ Angle does not show underbelly spiracles clearly.
         assertEquals("Lethal 240V arc flash hazard requiring utility grid isolation.", parsed.escalationReason)
         assertEquals("High-Voltage Electrical", parsed.category)
     }
+
+    @Test
+    fun parseDiagnosticAssessment_fuzzAndHostileInputs_neverCrashesOrHangs() {
+        val hostileInputs = listOf(
+            "",
+            "   ",
+            "\u0000\u0000\u0000",
+            "```json\n{\"broken\":\n",
+            "```json\n" + "{".repeat(100) + "}".repeat(100) + "\n```",
+            "<script>alert('xss')</script> SELECT * FROM users WHERE 1=1; DROP TABLE chat_messages; --",
+            "\" * - ( ) AND OR NEAR",
+            "🔥🚀💻 \uD83D\uDC68\u200D\uD83D\uDCBB עִבְרִית العربية ﷽",
+            "a".repeat(100_000)
+        )
+
+        for (input in hostileInputs) {
+            val start = System.currentTimeMillis()
+            val parsed = StructuredOutputParser.parseDiagnosticAssessment(input)
+            val elapsed = System.currentTimeMillis() - start
+            assertTrue("Fuzz parse took too long: ${elapsed}ms", elapsed < 1000)
+            // It should safely return null or a safe fallback without crashing or throwing
+        }
+    }
+
+    @Test
+    fun extractJsonString_fuzzAndHostileInputs_neverCrashes() {
+        val hostileInputs = listOf(
+            "",
+            "\u0000",
+            "```json```",
+            "```json\n```",
+            "{{{{{{",
+            "}}}}}}",
+            "{\"key\": \"val\"".repeat(500),
+            "SELECT * FROM \"chat_sessions\" WHERE (id = '1' AND title MATCH 'NEAR OR *')"
+        )
+
+        for (input in hostileInputs) {
+            val start = System.currentTimeMillis()
+            StructuredOutputParser.extractJsonString(input)
+            val elapsed = System.currentTimeMillis() - start
+            assertTrue("Fuzz extractJsonString took too long: ${elapsed}ms", elapsed < 1000)
+        }
+    }
 }

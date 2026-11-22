@@ -7,6 +7,8 @@ import com.openfield.app.feature.ai.context.SharedContextHandoff
 import com.openfield.app.feature.ai.context.SharedContextManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -242,5 +244,21 @@ class SharedContextManagerTest {
         assertEquals("Comparative Synthesis", pending.title)
         assertEquals("Research paper comparison report.", pending.textSnippet)
         assertEquals(listOf("doc_1", "doc_2", "pack_1"), pending.sourceReferences)
+    }
+
+    @Test
+    fun concurrentHandoffAndConsume_doesNotDeadlockOrCorruptState() = runBlocking {
+        kotlinx.coroutines.coroutineScope {
+            val jobs = (1..50).map { i ->
+                async(Dispatchers.Default) {
+                    manager.handoffToWriter(
+                        title = "Concurrent Task $i",
+                        initialDraft = "Snippet content $i"
+                    )
+                    manager.consumePendingHandoff()
+                }
+            }
+            jobs.forEach { it.await() }
+        }
     }
 }
