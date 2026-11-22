@@ -35,6 +35,23 @@ class UnifiedSearchEngineTest {
     }
 
     @Test
+    fun sanitizeQuery_preservesUnicodeHindiAndTamilAndAccentedLetters() {
+        val hindiQuery = "प्राथमिक चिकित्सा" // First aid in Hindi
+        val hindiTerms = engine.sanitizeQuery(hindiQuery)
+        assertTrue("Must preserve Hindi Devanagari terms", hindiTerms.contains("प्राथमिक"))
+        assertTrue("Must preserve Hindi Devanagari terms", hindiTerms.contains("चिकित्सा"))
+
+        val tamilQuery = "மருத்துவம் உதவி" // Medical help in Tamil
+        val tamilTerms = engine.sanitizeQuery(tamilQuery)
+        assertTrue("Must preserve Tamil script terms", tamilTerms.contains("மருத்துவம்"))
+        assertTrue("Must preserve Tamil script terms", tamilTerms.contains("உதவி"))
+
+        val accentedQuery = "résumé déjà vu"
+        val accentedTerms = engine.sanitizeQuery(accentedQuery)
+        assertTrue("Must preserve accented Latin terms", accentedTerms.contains("résumé"))
+    }
+
+    @Test
     fun generateSnippet_centersAroundMatchedTerms() {
         val fullText = "Preliminary safety inspection. Ensure that the device is unplugged. The battery replacement procedure requires unscrewing the back panel with a Phillips screwdriver. Once opened, disconnect the lithium cell."
         val terms = listOf("battery", "replacement")

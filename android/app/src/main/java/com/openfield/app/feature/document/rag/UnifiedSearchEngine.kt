@@ -243,7 +243,7 @@ class UnifiedSearchEngine(
 
     fun sanitizeQuery(raw: String): List<String> {
         return raw.lowercase()
-            .replace(Regex("[^a-zA-Z0-9\\s]"), " ")
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s]"), " ")
             .split(Regex("\\s+"))
             .filter { it.length > 1 && it !in STOP_WORDS }
     }
