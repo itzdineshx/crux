@@ -187,7 +187,8 @@ fun SettingsScreen(
         packs.filter { it.isInstalled }.sumOf { StorageCalculator.parseFormattedSize(it.size) } +
             documents.sumOf { StorageCalculator.parseFormattedSize(it.size) }
     }
-    val cacheBytes = remember {
+    var cacheRefreshKey by remember { mutableStateOf(0) }
+    val cacheBytes = remember(cacheRefreshKey) {
         runCatching {
             context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
         }.getOrDefault(0L)
@@ -466,7 +467,7 @@ fun SettingsScreen(
                     }
                 }
                 SettingsDivider()
-                SettingsActionRow(icon = Icons.Default.CleaningServices, title = "Clear Cache", subtitle = "Free temporary files", onClick = { repository.clearAppCache(context); Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show() })
+                SettingsActionRow(icon = Icons.Default.CleaningServices, title = "Clear Cache", subtitle = "Free temporary files", onClick = { repository.clearAppCache(context); cacheRefreshKey++; Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show() })
                 SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.Download, title = "Export Backup", subtitle = "Save chats, drafts, and sessions (excludes docs & packs)", onClick = { val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date()); exportBackupLauncher.launch("crux_backup_$ts.json") })
                 SettingsDivider()
