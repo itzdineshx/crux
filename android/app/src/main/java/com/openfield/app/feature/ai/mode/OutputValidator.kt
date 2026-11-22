@@ -66,7 +66,7 @@ object OutputValidator {
             return ValidationResult.Failure("Lesson overview is blank.", rawText)
         }
 
-        if (lesson.sections.isEmpty() && lesson.keyPoints.isEmpty() && lesson.flowSteps.isEmpty()) {
+        if (lesson.sections.isEmpty() && lesson.keyPoints.isEmpty() && lesson.flowSteps.isEmpty() && lesson.diagram == null) {
             return ValidationResult.Failure("Lesson must contain at least one conceptual section.", rawText)
         }
 

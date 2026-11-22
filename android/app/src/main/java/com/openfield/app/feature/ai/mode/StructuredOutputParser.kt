@@ -230,7 +230,205 @@ object StructuredOutputParser {
                 @Suppress("UNCHECKED_CAST")
                 val m = item as? Map<String, Any?> ?: return@mapNotNull null
                 LessonTerm(m.str("term") ?: return@mapNotNull null, m.str("meaning") ?: "")
-            }.orEmpty()
+            }.orEmpty(),
+            workflowSteps = map.list("workflowSteps")?.mapNotNull { item ->
+                @Suppress("UNCHECKED_CAST")
+                val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                LessonWorkflowStep(m.str("title") ?: return@mapNotNull null, m.str("description") ?: "")
+            }.orEmpty(),
+            codeExamples = map.list("codeExamples")?.mapNotNull { item ->
+                @Suppress("UNCHECKED_CAST")
+                val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                val code = m.str("code") ?: return@mapNotNull null
+                LessonCodeExample(m.str("language") ?: "code", code)
+            }.orEmpty(),
+            compareRows = map.list("compareRows")?.mapNotNull { item ->
+                @Suppress("UNCHECKED_CAST")
+                val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                LessonCompareRow(
+                    m.str("label") ?: return@mapNotNull null,
+                    m.str("left") ?: "",
+                    m.str("right") ?: ""
+                )
+            }.orEmpty(),
+            compareHeaders = run {
+                val left = map.str("compareLeftHeader")
+                val right = map.str("compareRightHeader")
+                if (left != null && right != null) left to right else null
+            },
+            diagram = map.obj("diagram")?.let { dMap ->
+                val title = dMap.str("title") ?: "Concept Diagram"
+                val type = dMap.str("type") ?: "schematic"
+                val left = dMap.list("leftLabels")?.mapNotNull { item ->
+                    @Suppress("UNCHECKED_CAST")
+                    val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                    (m.str("first") ?: return@mapNotNull null) to m.str("second")
+                }.orEmpty()
+                val center = dMap.list("centerSegments")?.mapNotNull { item ->
+                    @Suppress("UNCHECKED_CAST")
+                    val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                    DiagramSegment(m.str("label") ?: return@mapNotNull null, m.str("color") ?: "orange", m.str("description") ?: "")
+                }.orEmpty()
+                val right = dMap.list("rightLabels")?.mapNotNull { item ->
+                    @Suppress("UNCHECKED_CAST")
+                    val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                    (m.str("first") ?: return@mapNotNull null) to m.str("second")
+                }.orEmpty()
+                val rawSvg = dMap.str("rawSvg")
+                val rawMermaid = dMap.str("rawMermaid")
+                LessonDiagram(title, type, left, center, right, rawSvg, rawMermaid)
+            },
+            timelineEvents = map.list("timelineEvents")?.mapNotNull { item ->
+                @Suppress("UNCHECKED_CAST")
+                val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                LessonTimelineEvent(m.str("time") ?: return@mapNotNull null, m.str("title") ?: "", m.str("description") ?: "")
+            }.orEmpty(),
+            equation = map.obj("equation")?.let { eqMap ->
+                val formula = eqMap.str("formula") ?: return@let null
+                val explanation = eqMap.str("explanation") ?: ""
+                val vars = eqMap.list("variables")?.mapNotNull { item ->
+                    @Suppress("UNCHECKED_CAST")
+                    val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                    (m.str("first") ?: return@mapNotNull null) to (m.str("second") ?: "")
+                }.orEmpty()
+                LessonEquation(formula, explanation, vars)
+            },
+            algorithmTrace = map.obj("algorithmTrace")?.let { trMap ->
+                val title = trMap.str("title") ?: "Algorithm Trace"
+                val elements = trMap.list("elements")?.mapNotNull { it as? String }.orEmpty()
+                val desc = trMap.str("description") ?: ""
+                val pointers = trMap.list("pointers")?.mapNotNull { item ->
+                    @Suppress("UNCHECKED_CAST")
+                    val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                    val k = m.str("first") ?: return@mapNotNull null
+                    val v = m.int("second") ?: return@mapNotNull null
+                    k to v
+                }?.toMap().orEmpty()
+                LessonAlgorithmTrace(title, elements, pointers, desc)
+            },
+            warning = map.str("warning"),
+            dynamicSections = run {
+                val dynamicSectionOrder = map.list("dynamicSectionOrder")?.mapNotNull { it as? String }
+                if (!dynamicSectionOrder.isNullOrEmpty()) {
+                    val list = mutableListOf<DynamicLessonSection>()
+                    val added = mutableSetOf<String>()
+                    val diagram = map.obj("diagram")?.let { dMap ->
+                        val title = dMap.str("title") ?: "Concept Diagram"
+                        val type = dMap.str("type") ?: "schematic"
+                        val left = dMap.list("leftLabels")?.mapNotNull { item ->
+                            @Suppress("UNCHECKED_CAST")
+                            val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                            (m.str("first") ?: return@mapNotNull null) to m.str("second")
+                        }.orEmpty()
+                        val center = dMap.list("centerSegments")?.mapNotNull { item ->
+                            @Suppress("UNCHECKED_CAST")
+                            val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                            DiagramSegment(m.str("label") ?: return@mapNotNull null, m.str("color") ?: "orange", m.str("description") ?: "")
+                        }.orEmpty()
+                        val right = dMap.list("rightLabels")?.mapNotNull { item ->
+                            @Suppress("UNCHECKED_CAST")
+                            val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                            (m.str("first") ?: return@mapNotNull null) to m.str("second")
+                        }.orEmpty()
+                        val rawSvg = dMap.str("rawSvg")
+                        val rawMermaid = dMap.str("rawMermaid")
+                        LessonDiagram(title, type, left, center, right, rawSvg, rawMermaid)
+                    }
+                    val practicalExample = map.str("practicalExample", "example", "analogy", "realWorldExample") ?: ""
+                    val keyPoints = map.list("keyPoints")?.mapNotNull { (it as? String)?.takeIf(String::isNotBlank) }.orEmpty()
+                    val flowSteps = map.list("flowSteps")?.mapNotNull { (it as? String)?.takeIf(String::isNotBlank) }.orEmpty()
+                    val parts = map.list("lessonParts")?.mapNotNull { item ->
+                        @Suppress("UNCHECKED_CAST")
+                        val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                        LessonPart(m.str("name") ?: return@mapNotNull null, m.str("role") ?: "")
+                    }.orEmpty()
+                    val terms = map.list("terms")?.mapNotNull { item ->
+                        @Suppress("UNCHECKED_CAST")
+                        val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                        LessonTerm(m.str("term") ?: return@mapNotNull null, m.str("meaning") ?: "")
+                    }.orEmpty()
+                    val workflowSteps = map.list("workflowSteps")?.mapNotNull { item ->
+                        @Suppress("UNCHECKED_CAST")
+                        val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                        LessonWorkflowStep(m.str("title") ?: return@mapNotNull null, m.str("description") ?: "")
+                    }.orEmpty()
+                    val codeExamples = map.list("codeExamples")?.mapNotNull { item ->
+                        @Suppress("UNCHECKED_CAST")
+                        val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                        val code = m.str("code") ?: return@mapNotNull null
+                        LessonCodeExample(m.str("language") ?: "code", code)
+                    }.orEmpty()
+                    val compareRows = map.list("compareRows")?.mapNotNull { item ->
+                        @Suppress("UNCHECKED_CAST")
+                        val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                        LessonCompareRow(m.str("label") ?: return@mapNotNull null, m.str("left") ?: "", m.str("right") ?: "")
+                    }.orEmpty()
+                    val compareHeaders = run {
+                        val left = map.str("compareLeftHeader")
+                        val right = map.str("compareRightHeader")
+                        if (left != null && right != null) left to right else null
+                    }
+                    val timelineEvents = map.list("timelineEvents")?.mapNotNull { item ->
+                        @Suppress("UNCHECKED_CAST")
+                        val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                        LessonTimelineEvent(m.str("time") ?: return@mapNotNull null, m.str("title") ?: "", m.str("description") ?: "")
+                    }.orEmpty()
+                    val equation = map.obj("equation")?.let { eqMap ->
+                        val formula = eqMap.str("formula") ?: return@let null
+                        val explanation = eqMap.str("explanation") ?: ""
+                        val vars = eqMap.list("variables")?.mapNotNull { item ->
+                            @Suppress("UNCHECKED_CAST")
+                            val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                            (m.str("first") ?: return@mapNotNull null) to (m.str("second") ?: "")
+                        }.orEmpty()
+                        LessonEquation(formula, explanation, vars)
+                    }
+                    val algorithmTrace = map.obj("algorithmTrace")?.let { trMap ->
+                        val title = trMap.str("title") ?: "Algorithm Trace"
+                        val elements = trMap.list("elements")?.mapNotNull { it as? String }.orEmpty()
+                        val desc = trMap.str("description") ?: ""
+                        val pointers = trMap.list("pointers")?.mapNotNull { item ->
+                            @Suppress("UNCHECKED_CAST")
+                            val m = item as? Map<String, Any?> ?: return@mapNotNull null
+                            val k = m.str("first") ?: return@mapNotNull null
+                            val v = m.int("second") ?: return@mapNotNull null
+                            k to v
+                        }?.toMap().orEmpty()
+                        LessonAlgorithmTrace(title, elements, pointers, desc)
+                    }
+                    val warning = map.str("warning")
+
+                    for (tag in dynamicSectionOrder) {
+                        when (tag) {
+                            "OVERVIEW" -> if (overview.isNotBlank() && added.add("OVERVIEW")) list.add(DynamicLessonSection.Overview(overview))
+                            "DIAGRAM" -> if (diagram != null && added.add("DIAGRAM")) list.add(DynamicLessonSection.Diagram(diagram))
+                            "KEY" -> if (keyPoints.isNotEmpty() && added.add("KEY")) list.add(DynamicLessonSection.KeyPoints(points = keyPoints))
+                            "STEP" -> if (workflowSteps.isNotEmpty() && added.add("STEP")) list.add(DynamicLessonSection.WorkflowSteps(steps = workflowSteps))
+                            "FLOW" -> if (flowSteps.isNotEmpty() && added.add("FLOW")) list.add(DynamicLessonSection.Flow(steps = flowSteps))
+                            "PART" -> if (parts.isNotEmpty() && diagram == null && added.add("PART")) list.add(DynamicLessonSection.Parts(parts = parts))
+                            "SECTION" -> if (sections.isNotEmpty() && added.add("SECTION")) {
+                                sections.forEachIndexed { i, s -> list.add(DynamicLessonSection.ConceptCard(i, s.heading, s.content, s.callout)) }
+                            }
+                            "EXAMPLE" -> if (practicalExample.isNotBlank() && added.add("EXAMPLE")) list.add(DynamicLessonSection.Example(text = practicalExample))
+                            "TIMELINE" -> if (timelineEvents.isNotEmpty() && added.add("TIMELINE")) list.add(DynamicLessonSection.Timeline(events = timelineEvents))
+                            "EQUATION" -> if (equation != null && added.add("EQUATION")) list.add(DynamicLessonSection.Equation(equation = equation))
+                            "TRACE" -> if (algorithmTrace != null && added.add("TRACE")) list.add(DynamicLessonSection.AlgorithmTrace(trace = algorithmTrace))
+                            "WARNING" -> if (!warning.isNullOrBlank() && added.add("WARNING")) list.add(DynamicLessonSection.Warning(text = warning))
+                            "CODE" -> if (codeExamples.isNotEmpty() && added.add("CODE")) {
+                                codeExamples.forEach { list.add(DynamicLessonSection.Code(it)) }
+                            }
+                            "TERM" -> if (terms.isNotEmpty() && added.add("TERM")) list.add(DynamicLessonSection.Terms(terms = terms))
+                            "VS" -> if (compareRows.isNotEmpty() && added.add("VS")) list.add(DynamicLessonSection.Compare(headers = compareHeaders, rows = compareRows))
+                            "QUIZ" -> if (quizzes.isNotEmpty() && added.add("QUIZ")) list.add(DynamicLessonSection.Quiz(quizzes = quizzes))
+                        }
+                    }
+                    if (diagram != null && added.add("DIAGRAM")) {
+                        val insertIdx = if (list.firstOrNull() is DynamicLessonSection.Overview) 1 else 0
+                        list.add(insertIdx.coerceAtMost(list.size), DynamicLessonSection.Diagram(diagram))
+                    }
+                    list
+                } else emptyList()
+            }
         )
     }
 
@@ -347,6 +545,55 @@ object StructuredOutputParser {
             "flowSteps" to lesson.flowSteps,
             "lessonParts" to lesson.parts.map { mapOf("name" to it.name, "role" to it.role) },
             "terms" to lesson.terms.map { mapOf("term" to it.term, "meaning" to it.meaning) },
+            "workflowSteps" to lesson.workflowSteps.map { mapOf("title" to it.title, "description" to it.description) },
+            "codeExamples" to lesson.codeExamples.map { mapOf("language" to it.language, "code" to it.code) },
+            "compareRows" to lesson.compareRows.map { mapOf("label" to it.label, "left" to it.leftValue, "right" to it.rightValue) },
+            "compareLeftHeader" to lesson.compareHeaders?.first,
+            "compareRightHeader" to lesson.compareHeaders?.second,
+            "diagram" to lesson.diagram?.let { d ->
+                mapOf(
+                    "title" to d.title,
+                    "type" to d.type,
+                    "leftLabels" to d.leftLabels.map { mapOf("first" to it.first, "second" to it.second) },
+                    "centerSegments" to d.centerSegments.map { mapOf("label" to it.label, "color" to it.color, "description" to it.description) },
+                    "rightLabels" to d.rightLabels.map { mapOf("first" to it.first, "second" to it.second) },
+                    "rawSvg" to d.rawSvg,
+                    "rawMermaid" to d.rawMermaid
+                )
+            },
+            "timelineEvents" to lesson.timelineEvents.map { mapOf("time" to it.timeOrPeriod, "title" to it.title, "description" to it.description) },
+            "equation" to lesson.equation?.let { eq ->
+                mapOf("formula" to eq.formula, "explanation" to eq.explanation, "variables" to eq.variables.map { mapOf("first" to it.first, "second" to it.second) })
+            },
+            "algorithmTrace" to lesson.algorithmTrace?.let { tr ->
+                mapOf(
+                    "title" to tr.title,
+                    "elements" to tr.elements,
+                    "pointers" to tr.pointers.map { mapOf("first" to it.key, "second" to it.value) },
+                    "description" to tr.stepDescription
+                )
+            },
+            "warning" to lesson.warning,
+            "dynamicSectionOrder" to lesson.dynamicSections.map { s ->
+                when (s) {
+                    is DynamicLessonSection.Overview -> "OVERVIEW"
+                    is DynamicLessonSection.Diagram -> "DIAGRAM"
+                    is DynamicLessonSection.KeyPoints -> "KEY"
+                    is DynamicLessonSection.ConceptCard -> "SECTION"
+                    is DynamicLessonSection.WorkflowSteps -> "STEP"
+                    is DynamicLessonSection.Flow -> "FLOW"
+                    is DynamicLessonSection.Parts -> "PART"
+                    is DynamicLessonSection.Timeline -> "TIMELINE"
+                    is DynamicLessonSection.Equation -> "EQUATION"
+                    is DynamicLessonSection.AlgorithmTrace -> "TRACE"
+                    is DynamicLessonSection.Code -> "CODE"
+                    is DynamicLessonSection.Compare -> "VS"
+                    is DynamicLessonSection.Example -> "EXAMPLE"
+                    is DynamicLessonSection.Terms -> "TERM"
+                    is DynamicLessonSection.Warning -> "WARNING"
+                    is DynamicLessonSection.Quiz -> "QUIZ"
+                }
+            }.distinct(),
             "progress" to progress.entries.sortedBy { it.key }.map { (index, p) ->
                 mapOf("index" to index, "selected" to p.selectedIndex, "submitted" to p.submitted, "attempts" to p.attempts)
             }

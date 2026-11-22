@@ -104,7 +104,12 @@ class CrossSourceQaController(
                 val validation = CitationValidator.validate(accumulatedText, evidence)
                 _messages.value = _messages.value.map { msg ->
                     if (msg.id == assistantMessageId) {
-                        msg.copy(text = accumulatedText)
+                        msg.copy(
+                            text = accumulatedText,
+                            isComplete = true,
+                            sourcePage = scopeTitle,
+                            citationValidation = validation
+                        )
                     } else msg
                 }
             } catch (e: Exception) {

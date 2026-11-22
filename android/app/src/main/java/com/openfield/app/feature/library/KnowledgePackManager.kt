@@ -37,6 +37,7 @@ data class KnowledgePackManifest(
  */
 class KnowledgePackManager(
     private val dao: KnowledgePackDao,
+    private val collectionDao: com.openfield.app.data.local.dao.CollectionDao? = null,
     private val apiClient: CatalogApiClient = CatalogApiClient(),
     val installer: PackZipInstaller = PackZipInstaller(dao)
 ) {
@@ -272,6 +273,7 @@ class KnowledgePackManager(
         } else {
             // Clean index entries
             dao.deleteArticlesForPack(packId)
+            collectionDao?.removeSourceFromAllCollections(packId, "KNOWLEDGE_PACK")
         }
 
         return Result.success(newInstalled)

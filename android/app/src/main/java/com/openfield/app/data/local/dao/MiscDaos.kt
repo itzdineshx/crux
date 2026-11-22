@@ -53,6 +53,13 @@ interface KnowledgePackDao {
     @Query("""
         SELECT a.* FROM knowledge_pack_articles a
         INNER JOIN knowledge_packs p ON a.packId = p.id
+        WHERE p.isInstalled = 1 AND (a.title LIKE '%' || :query || '%' OR a.content LIKE '%' || :query || '%')
+    """)
+    suspend fun searchInstalledPackArticles(query: String): List<KnowledgePackArticleEntity>
+
+    @Query("""
+        SELECT a.* FROM knowledge_pack_articles a
+        INNER JOIN knowledge_packs p ON a.packId = p.id
         WHERE p.isInstalled = 1
     """)
     suspend fun getAllInstalledArticles(): List<KnowledgePackArticleEntity>

@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,12 +26,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
@@ -54,6 +57,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,8 +93,10 @@ import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.core.theme.OpenFieldSuccess
 import com.openfield.app.data.repository.OpenFieldRepository
 import com.openfield.app.feature.ai.mode.ImageAnalysisSections
+import com.openfield.app.feature.ai.mode.VisionAnalysisMode
 import com.openfield.app.feature.voice.SpeechSynthesisManager
 import com.openfield.app.feature.voice.rememberVoiceInput
+import kotlinx.coroutines.launch
 
 private val imageQuickQuestions = listOf(
     "What is this?",
@@ -103,11 +109,13 @@ private val imageQuickQuestions = listOf(
 fun ImageAnalysisScreen(
     onNavigateBack: () -> Unit,
     onNavigateToProblemSolver: () -> Unit = {},
+    onNavigateToWriter: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
     val context = LocalContext.current
     val controller = repository.imageAnalysisController
+    val scope = rememberCoroutineScope()
 
     val selectedUri by controller.selectedImageUri.collectAsState()
     val isAnalyzing by controller.isAnalyzing.collectAsState()
@@ -116,11 +124,39 @@ fun ImageAnalysisScreen(
     val rawText by controller.rawAnalysisText.collectAsState()
     val errorMsg by controller.errorMessage.collectAsState()
     val followUps by controller.followUpMessages.collectAsState()
+    val currentVisionMode by controller.visionMode.collectAsState()
 
     var question by remember { mutableStateOf("") }
     var followUpInput by remember { mutableStateOf("") }
     var isSaved by remember(sections) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+
+    val modeQuestions = when (currentVisionMode) {
+        VisionAnalysisMode.GENERAL -> listOf(
+            "What is this?",
+            "Describe this scene",
+            "Identify species or object",
+            "How does this work?"
+        )
+        VisionAnalysisMode.TEXT_OCR -> listOf(
+            "Read all visible text",
+            "Transcribe serial and model numbers",
+            "Read error message / dialog",
+            "Extract specifications / ingredients"
+        )
+        VisionAnalysisMode.DIAGRAM -> listOf(
+            "Explain this flowchart",
+            "What are the chart trends?",
+            "Trace the process steps",
+            "What does this schematic represent?"
+        )
+        VisionAnalysisMode.DIAGNOSTICS -> listOf(
+            "Is anything damaged or broken?",
+            "What is causing this failure?",
+            "Identify burnt or loose parts",
+            "Safe troubleshooting steps"
+        )
+    }
 
     val voice = rememberVoiceInput { recognized ->
         followUpInput = if (followUpInput.isBlank()) recognized else "$followUpInput $recognized"
@@ -238,8 +274,42 @@ fun ImageAnalysisScreen(
 
             when {
                 selectedUri != null && !isAnalyzing && sections == null -> {
+                    SectionTitle("Analysis Focus")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        VisionAnalysisMode.entries.forEach { mode ->
+                            val isSelected = currentVisionMode == mode
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isSelected) OpenFieldNavyText else OpenFieldSecondaryBackground,
+                                border = BorderStroke(1.dp, if (isSelected) OpenFieldNavyText else OpenFieldCardBorder),
+                                modifier = Modifier.clickable { controller.setVisionMode(mode) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(mode.icon, fontSize = 13.sp)
+                                    Text(
+                                        text = mode.displayName,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) Color.White else OpenFieldSecondaryText,
+                                            fontSize = 12.sp
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     SectionTitle("What do you want to know?")
-                    SuggestionChips(suggestions = imageQuickQuestions, onClick = { question = it })
+                    SuggestionChips(suggestions = modeQuestions, onClick = { question = it })
                     OutlinedTextField(
                         value = question,
                         onValueChange = { question = it },
@@ -311,6 +381,51 @@ fun ImageAnalysisScreen(
                                     imagePath = selectedUri?.toString()
                                 )
                                 onNavigateToProblemSolver()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        ResultAction(
+                            label = "Export to Studio",
+                            icon = Icons.Default.EditNote,
+                            onClick = {
+                                val subject = sections?.subject ?: "Visual Analysis"
+                                val notes = buildString {
+                                    append("# Visual Analysis: $subject\n\n")
+                                    sections?.let { s ->
+                                        if (s.whatISee.isNotBlank()) append("## Observations\n${s.whatISee}\n\n")
+                                        if (s.importantDetails.isNotEmpty()) append("## Details\n" + s.importantDetails.joinToString("\n") { "- $it" } + "\n\n")
+                                        if (s.explanation.isNotBlank()) append("## Technical Explanation\n${s.explanation}\n\n")
+                                        s.possibleIdentification?.let { append("## Classification\n$it\n\n") }
+                                        if (s.suggestedNextSteps.isNotEmpty()) append("## Recommendations\n" + s.suggestedNextSteps.joinToString("\n") { "- $it" } + "\n\n")
+                                        s.uncertaintyAndLimitations?.let { append("## Limitations & Caution\n$it\n\n") }
+                                    }
+                                }
+                                repository.sharedContextManager.handoffToWriter(
+                                    title = "Visual Report: $subject",
+                                    initialDraft = notes
+                                )
+                                onNavigateToWriter?.invoke()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ResultAction(
+                            label = "Add Tasks",
+                            icon = Icons.AutoMirrored.Filled.PlaylistAddCheck,
+                            onClick = {
+                                val steps = sections?.suggestedNextSteps ?: emptyList()
+                                val title = sections?.subject ?: "Visual Action Plan"
+                                scope.launch {
+                                    repository.createTask(
+                                        title = "Check/Fix: $title",
+                                        description = "Action items from visual inspection ($currentVisionMode).",
+                                        priority = "MEDIUM",
+                                        subtaskTitles = if (steps.isNotEmpty()) steps else listOf("Verify physical state", "Follow up recommendations")
+                                    )
+                                    Toast.makeText(context, "Added to Tasks", Toast.LENGTH_SHORT).show()
+                                }
                             },
                             modifier = Modifier.weight(1f)
                         )

@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.openfield.app.core.theme.LocalCruxPalette
+import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
 import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
@@ -52,6 +54,7 @@ fun SvgDiagramCard(
     var showSource by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val isDark = LocalCruxPalette.current.isDark
 
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -96,7 +99,7 @@ fun SvgDiagramCard(
                             Toast.makeText(context, "SVG code copied", Toast.LENGTH_SHORT).show()
                         },
                         shape = RoundedCornerShape(6.dp),
-                        color = Color.White,
+                        color = OpenFieldBackground,
                         border = BorderStroke(1.dp, OpenFieldCardBorder)
                     ) {
                         Row(
@@ -151,9 +154,11 @@ fun SvgDiagramCard(
                 }
             } else {
                 // Interactive SVG Render Canvas via lightweight offline WebView
+                val bgHex = if (isDark) "#18181B" else "#FFFFFF"
+                val webViewBg = if (isDark) android.graphics.Color.parseColor("#18181B") else android.graphics.Color.WHITE
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color.White,
+                    color = OpenFieldBackground,
                     border = BorderStroke(1.dp, OpenFieldCardBorder),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -164,14 +169,14 @@ fun SvgDiagramCard(
                             WebView(ctx).apply {
                                 settings.javaScriptEnabled = false
                                 settings.allowFileAccess = false
-                                setBackgroundColor(android.graphics.Color.WHITE)
+                                setBackgroundColor(webViewBg)
                                 val html = """
                                     <!DOCTYPE html>
                                     <html>
                                     <head>
                                     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
                                     <style>
-                                      body { margin: 0; padding: 12px; display: flex; justify-content: center; align-items: center; background: #FFFFFF; }
+                                      body { margin: 0; padding: 12px; display: flex; justify-content: center; align-items: center; background: $bgHex; }
                                       svg { max-width: 100%; height: auto; max-height: 190px; }
                                     </style>
                                     </head>

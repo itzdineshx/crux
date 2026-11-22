@@ -25,6 +25,7 @@ class UnifiedSearchEngine(
     suspend fun search(
         query: String,
         scopeSourceIds: List<String>? = null,
+        filterType: KnowledgeSourceType? = null,
         limit: Int = 15
     ): List<UnifiedSearchResult> = withContext(Dispatchers.IO) {
         val startTime = System.currentTimeMillis()
@@ -33,15 +34,26 @@ class UnifiedSearchEngine(
         val expandedTerms = RetrievalOptimizer.expandQueryTerms(terms)
 
         val results = coroutineScope {
-            val docDeferred = async { searchDocuments(expandedTerms, query, scopeSourceIds, limit) }
-            val chatDeferred = async { searchChats(query, scopeSourceIds, limit) }
-            val packDeferred = async { searchPacks(expandedTerms, query, scopeSourceIds, limit) }
-            val draftDeferred = async { searchDrafts(expandedTerms, scopeSourceIds, limit) }
+            val docDeferred = if (filterType == null || filterType == KnowledgeSourceType.DOCUMENT) {
+                async { searchDocuments(expandedTerms, query, scopeSourceIds, limit) }
+            } else null
 
-            val docResults = docDeferred.await()
-            val chatResults = chatDeferred.await()
-            val packResults = packDeferred.await()
-            val draftResults = draftDeferred.await()
+            val chatDeferred = if (filterType == null || filterType == KnowledgeSourceType.CONVERSATION) {
+                async { searchChats(query, scopeSourceIds, limit) }
+            } else null
+
+            val packDeferred = if (filterType == null || filterType == KnowledgeSourceType.KNOWLEDGE_PACK) {
+                async { searchPacks(expandedTerms, query, scopeSourceIds, limit) }
+            } else null
+
+            val draftDeferred = if (filterType == null || filterType == KnowledgeSourceType.NOTE) {
+                async { searchDrafts(expandedTerms, scopeSourceIds, limit) }
+            } else null
+
+            val docResults = docDeferred?.await() ?: emptyList()
+            val chatResults = chatDeferred?.await() ?: emptyList()
+            val packResults = packDeferred?.await() ?: emptyList()
+            val draftResults = draftDeferred?.await() ?: emptyList()
 
             (docResults + chatResults + packResults + draftResults)
                 .sortedByDescending { it.score }
@@ -79,8 +91,8 @@ class UnifiedSearchEngine(
             documentDao.getDocument(id)?.let { docMap[id] = it.name }
         }
 
-        return chunks.map { chunk ->
-            val docName = docMap[chunk.documentId] ?: "Document"
+        return chunks.mapNotNull { chunk ->
+            val docName = docMap[chunk.documentId] ?: return@mapNotNull null
             val snippet = generateSnippet(chunk.text, terms)
             val score = calculateScore(chunk.text, terms)
             UnifiedSearchResult(
@@ -109,12 +121,22 @@ class UnifiedSearchEngine(
             sessions.filter { it.id in scopeSourceIds }
         } else sessions
 
+        val terms = sanitizeQuery(query)
         return filtered.take(limit).map { sess ->
+            val msgs = try { chatDao.getMessages(sess.id) } catch (e: Exception) { emptyList() }
+            val matchingMsg = msgs.firstOrNull { msg ->
+                terms.any { msg.text.contains(it, ignoreCase = true) }
+            }
+            val snippet = if (matchingMsg != null) {
+                generateSnippet(matchingMsg.text, terms)
+            } else {
+                sess.preview.ifBlank { "Saved chat with ${sess.messageCount} messages" }
+            }
             UnifiedSearchResult(
                 sourceId = sess.id,
                 sourceType = KnowledgeSourceType.CONVERSATION,
                 sourceTitle = sess.title,
-                snippet = sess.preview.ifBlank { "Saved chat with ${sess.messageCount} messages" },
+                snippet = snippet,
                 score = 0.85f
             )
         }
@@ -126,7 +148,11 @@ class UnifiedSearchEngine(
         scopeSourceIds: List<String>?,
         limit: Int
     ): List<UnifiedSearchResult> {
-        val packs = knowledgePackDao.getKnowledgePacks().filter { it.isInstalled }
+        val packs = try {
+            knowledgePackDao.getKnowledgePacks().filter { it.isInstalled }
+        } catch (e: Exception) {
+            emptyList()
+        }
         val filtered = if (!scopeSourceIds.isNullOrEmpty()) {
             packs.filter { it.id in scopeSourceIds }
         } else packs
@@ -135,11 +161,39 @@ class UnifiedSearchEngine(
         val qLower = rawQuery.lowercase()
 
         for (pack in filtered) {
+            // 1. Search inside pack's curated articles (deep body search)
+            val articles = try {
+                knowledgePackDao.getArticlesForPack(pack.id)
+            } catch (e: Exception) {
+                emptyList()
+            }
+
+            var hasArticleMatch = false
+            for (article in articles) {
+                val artTitleMatches = terms.any { article.title.lowercase().contains(it) }
+                val artContentMatches = terms.any { article.content.lowercase().contains(it) }
+                if (artTitleMatches || artContentMatches) {
+                    hasArticleMatch = true
+                    val snippet = generateSnippet(article.content, terms)
+                    val score = calculateScore(article.content, terms) + if (artTitleMatches) 0.35f else 0.1f
+                    matches.add(
+                        UnifiedSearchResult(
+                            sourceId = pack.id,
+                            sourceType = KnowledgeSourceType.KNOWLEDGE_PACK,
+                            sourceTitle = "${pack.title} • ${article.title}",
+                            snippet = snippet,
+                            score = score.coerceAtLeast(0.95f)
+                        )
+                    )
+                }
+            }
+
+            // 2. Search pack header metadata (fallback or when broad topic matches)
             val titleMatches = terms.any { pack.title.lowercase().contains(it) }
             val descMatches = terms.any { pack.description.lowercase().contains(it) }
             val topicMatches = pack.topicsJson.lowercase().contains(qLower)
 
-            if (titleMatches || descMatches || topicMatches) {
+            if ((titleMatches || descMatches || topicMatches) && !hasArticleMatch) {
                 matches.add(
                     UnifiedSearchResult(
                         sourceId = pack.id,
@@ -151,7 +205,7 @@ class UnifiedSearchEngine(
                 )
             }
         }
-        return matches.take(limit)
+        return matches.sortedByDescending { it.score }.take(limit)
     }
 
     private suspend fun searchDrafts(

@@ -55,6 +55,9 @@ interface CollectionDao {
     @Query("DELETE FROM collection_source_cross_ref WHERE sourceId = :sourceId")
     suspend fun removeSourceFromAllCollections(sourceId: String)
 
+    @Query("DELETE FROM collection_source_cross_ref WHERE sourceId = :sourceId AND sourceType = :sourceType")
+    suspend fun removeSourceFromAllCollections(sourceId: String, sourceType: String)
+
     @Query("DELETE FROM knowledge_collections")
     suspend fun clearAllCollections()
 

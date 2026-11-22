@@ -29,7 +29,8 @@ enum class DraftExportFormat(val extension: String, val mimeType: String, val di
 class WritingController(
     private val orchestrator: AiOrchestrator,
     private val modeSessionDao: ModeSessionDao,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val collectionDao: com.openfield.app.data.local.dao.CollectionDao? = null
 ) {
     private var activeJob: Job? = null
     private var currentDraftId: String = UUID.randomUUID().toString()
@@ -82,6 +83,7 @@ class WritingController(
     fun deleteDraft(draftId: String) {
         scope.launch(Dispatchers.IO) {
             modeSessionDao.deleteWritingDraft(draftId)
+            collectionDao?.removeSourceFromAllCollections(draftId, "NOTE")
             if (currentDraftId == draftId) {
                 clearAll()
             }

@@ -2,6 +2,7 @@ package com.openfield.app.feature.document
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,7 @@ import com.openfield.app.core.theme.OpenFieldSecondaryText
 fun EvidenceExplorerSheet(
     evidenceList: List<KnowledgeEvidence>,
     onDismiss: () -> Unit,
+    onNavigateToSource: ((sourceType: KnowledgeSourceType, sourceId: String, pageNumber: Int?) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -120,7 +122,15 @@ fun EvidenceExplorerSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(evidenceList, key = { it.evidenceId }) { item ->
-                        EvidenceCard(item)
+                        EvidenceCard(
+                            item = item,
+                            onNavigateToSource = if (onNavigateToSource != null) {
+                                { sourceType, sourceId, page ->
+                                    onDismiss()
+                                    onNavigateToSource(sourceType, sourceId, page)
+                                }
+                            } else null
+                        )
                     }
                 }
             }
@@ -129,7 +139,10 @@ fun EvidenceExplorerSheet(
 }
 
 @Composable
-private fun EvidenceCard(item: KnowledgeEvidence) {
+private fun EvidenceCard(
+    item: KnowledgeEvidence,
+    onNavigateToSource: ((sourceType: KnowledgeSourceType, sourceId: String, pageNumber: Int?) -> Unit)? = null
+) {
     val icon = when (item.sourceType) {
         KnowledgeSourceType.DOCUMENT -> Icons.Default.Description
         KnowledgeSourceType.KNOWLEDGE_PACK -> Icons.AutoMirrored.Filled.MenuBook
@@ -146,7 +159,13 @@ private fun EvidenceCard(item: KnowledgeEvidence) {
         shape = RoundedCornerShape(12.dp),
         color = OpenFieldSecondaryBackground,
         border = androidx.compose.foundation.BorderStroke(1.dp, OpenFieldCardBorder),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onNavigateToSource != null) {
+                    Modifier.clickable { onNavigateToSource(item.sourceType, item.sourceId, item.pageNumber) }
+                } else Modifier
+            )
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -176,37 +195,59 @@ private fun EvidenceCard(item: KnowledgeEvidence) {
                     )
                 }
 
-                if (item.pageNumber != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val matchPercentage = (item.relevanceScore * 100).coerceIn(0f, 100f).toInt()
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(OpenFieldPrimaryBlue.copy(alpha = 0.1f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .background(Color(0xFFEDE7F6))
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "Page ${item.pageNumber}",
+                            text = "$matchPercentage% match",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = OpenFieldPrimaryBlue,
+                                color = Color(0xFF5E35B1),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp
                             )
                         )
                     }
-                } else if (!item.section.isNullOrBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFFE8F5E9))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = item.section,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF2E7D32),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp
+
+                    if (item.pageNumber != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(OpenFieldPrimaryBlue.copy(alpha = 0.1f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Page ${item.pageNumber}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = OpenFieldPrimaryBlue,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
                             )
-                        )
+                        }
+                    } else if (!item.section.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFFE8F5E9))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = item.section,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = Color(0xFF2E7D32),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -221,6 +262,31 @@ private fun EvidenceCard(item: KnowledgeEvidence) {
                     lineHeight = 18.sp
                 )
             )
+
+            if (onNavigateToSource != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val label = when (item.sourceType) {
+                        KnowledgeSourceType.DOCUMENT -> if (item.pageNumber != null) "Open Document (Page ${item.pageNumber})" else "Open Document"
+                        KnowledgeSourceType.CONVERSATION -> "Open Chat"
+                        KnowledgeSourceType.KNOWLEDGE_PACK -> "Open Pack"
+                        KnowledgeSourceType.NOTE -> "Open Note"
+                        else -> "View Source"
+                    }
+                    Text(
+                        text = "$label →",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = OpenFieldPrimaryBlue,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.5.sp
+                        )
+                    )
+                }
+            }
         }
     }
 }

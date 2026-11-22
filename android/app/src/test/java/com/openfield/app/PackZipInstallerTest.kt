@@ -66,6 +66,9 @@ class PackZipInstallerTest {
         override suspend fun searchArticles(query: String): List<KnowledgePackArticleEntity> =
             articles.filter { it.title.contains(query, true) || it.content.contains(query, true) }
 
+        override suspend fun searchInstalledPackArticles(query: String): List<KnowledgePackArticleEntity> =
+            articles.filter { it.title.contains(query, true) || it.content.contains(query, true) }
+
         override suspend fun getAllInstalledArticles(): List<KnowledgePackArticleEntity> =
             articles.toList()
     }

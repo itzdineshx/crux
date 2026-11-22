@@ -1,6 +1,8 @@
 package com.openfield.app.feature.document.rag
 
 import com.openfield.app.core.model.KnowledgeEvidence
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class Citation(
     val rawText: String,
@@ -15,7 +17,66 @@ data class CitationValidationResult(
     val validCount: Int,
     val invalidCount: Int,
     val hasHallucinations: Boolean
-)
+) {
+    fun toJson(): String {
+        val root = JSONObject()
+        root.put("validCount", validCount)
+        root.put("invalidCount", invalidCount)
+        root.put("hasHallucinations", hasHallucinations)
+        val arr = JSONArray()
+        for (c in citations) {
+            val item = JSONObject()
+            item.put("raw", c.rawText)
+            c.sourceTitle?.let { item.put("title", it) }
+            c.pageNumber?.let { item.put("page", it) }
+            item.put("valid", c.isValid)
+            c.reason?.let { item.put("reason", it) }
+            arr.put(item)
+        }
+        root.put("citations", arr)
+        return root.toString()
+    }
+
+    fun encodeToSourcePage(displayLabel: String): String {
+        return "$displayLabel$SOURCE_PAGE_DELIMITER${toJson()}"
+    }
+
+    companion object {
+        const val SOURCE_PAGE_DELIMITER = "|CV:"
+
+        fun fromJson(jsonStr: String): CitationValidationResult {
+            val root = JSONObject(jsonStr)
+            val validCount = root.optInt("validCount", 0)
+            val invalidCount = root.optInt("invalidCount", 0)
+            val hasHallucinations = root.optBoolean("hasHallucinations", false)
+            val arr = root.optJSONArray("citations") ?: JSONArray()
+            val list = mutableListOf<Citation>()
+            for (i in 0 until arr.length()) {
+                val item = arr.getJSONObject(i)
+                val raw = item.getString("raw")
+                val title = if (item.has("title")) item.getString("title") else null
+                val page = if (item.has("page")) item.getInt("page") else null
+                val valid = item.getBoolean("valid")
+                val reason = if (item.has("reason")) item.getString("reason") else null
+                list.add(Citation(raw, title, page, valid, reason))
+            }
+            return CitationValidationResult(list, validCount, invalidCount, hasHallucinations)
+        }
+
+        fun decodeFromSourcePage(raw: String?): Pair<String?, CitationValidationResult?> {
+            if (raw == null) return Pair(null, null)
+            return if (raw.contains(SOURCE_PAGE_DELIMITER)) {
+                val idx = raw.indexOf(SOURCE_PAGE_DELIMITER)
+                val display = raw.substring(0, idx).trim().ifBlank { null }
+                val json = raw.substring(idx + SOURCE_PAGE_DELIMITER.length)
+                val validation = try { fromJson(json) } catch (e: Exception) { null }
+                Pair(display, validation)
+            } else {
+                Pair(raw, null)
+            }
+        }
+    }
+}
 
 /**
  * Validates post-generation citations against actual evidence passages to prevent fabricated claims.
@@ -38,9 +99,20 @@ object CitationValidator {
 
         for (match in matches) {
             val raw = match.value
-            val sourceName = match.groups[1]?.value?.trim()
+            var sourceName = match.groups[1]?.value?.trim()
             val pageStr = match.groups[2]?.value ?: match.groups[3]?.value ?: match.groups[4]?.value
-            val pageNum = pageStr?.toIntOrNull()
+            var pageNum = pageStr?.toIntOrNull()
+
+            if (sourceName != null && pageNum == null) {
+                val lower = sourceName.lowercase()
+                if (lower.startsWith("page ") || lower.startsWith("p. ") || lower.startsWith("p ")) {
+                    val candidateNum = lower.substringAfter(" ").trim().toIntOrNull()
+                    if (candidateNum != null) {
+                        pageNum = candidateNum
+                        sourceName = null
+                    }
+                }
+            }
 
             if (sourceName != null && pageNum != null) {
                 // Source and page both specified

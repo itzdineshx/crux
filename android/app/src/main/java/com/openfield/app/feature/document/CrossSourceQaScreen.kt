@@ -46,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.data.repository.OpenFieldRepository
 import com.openfield.app.feature.voice.rememberVoiceInput
+import kotlinx.coroutines.launch
 
 private val crossSourceStarterQuestions = listOf(
     "Synthesize the key points across these sources",
@@ -83,6 +85,10 @@ private val crossSourceStarterQuestions = listOf(
 @Composable
 fun CrossSourceQaScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToDocumentDetail: ((String, Int?) -> Unit)? = null,
+    onNavigateToChat: ((String) -> Unit)? = null,
+    onNavigateToPackDetail: ((String) -> Unit)? = null,
+    onNavigateToCreateWrite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
@@ -95,6 +101,7 @@ fun CrossSourceQaScreen(
     val showEvidenceExplorer by controller.showEvidenceExplorer.collectAsState()
     val savedAnswers by repository.savedAnswers.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var inputQuestion by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -323,8 +330,10 @@ fun CrossSourceQaScreen(
                     timestamp = msg.timestamp,
                     steps = msg.steps,
                     sourcePage = msg.sourcePage,
+                    citationValidation = msg.citationValidation,
                     isComplete = !isGenerating || msg.isUser,
                     pendingLabel = "Synthesizing across sources…",
+                    onSourceClick = { controller.toggleEvidenceExplorer(true) },
                     isSaved = isSaved,
                     onSaveClick = if (!msg.isUser && msg.text.isNotBlank()) {
                         {
@@ -352,6 +361,35 @@ fun CrossSourceQaScreen(
                             }
                             context.startActivity(android.content.Intent.createChooser(shareIntent, "Share Answer"))
                         }
+                    } else null,
+                    onOpenInStudio = if (!msg.isUser && msg.text.isNotBlank() && (!isGenerating || msg.isComplete)) {
+                        { text ->
+                            repository.sharedContextManager.handoffResearchToWriter(
+                                title = "Synthesis: ${activeCollection?.name ?: "Cross-Source Research"}",
+                                synthesisReport = text,
+                                sourceDocIds = selectedSources.map { it.id }
+                            )
+                            onNavigateToCreateWrite?.invoke()
+                        }
+                    } else null,
+                    onCreateChecklist = if (!msg.isUser && msg.text.isNotBlank() && (!isGenerating || msg.isComplete)) {
+                        { text ->
+                            val lines = text.lines()
+                                .map { it.trim() }
+                                .filter { it.matches(Regex("^(?:\\d+\\.|[-*•])\\s+.+")) }
+                                .map { it.replaceFirst(Regex("^(?:\\d+\\.|[-*•])\\s+"), "") }
+                            val subtasks = if (lines.isNotEmpty()) lines.take(10) else listOf("Review findings", "Analyze cross-source evidence")
+                            val firstLine = text.lines().firstOrNull { it.isNotBlank() }?.take(40) ?: "Research Action Plan"
+                            scope.launch {
+                                repository.createTask(
+                                    title = firstLine.replace(Regex("^#+\\s*"), ""),
+                                    description = text.take(150),
+                                    priority = "MEDIUM",
+                                    subtaskTitles = subtasks
+                                )
+                                android.widget.Toast.makeText(context, "Added to Tasks", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     } else null
                 )
             }
@@ -362,7 +400,16 @@ fun CrossSourceQaScreen(
     if (showEvidenceExplorer && currentEvidence.isNotEmpty()) {
         EvidenceExplorerSheet(
             evidenceList = currentEvidence,
-            onDismiss = { controller.toggleEvidenceExplorer(false) }
+            onDismiss = { controller.toggleEvidenceExplorer(false) },
+            onNavigateToSource = { sourceType, sourceId, page ->
+                when (sourceType) {
+                    KnowledgeSourceType.DOCUMENT -> onNavigateToDocumentDetail?.invoke(sourceId, page)
+                    KnowledgeSourceType.CONVERSATION -> onNavigateToChat?.invoke(sourceId)
+                    KnowledgeSourceType.KNOWLEDGE_PACK -> onNavigateToPackDetail?.invoke(sourceId)
+                    KnowledgeSourceType.NOTE -> onNavigateToCreateWrite?.invoke()
+                    else -> {}
+                }
+            }
         )
     }
 }

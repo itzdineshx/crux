@@ -61,6 +61,9 @@ class KnowledgePackManagerTest {
         override suspend fun searchArticles(query: String): List<com.openfield.app.data.local.entity.KnowledgePackArticleEntity> =
             articles.filter { it.title.contains(query, true) || it.content.contains(query, true) }
 
+        override suspend fun searchInstalledPackArticles(query: String): List<com.openfield.app.data.local.entity.KnowledgePackArticleEntity> =
+            articles.filter { it.title.contains(query, true) || it.content.contains(query, true) }
+
         override suspend fun getAllInstalledArticles(): List<com.openfield.app.data.local.entity.KnowledgePackArticleEntity> =
             articles.toList()
     }

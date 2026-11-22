@@ -304,6 +304,9 @@ fun AppNavigation(
                         onNavigateBack = { navController.popBackStack() },
                         onNavigateToProblemSolver = {
                             navController.navigate(AppRoutes.PROBLEM_SOLVER)
+                        },
+                        onNavigateToWriter = {
+                            navController.navigate(AppRoutes.CREATE_WRITE)
                         }
                     )
                 }
@@ -339,14 +342,16 @@ fun AppNavigation(
                 // 9. Solve a Problem
                 composable(AppRoutes.PROBLEM_SOLVER) {
                     ProblemSolverScreen(
-                        onNavigateBack = { navController.popBackStack() }
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToWriter = { navController.navigate(AppRoutes.CREATE_WRITE) }
                     )
                 }
 
                 // 10. Learn & Explain
                 composable(AppRoutes.LEARN_EXPLAIN) {
                     LearnScreen(
-                        onNavigateBack = { navController.popBackStack() }
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToWriter = { navController.navigate(AppRoutes.CREATE_WRITE) }
                     )
                 }
 
@@ -384,7 +389,8 @@ fun AppNavigation(
                 // 11c. Personal Task Automation (Gate 6)
                 composable(AppRoutes.TASKS) {
                     TaskAutomationScreen(
-                        onNavigateBack = { navController.popBackStack() }
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToWriter = { navController.navigate(AppRoutes.CREATE_WRITE) }
                     )
                 }
 
@@ -436,7 +442,19 @@ fun AppNavigation(
                 // 13b. Cross-Source Multi-Document Q&A
                 composable(AppRoutes.CROSS_SOURCE_QA) {
                     CrossSourceQaScreen(
-                        onNavigateBack = { navController.popBackStack() }
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToDocumentDetail = { docId, _ ->
+                            navController.navigate("${AppRoutes.DOCUMENT_DETAIL}/$docId")
+                        },
+                        onNavigateToChat = { sessionId ->
+                            navController.navigate("${AppRoutes.CHAT_SESSION}/$sessionId")
+                        },
+                        onNavigateToPackDetail = { packId ->
+                            navController.navigate("${AppRoutes.PACK_DETAIL}/$packId")
+                        },
+                        onNavigateToCreateWrite = {
+                            navController.navigate(AppRoutes.CREATE_WRITE)
+                        }
                     )
                 }
 

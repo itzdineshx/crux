@@ -75,6 +75,39 @@ class RetrievalOptimizerTest {
         assertEquals("doc_1", interleaved[3].sourceId)
     }
 
+    @Test
+    fun suppressDuplicates_removesHighlySimilarChunks() {
+        val p1 = createEvidence("doc_1", "The quick brown fox jumps over the lazy dog near the river bank.")
+        val p2 = createEvidence("doc_1", "The quick brown fox jumps over the lazy dog near the river shore.") // >80% similar
+        val p3 = createEvidence("doc_2", "Completely different topic regarding thermal dissipation and copper heatsinks.")
+
+        val list = listOf(p1, p2, p3)
+        val deduplicated = RetrievalOptimizer.suppressDuplicates(list, similarityThreshold = 0.70f)
+
+        assertEquals(2, deduplicated.size)
+        assertEquals(p1.text, deduplicated[0].text)
+        assertEquals(p3.text, deduplicated[1].text)
+    }
+
+    @Test
+    fun evaluateConfidence_handlesEmptyAndScoredEvidence() {
+        val emptyConf = RetrievalOptimizer.evaluateConfidence(emptyList())
+        assertEquals(com.openfield.app.feature.document.rag.RetrievalConfidenceLevel.INSUFFICIENT, emptyConf.level)
+
+        val highEvidence = listOf(
+            createEvidence("doc_1", "Text 1").copy(relevanceScore = 1.2f),
+            createEvidence("doc_2", "Text 2").copy(relevanceScore = 0.8f)
+        )
+        val highConf = RetrievalOptimizer.evaluateConfidence(highEvidence)
+        assertEquals(com.openfield.app.feature.document.rag.RetrievalConfidenceLevel.HIGH, highConf.level)
+
+        val lowEvidence = listOf(
+            createEvidence("doc_1", "Text 1").copy(relevanceScore = 0.2f)
+        )
+        val lowConf = RetrievalOptimizer.evaluateConfidence(lowEvidence)
+        assertEquals(com.openfield.app.feature.document.rag.RetrievalConfidenceLevel.LOW, lowConf.level)
+    }
+
     private fun createEvidence(sourceId: String, text: String) = KnowledgeEvidence(
         evidenceId = "ev_${System.nanoTime()}",
         sourceId = sourceId,

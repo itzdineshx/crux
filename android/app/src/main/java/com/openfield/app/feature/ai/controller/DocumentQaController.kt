@@ -285,13 +285,24 @@ class DocumentQaController(
                     val citedPages = chunks.map { it.pageNumber }.distinct().sorted()
                     val pageLabel = "Page ${citedPages.joinToString(", ")}"
                     val excerptsWithPages = chunks.map { it.pageNumber to it.text }
+                    val evidence = chunks.map {
+                        com.openfield.app.core.model.KnowledgeEvidence(
+                            evidenceId = "${docId}_p${it.pageNumber}_c${it.chunkIndex}",
+                            sourceId = docId,
+                            sourceTitle = doc.name,
+                            sourceType = com.openfield.app.core.model.KnowledgeSourceType.DOCUMENT,
+                            pageNumber = it.pageNumber,
+                            text = it.text
+                        )
+                    }
 
                     var accumulated = ""
                     orchestrator.streamDocumentQa(doc.name, excerptsWithPages, question).collect { token ->
                         accumulated += token
                         updateAssistantMessage(assistantMsgId, accumulated, isComplete = false, sourcePage = pageLabel)
                     }
-                    updateAssistantMessage(assistantMsgId, accumulated, isComplete = true, sourcePage = pageLabel)
+                    val validation = com.openfield.app.feature.document.rag.CitationValidator.validate(accumulated, evidence)
+                    updateAssistantMessage(assistantMsgId, accumulated, isComplete = true, sourcePage = pageLabel, citationValidation = validation)
                 } else {
                     // Multi-document search scope
                     val chunks = retriever.retrieveRelevantChunksAcrossDocuments(targetDocIds, question, maxChunks = 6)
@@ -307,13 +318,24 @@ class DocumentQaController(
                     val citedPages = chunks.map { it.pageNumber }.distinct().sorted()
                     val pageLabel = "Multi-doc (Pages ${citedPages.joinToString(", ")})"
                     val excerptsWithPages = chunks.map { it.pageNumber to it.text }
+                    val evidence = chunks.map {
+                        com.openfield.app.core.model.KnowledgeEvidence(
+                            evidenceId = "doc_p${it.pageNumber}_c${it.chunkIndex}",
+                            sourceId = targetDocIds.firstOrNull() ?: "unknown",
+                            sourceTitle = "Document",
+                            sourceType = com.openfield.app.core.model.KnowledgeSourceType.DOCUMENT,
+                            pageNumber = it.pageNumber,
+                            text = it.text
+                        )
+                    }
 
                     var accumulated = ""
                     orchestrator.streamDocumentQa("${targetDocIds.size} selected documents", excerptsWithPages, question).collect { token ->
                         accumulated += token
                         updateAssistantMessage(assistantMsgId, accumulated, isComplete = false, sourcePage = pageLabel)
                     }
-                    updateAssistantMessage(assistantMsgId, accumulated, isComplete = true, sourcePage = pageLabel)
+                    val validation = com.openfield.app.feature.document.rag.CitationValidator.validate(accumulated, evidence)
+                    updateAssistantMessage(assistantMsgId, accumulated, isComplete = true, sourcePage = pageLabel, citationValidation = validation)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 finalizeIfPending(assistantMsgId)
@@ -464,14 +486,21 @@ class DocumentQaController(
         _messages.value = _messages.value + msg
     }
 
-    private fun updateAssistantMessage(id: String, text: String, isComplete: Boolean, sourcePage: String? = null) {
+    private fun updateAssistantMessage(
+        id: String,
+        text: String,
+        isComplete: Boolean,
+        sourcePage: String? = null,
+        citationValidation: com.openfield.app.feature.document.rag.CitationValidationResult? = null
+    ) {
         val current = _messages.value.toMutableList()
         val idx = current.indexOfFirst { it.id == id }
         if (idx != -1) {
             current[idx] = current[idx].copy(
                 text = text,
                 isComplete = isComplete,
-                sourcePage = sourcePage ?: current[idx].sourcePage
+                sourcePage = sourcePage ?: current[idx].sourcePage,
+                citationValidation = citationValidation ?: current[idx].citationValidation
             )
             _messages.value = current
         }

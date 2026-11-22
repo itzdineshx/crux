@@ -162,7 +162,7 @@ fun HistoryScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     items(filteredSessions, key = { it.id }) { session ->
                         ChatSessionCard(
@@ -242,13 +242,13 @@ fun ChatSessionCard(
     ) {
         Row(
             modifier = Modifier
-                .padding(14.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .background(OpenFieldPrimaryBlueLight),
                 contentAlignment = Alignment.Center
@@ -257,11 +257,11 @@ fun ChatSessionCard(
                     imageVector = Icons.Default.ChatBubbleOutline,
                     contentDescription = null,
                     tint = OpenFieldPrimaryBlue,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,7 +269,7 @@ fun ChatSessionCard(
                         text = com.openfield.app.core.text.Markdown.stripInline(session.title),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = OpenFieldNavyText
                         ),
                         maxLines = 1,

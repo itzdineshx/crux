@@ -48,6 +48,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import com.openfield.app.feature.ai.mode.LearningLevel
+import com.openfield.app.feature.ai.mode.LessonMarkupParser
+import com.openfield.app.feature.document.rag.CitationValidationResult
+import com.openfield.app.feature.learn.DynamicLessonRenderer
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.Icon
@@ -112,6 +118,7 @@ fun ChatMessageBubble(
     steps: List<StepItem> = emptyList(),
     imageUri: Any? = null,
     sourcePage: String? = null,
+    citationValidation: CitationValidationResult? = null,
     isComplete: Boolean = true,
     mode: String? = null,
     pendingLabel: String = "Thinking…",
@@ -137,6 +144,7 @@ fun ChatMessageBubble(
             steps = steps,
             imageUri = imageUri,
             sourcePage = sourcePage,
+            citationValidation = citationValidation,
             isComplete = isComplete,
             mode = mode,
             pendingLabel = pendingLabel,
@@ -160,7 +168,7 @@ private fun UserMessage(message: String, imageUri: Any?, timestamp: String?, mod
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.End
     ) {
         Surface(
@@ -169,7 +177,7 @@ private fun UserMessage(message: String, imageUri: Any?, timestamp: String?, mod
             border = BorderStroke(1.dp, if (LocalCruxPalette.current.isDark) Color(0xFF38383D) else OpenFieldPrimaryBlueBorder.copy(alpha = 0.45f)),
             modifier = Modifier.widthIn(max = 300.dp)
         ) {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                 if (imageUri != null) {
                     AttachmentImage(imageUri)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -177,9 +185,9 @@ private fun UserMessage(message: String, imageUri: Any?, timestamp: String?, mod
                 if (message.isNotBlank()) {
                     Text(
                         text = message,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 14.5.sp,
-                            lineHeight = 21.sp,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp,
                             color = OpenFieldUserBubbleText
                         )
                     )
@@ -204,6 +212,7 @@ private fun AssistantMessage(
     steps: List<StepItem>,
     imageUri: Any?,
     sourcePage: String?,
+    citationValidation: CitationValidationResult? = null,
     isComplete: Boolean,
     mode: String?,
     pendingLabel: String,
@@ -225,7 +234,7 @@ private fun AssistantMessage(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 5.dp),
         verticalAlignment = Alignment.Top
     ) {
         CruxLogo(size = 28.dp, modifier = Modifier.padding(top = 2.dp))
@@ -266,7 +275,7 @@ private fun AssistantMessage(
                             onFollowUpAction = onFollowUpAction
                         )
                     }
-                    effectiveMode.equals("EXPLAIN", ignoreCase = true) || effectiveMode.equals("LEARN", ignoreCase = true) -> {
+                    effectiveMode.equals("EXPLAIN", ignoreCase = true) || effectiveMode.equals("LEARN", ignoreCase = true) || (message.contains("TITLE:") && (message.contains("DIAGRAM:") || message.contains("FLOW:") || message.contains("STEP:") || message.contains("KEY:"))) -> {
                         TutorLessonResultCard(
                             text = message,
                             isComplete = isComplete,
@@ -318,6 +327,11 @@ private fun AssistantMessage(
             if (sourcePage != null && isComplete) {
                 Spacer(modifier = Modifier.height(12.dp))
                 SourceReferenceCard(pageLabel = sourcePage, onClick = onSourceClick ?: {})
+            }
+
+            if (citationValidation != null && isComplete && citationValidation.citations.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                CitationValidationBadge(validation = citationValidation)
             }
 
             if (isComplete && message.isNotBlank()) {
@@ -825,15 +839,53 @@ private fun TutorLessonResultCard(
     onFollowUpAction: ((String) -> Unit)?
 ) {
     var selectedOption by remember { mutableStateOf<String?>(null) }
-    val quizBlock = remember(text) { parseLessonQuiz(text) }
+    val parsedResult = remember(text, isComplete) {
+        LessonMarkupParser.parse(text, "Lesson", LearningLevel.BEGINNER, isFinal = isComplete)
+    }
+    val lesson = parsedResult.lesson
+    val quizBlock = remember(text, lesson) {
+        lesson.quizzes.firstOrNull()?.let { q ->
+            val letters = listOf("A", "B", "C", "D", "E")
+            val optionsWithLetters = q.options.mapIndexed { idx, opt ->
+                (letters.getOrNull(idx) ?: ('A' + idx).toString()) to opt
+            }
+            val correctLetter = letters.getOrNull(q.correctOptionIndex) ?: "A"
+            ParsedQuiz(q.question, optionsWithLetters, correctLetter, q.explanation)
+        } ?: parseLessonQuiz(text)
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        MarkdownContent(
-            text = text,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 2.dp)
-        )
+        if (parsedResult.hasMarkup && lesson.hasContent) {
+            if (lesson.title.isNotBlank()) {
+                Text(
+                    text = lesson.title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = OpenFieldNavyText
+                    ),
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+            }
+            if (lesson.overview.isNotBlank()) {
+                Text(
+                    text = lesson.overview,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.sp,
+                        color = OpenFieldNavyText
+                    ),
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+            }
+            DynamicLessonRenderer(lesson = lesson)
+        } else {
+            MarkdownContent(
+                text = text,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+            )
+        }
 
         if (!isComplete) {
             Spacer(modifier = Modifier.height(4.dp))
@@ -1391,4 +1443,109 @@ private fun detectModeFromContent(text: String, imageUri: Any?, sourcePage: Stri
     ) return "SOLVE"
     if (text.contains("WRITING STUDIO", ignoreCase = true) || text.contains("Executive Summary", ignoreCase = true)) return "WRITE"
     return null
+}
+
+@Composable
+fun CitationValidationBadge(
+    validation: CitationValidationResult,
+    modifier: Modifier = Modifier
+) {
+    var isExpanded by remember { mutableStateOf(false) }
+    val isFlagged = validation.hasHallucinations || validation.invalidCount > 0
+
+    val bgColor = if (isFlagged) OpenFieldWarningBg else OpenFieldSuccessBg
+    val borderColor = if (isFlagged) OpenFieldWarning.copy(alpha = 0.5f) else OpenFieldSuccess.copy(alpha = 0.4f)
+    val iconTint = if (isFlagged) OpenFieldWarning else OpenFieldSuccess
+    val titleText = if (isFlagged) {
+        "Citation Warning: ${validation.invalidCount} unverified citation(s)"
+    } else {
+        "Citations Verified (${validation.validCount}/${validation.citations.size})"
+    }
+
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { isExpanded = !isExpanded }
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = if (isFlagged) Icons.Default.Warning else Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = OpenFieldNavyText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                    tint = OpenFieldSecondaryText,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            if (isExpanded) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                ) {
+                    for (c in validation.citations) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (c.isValid) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = if (c.isValid) OpenFieldSuccess else OpenFieldWarning,
+                                modifier = Modifier
+                                    .size(13.dp)
+                                    .padding(top = 2.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = c.rawText,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = OpenFieldNavyText
+                                    )
+                                )
+                                val detailText = if (c.isValid) {
+                                    val sourceInfo = c.sourceTitle ?: "retrieved evidence"
+                                    val pageInfo = if (c.pageNumber != null) " (Page ${c.pageNumber})" else ""
+                                    "Grounded in $sourceInfo$pageInfo"
+                                } else {
+                                    c.reason ?: "Claim or page reference was not found in retrieved evidence"
+                                }
+                                Text(
+                                    text = detailText,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        color = if (c.isValid) OpenFieldSecondaryText else OpenFieldError
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

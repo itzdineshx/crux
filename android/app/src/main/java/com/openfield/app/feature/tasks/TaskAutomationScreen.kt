@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
@@ -29,10 +32,11 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,7 +44,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,6 +66,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +76,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openfield.app.core.components.ActiveContextBanner
+import com.openfield.app.core.components.ConfirmationDialog
 import com.openfield.app.core.components.EmptyState
 import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.ScreenTopBar
@@ -81,27 +90,57 @@ import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
 import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.core.theme.OpenFieldSuccess
-import com.openfield.app.feature.ai.mode.LenientJson
 import com.openfield.app.data.local.entity.TaskItemEntity
 import com.openfield.app.data.repository.OpenFieldRepository
+import com.openfield.app.feature.ai.context.SharedContextHandoff
+import com.openfield.app.feature.ai.mode.LenientJson
 import kotlinx.coroutines.launch
 
 @Composable
 fun TaskAutomationScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToWriter: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
     val tasks by repository.tasks.collectAsState()
     val scope = rememberCoroutineScope()
     var showCreateDialog by remember { mutableStateOf(false) }
-    var filterMode by remember { mutableStateOf("ALL") }
+    var taskToEdit by remember { mutableStateOf<TaskItemEntity?>(null) }
+    var taskToDelete by remember { mutableStateOf<TaskItemEntity?>(null) }
+    var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
 
-    val filteredTasks = remember(tasks, filterMode) {
-        when (filterMode) {
-            "PENDING" -> tasks.filter { it.status != "COMPLETED" }
-            "COMPLETED" -> tasks.filter { it.status == "COMPLETED" }
-            else -> tasks
+    LaunchedEffect(Unit) {
+        val handoff = repository.sharedContextManager.consumePendingHandoff()
+            ?: repository.sharedContextManager.restoreLatestActiveHandoff()
+        if (handoff != null && handoff.targetWorkspace == "TASK_AUTOMATION") {
+            activeHandoff = handoff
+        }
+    }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var filterMode by remember { mutableStateOf("ALL") }
+    var priorityFilter by remember { mutableStateOf("ALL") }
+
+    val filteredTasks = remember(tasks, filterMode, priorityFilter, searchQuery) {
+        tasks.filter { task ->
+            val matchesStatus = when (filterMode) {
+                "PENDING" -> task.status != "COMPLETED"
+                "COMPLETED" -> task.status == "COMPLETED"
+                else -> true
+            }
+            val matchesPriority = when (priorityFilter) {
+                "ALL" -> true
+                else -> task.priority.equals(priorityFilter, ignoreCase = true)
+            }
+            val matchesQuery = if (searchQuery.isBlank()) {
+                true
+            } else {
+                task.title.contains(searchQuery, ignoreCase = true) ||
+                task.description.contains(searchQuery, ignoreCase = true) ||
+                task.subtasksJson.contains(searchQuery, ignoreCase = true)
+            }
+            matchesStatus && matchesPriority && matchesQuery
         }
     }
 
@@ -138,38 +177,115 @@ fun TaskAutomationScreen(
                 FeatureHeaderCard(
                     icon = Icons.AutoMirrored.Filled.PlaylistAddCheck,
                     title = "Workflows & Checklists",
-                    subtitle = "Turn goals into action-oriented checklists and guided workflows. Plan manually or generate structured action steps using AI."
+                    subtitle = "Turn goals into action-oriented checklists and guided workflows. Plan manually or generate structured action steps using Gemma."
                 )
             }
 
+            activeHandoff?.let { handoff ->
+                item {
+                    ActiveContextBanner(
+                        handoff = handoff,
+                        onDismiss = {
+                            repository.sharedContextManager.clearPendingHandoff()
+                            activeHandoff = null
+                        }
+                    )
+                }
+            }
+
+            // Search Bar
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search tasks, steps, or workflows…", fontSize = 13.sp, color = OpenFieldSecondaryText) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = OpenFieldSecondaryText) },
+                    trailingIcon = if (searchQuery.isNotBlank()) {
+                        {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = OpenFieldSecondaryText)
+                            }
+                        }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = OpenFieldPrimaryBlue,
+                        unfocusedBorderColor = OpenFieldCardBorder,
+                        focusedContainerColor = OpenFieldSecondaryBackground,
+                        unfocusedContainerColor = OpenFieldSecondaryBackground
+                    ),
+                    singleLine = true
+                )
+            }
+
+            // Filters
             if (tasks.isNotEmpty()) {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val pendingCount = tasks.count { it.status != "COMPLETED" }
-                        val doneCount = tasks.count { it.status == "COMPLETED" }
-                        listOf(
-                            "ALL" to "All (${tasks.size})",
-                            "PENDING" to "In Progress ($pendingCount)",
-                            "COMPLETED" to "Done ($doneCount)"
-                        ).forEach { (mode, label) ->
-                            val isSelected = filterMode == mode
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldSecondaryBackground,
-                                border = BorderStroke(1.dp, if (isSelected) OpenFieldPrimaryBlue else OpenFieldCardBorder),
-                                modifier = Modifier.clickable { filterMode = mode }
-                            ) {
-                                Text(
-                                    text = label,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else OpenFieldSecondaryText
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Status Filter
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val pendingCount = tasks.count { it.status != "COMPLETED" }
+                            val doneCount = tasks.count { it.status == "COMPLETED" }
+                            listOf(
+                                "ALL" to "All (${tasks.size})",
+                                "PENDING" to "In Progress ($pendingCount)",
+                                "COMPLETED" to "Done ($doneCount)"
+                            ).forEach { (mode, label) ->
+                                val isSelected = filterMode == mode
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldSecondaryBackground,
+                                    border = BorderStroke(1.dp, if (isSelected) OpenFieldPrimaryBlue else OpenFieldCardBorder),
+                                    modifier = Modifier.clickable { filterMode = mode }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) Color.White else OpenFieldSecondaryText
+                                        )
                                     )
-                                )
+                                }
+                            }
+                        }
+
+                        // Priority Filter
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "ALL" to "All Priorities",
+                                "HIGH" to "High Priority",
+                                "MEDIUM" to "Medium Priority",
+                                "LOW" to "Low Priority"
+                            ).forEach { (p, label) ->
+                                val isSelected = priorityFilter == p
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSelected) OpenFieldNavyText else OpenFieldSecondaryBackground,
+                                    border = BorderStroke(1.dp, if (isSelected) OpenFieldNavyText else OpenFieldCardBorder),
+                                    modifier = Modifier.clickable { priorityFilter = p }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) Color.White else OpenFieldSecondaryText,
+                                            fontSize = 11.sp
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
@@ -180,7 +296,7 @@ fun TaskAutomationScreen(
                 item {
                     EmptyState(
                         title = if (tasks.isEmpty()) "No Active Tasks" else "No matching tasks",
-                        message = if (tasks.isEmpty()) "Create a task or generate an automated workflow template." else "Try switching the filter above."
+                        message = if (tasks.isEmpty()) "Create a task or generate an automated workflow using Gemma." else "Try adjusting your search query or filters above."
                     )
                 }
             } else {
@@ -190,15 +306,19 @@ fun TaskAutomationScreen(
                         onToggleSubtask = { subtaskId ->
                             scope.launch { repository.toggleSubtask(task.id, subtaskId) }
                         },
-                        onDelete = {
-                            scope.launch { repository.deleteTask(task.id) }
-                        }
+                        onEdit = { taskToEdit = task },
+                        onExportToWriter = {
+                            repository.exportTaskToWriter(task)
+                            onNavigateToWriter?.invoke()
+                        },
+                        onDelete = { taskToDelete = task }
                     )
                 }
             }
         }
     }
 
+    // Create Task Dialog
     if (showCreateDialog) {
         CreateTaskDialog(
             onDismiss = { showCreateDialog = false },
@@ -207,15 +327,50 @@ fun TaskAutomationScreen(
                     repository.createTask(title, desc, priority, subtasks)
                     showCreateDialog = false
                 }
+            },
+            repository = repository,
+            initialAiGoal = activeHandoff?.textSnippet ?: activeHandoff?.title ?: ""
+        )
+    }
+
+    // Edit Task Dialog
+    taskToEdit?.let { task ->
+        EditTaskDialog(
+            task = task,
+            onDismiss = { taskToEdit = null },
+            onSave = { title, desc, priority, subtasks ->
+                scope.launch {
+                    repository.updateTask(task.id, title, desc, priority, subtasks)
+                    taskToEdit = null
+                }
             }
         )
     }
+
+    // Delete Confirmation Dialog
+    ConfirmationDialog(
+        show = taskToDelete != null,
+        title = "Delete Task",
+        message = "Are you sure you want to delete '${taskToDelete?.title}'? This action cannot be undone.",
+        confirmText = "Delete",
+        isDestructive = true,
+        onConfirm = {
+            val id = taskToDelete?.id
+            if (id != null) {
+                scope.launch { repository.deleteTask(id) }
+            }
+            taskToDelete = null
+        },
+        onDismiss = { taskToDelete = null }
+    )
 }
 
 @Composable
 private fun TaskCard(
     task: TaskItemEntity,
     onToggleSubtask: (String) -> Unit,
+    onEdit: () -> Unit,
+    onExportToWriter: () -> Unit,
     onDelete: () -> Unit
 ) {
     var isExpanded by remember { mutableStateOf(false) }
@@ -295,13 +450,31 @@ private fun TaskCard(
                     }
                 }
 
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
-                        tint = OpenFieldSecondaryText.copy(alpha = 0.6f),
-                        modifier = Modifier.size(18.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = onExportToWriter, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.EditNote,
+                            contentDescription = "Export to Writer",
+                            tint = OpenFieldPrimaryBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit Task",
+                            tint = OpenFieldNavyText.copy(alpha = 0.7f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete",
+                            tint = OpenFieldSecondaryText.copy(alpha = 0.6f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -429,15 +602,23 @@ private fun TaskCard(
 @Composable
 private fun CreateTaskDialog(
     onDismiss: () -> Unit,
-    onCreate: (title: String, desc: String, priority: String, subtasks: List<String>) -> Unit
+    onCreate: (title: String, desc: String, priority: String, subtasks: List<String>) -> Unit,
+    repository: OpenFieldRepository = OpenFieldRepository.getInstance(),
+    initialAiGoal: String = ""
 ) {
+    var creationMode by remember { mutableStateOf("AI") } // "AI", "TEMPLATES", "MANUAL"
+    val scope = rememberCoroutineScope()
+
+    var aiGoalPrompt by remember { mutableStateOf(initialAiGoal) }
+    var isPlanningWithAi by remember { mutableStateOf(false) }
+    var aiPlanningError by remember { mutableStateOf<String?>(null) }
+
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var priority by remember { mutableStateOf("MEDIUM") }
     var subtaskInput by remember { mutableStateOf("") }
     val subtasks = remember { mutableStateListOf<String>() }
 
-    // Pre-built templates
     fun applyTemplate(templateName: String) {
         when (templateName) {
             "Exam Preparation" -> {
@@ -477,25 +658,123 @@ private fun CreateTaskDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Quick Templates
-                Text(
-                    text = "Quick Templates:",
-                    style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Exam Preparation", "Device Maintenance", "Document Report").forEach { t ->
-                        OutlinedButton(
-                            onClick = { applyTemplate(t) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            border = BorderStroke(1.dp, OpenFieldCardBorder)
+                // Mode Selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("AI" to "AI Planner", "TEMPLATES" to "Templates", "MANUAL" to "Manual").forEach { (m, label) ->
+                        val isSelected = creationMode == m
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) OpenFieldPrimaryBlueLight else OpenFieldSecondaryBackground,
+                            border = BorderStroke(1.dp, if (isSelected) OpenFieldPrimaryBlue else OpenFieldCardBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { creationMode = m }
                         ) {
-                            Text(text = t.take(12) + "…", fontSize = 11.sp, color = OpenFieldNavyText)
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldSecondaryText
+                                )
+                            }
                         }
                     }
                 }
+
+                // AI Planning Section
+                if (creationMode == "AI") {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = OpenFieldPrimaryBlueLight.copy(alpha = 0.4f),
+                        border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Describe what you want to accomplish:",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                            )
+                            OutlinedTextField(
+                                value = aiGoalPrompt,
+                                onValueChange = { aiGoalPrompt = it },
+                                placeholder = { Text("e.g. Master Jetpack Compose animations over 3 weeks", fontSize = 12.sp) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp),
+                                maxLines = 2
+                            )
+                            Button(
+                                onClick = {
+                                    if (aiGoalPrompt.isNotBlank() && !isPlanningWithAi) {
+                                        scope.launch {
+                                            isPlanningWithAi = true
+                                            aiPlanningError = null
+                                            try {
+                                                val plan = repository.planTaskWithAi(aiGoalPrompt)
+                                                if (plan != null) {
+                                                    title = plan.title
+                                                    description = plan.description
+                                                    priority = plan.priority
+                                                    subtasks.clear()
+                                                    subtasks.addAll(plan.subtasks)
+                                                } else {
+                                                    aiPlanningError = "Could not extract plan. Try describing with more detail."
+                                                }
+                                            } catch (e: Exception) {
+                                                aiPlanningError = "Planning error: ${e.message}"
+                                            } finally {
+                                                isPlanningWithAi = false
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = aiGoalPrompt.isNotBlank() && !isPlanningWithAi,
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (isPlanningWithAi) {
+                                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Gemma is structuring plan…", fontSize = 12.sp)
+                                } else {
+                                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Generate Plan with Gemma", fontSize = 12.sp)
+                                }
+                            }
+                            if (aiPlanningError != null) {
+                                Text(aiPlanningError!!, style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldError, fontSize = 11.sp))
+                            }
+                        }
+                    }
+                } else if (creationMode == "TEMPLATES") {
+                    Text(
+                        text = "Select a pre-built template:",
+                        style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Exam Preparation", "Device Maintenance", "Document Report").forEach { t ->
+                            OutlinedButton(
+                                onClick = { applyTemplate(t) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                border = BorderStroke(1.dp, OpenFieldCardBorder)
+                            ) {
+                                Text(text = t.take(12) + "…", fontSize = 11.sp, color = OpenFieldNavyText)
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = OpenFieldCardBorder.copy(alpha = 0.5f))
 
                 OutlinedTextField(
                     value = title,
@@ -513,6 +792,39 @@ private fun CreateTaskDialog(
                     shape = RoundedCornerShape(10.dp),
                     maxLines = 2
                 )
+
+                // Priority Selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Priority:", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText))
+                    listOf("LOW", "MEDIUM", "HIGH").forEach { p ->
+                        val isSelected = priority == p
+                        val pColor = when (p) {
+                            "HIGH" -> OpenFieldError
+                            "MEDIUM" -> OpenFieldPrimaryBlue
+                            else -> OpenFieldSecondaryText
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) pColor.copy(alpha = 0.15f) else Color.Transparent,
+                            border = BorderStroke(1.dp, if (isSelected) pColor else OpenFieldCardBorder),
+                            modifier = Modifier.clickable { priority = p }
+                        ) {
+                            Text(
+                                text = p,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) pColor else OpenFieldSecondaryText,
+                                    fontSize = 10.sp
+                                )
+                            )
+                        }
+                    }
+                }
 
                 // Subtask input
                 Row(
@@ -573,10 +885,171 @@ private fun CreateTaskDialog(
                         onCreate(title, description, priority, subtasks.toList())
                     }
                 },
-                enabled = title.isNotBlank(),
+                enabled = title.isNotBlank() && !isPlanningWithAi,
                 colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue)
             ) {
                 Text("Create Task")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = OpenFieldSecondaryText)
+            }
+        }
+    )
+}
+
+@Composable
+private fun EditTaskDialog(
+    task: TaskItemEntity,
+    onDismiss: () -> Unit,
+    onSave: (title: String, desc: String, priority: String, subtasks: List<String>) -> Unit
+) {
+    var title by remember { mutableStateOf(task.title) }
+    var description by remember { mutableStateOf(task.description) }
+    var priority by remember { mutableStateOf(task.priority) }
+    var subtaskInput by remember { mutableStateOf("") }
+
+    val rawSubtasks = remember(task.subtasksJson) {
+        (LenientJson.parse(task.subtasksJson) as? List<*>) ?: emptyList<Any>()
+    }
+    val subtasks = remember {
+        mutableStateListOf<String>().apply {
+            addAll(rawSubtasks.mapNotNull { (it as? Map<*, *>)?.get("title")?.toString() })
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Edit Task",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = OpenFieldNavyText
+                )
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Task Title") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                )
+
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    maxLines = 3
+                )
+
+                // Priority Selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Priority:", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText))
+                    listOf("LOW", "MEDIUM", "HIGH").forEach { p ->
+                        val isSelected = priority == p
+                        val pColor = when (p) {
+                            "HIGH" -> OpenFieldError
+                            "MEDIUM" -> OpenFieldPrimaryBlue
+                            else -> OpenFieldSecondaryText
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) pColor.copy(alpha = 0.15f) else Color.Transparent,
+                            border = BorderStroke(1.dp, if (isSelected) pColor else OpenFieldCardBorder),
+                            modifier = Modifier.clickable { priority = p }
+                        ) {
+                            Text(
+                                text = p,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) pColor else OpenFieldSecondaryText,
+                                    fontSize = 10.sp
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // Add Subtask
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = subtaskInput,
+                        onValueChange = { subtaskInput = it },
+                        label = { Text("Add Action Step") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    Button(
+                        onClick = {
+                            if (subtaskInput.isNotBlank()) {
+                                subtasks.add(subtaskInput.trim())
+                                subtaskInput = ""
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue)
+                    ) {
+                        Text("Add")
+                    }
+                }
+
+                if (subtasks.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        subtasks.forEachIndexed { idx, st ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${idx + 1}. $st",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldNavyText),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = { subtasks.removeAt(idx) }, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove", tint = OpenFieldError, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (title.isNotBlank()) {
+                        onSave(title, description, priority, subtasks.toList())
+                    }
+                },
+                enabled = title.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue)
+            ) {
+                Text("Save Changes")
             }
         },
         dismissButton = {

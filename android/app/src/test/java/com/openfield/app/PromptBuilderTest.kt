@@ -3,6 +3,7 @@ package com.openfield.app
 import com.openfield.app.feature.ai.mode.DiagnosticStepHistory
 import com.openfield.app.feature.ai.mode.LearningLevel
 import com.openfield.app.feature.ai.mode.PromptBuilder
+import com.openfield.app.feature.ai.mode.VisionAnalysisMode
 import com.openfield.app.feature.ai.mode.WritingIntent
 import com.openfield.app.feature.ai.mode.WritingTone
 import org.junit.Assert.assertTrue
@@ -31,6 +32,31 @@ class PromptBuilderTest {
     fun buildImageAnalysisPrompt_withCustomQuestion_includesQuery() {
         val prompt = PromptBuilder.buildImageAnalysisPrompt("Is this mushroom edible?")
         assertTrue(prompt.contains("Is this mushroom edible?"))
+    }
+
+    @Test
+    fun buildSpecializedVisionPrompt_textOcrMode_instructsExactTranscription() {
+        val prompt = PromptBuilder.buildSpecializedVisionPrompt(VisionAnalysisMode.TEXT_OCR, null)
+        assertTrue(prompt.contains("Extract and transcribe all visible text"))
+        assertTrue(prompt.contains("Transcribe all visible text faithfully"))
+        assertTrue(prompt.contains("## 1. What I See"))
+        assertTrue(prompt.contains("## 2. Important Details"))
+    }
+
+    @Test
+    fun buildSpecializedVisionPrompt_diagramMode_instructsStructuralAnalysis() {
+        val prompt = PromptBuilder.buildSpecializedVisionPrompt(VisionAnalysisMode.DIAGRAM, "Trace data flow")
+        assertTrue(prompt.contains("Trace data flow"))
+        assertTrue(prompt.contains("structural flow"))
+        assertTrue(prompt.contains("## 3. Explanation"))
+    }
+
+    @Test
+    fun buildSpecializedVisionPrompt_diagnosticsMode_instructsSafetyAndFailureAnalysis() {
+        val prompt = PromptBuilder.buildSpecializedVisionPrompt(VisionAnalysisMode.DIAGNOSTICS, null)
+        assertTrue(prompt.contains("Inspect this equipment"))
+        assertTrue(prompt.contains("safety precautions"))
+        assertTrue(prompt.contains("## 6. Uncertainty & Limitations"))
     }
 
     @Test

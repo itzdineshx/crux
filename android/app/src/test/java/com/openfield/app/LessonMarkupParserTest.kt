@@ -219,4 +219,204 @@ WHY: Electrons carry the current.
         assertTrue(prompt.contains("ANSWER:"))
         assertFalse(prompt.contains("{"))
     }
+
+    @Test
+    fun batteryLessonWithExplicitDiagram_parsesGenerativeUiSchematic() {
+        val batteryLesson = """
+            TITLE: The Battery Magic Trick: How Energy Gets Stored and Released
+            OVERVIEW: A battery is like a tiny, rechargeable energy bank. It stores electrical energy in a chemical reaction.
+            DIAGRAM: The Battery Magic Trick
+            DIAGRAM_LEFT: Positive (+)
+            DIAGRAM_LEFT: Negative (-)
+            DIAGRAM_CENTER: Chemical reaction | orange | creates electrons
+            DIAGRAM_CENTER: Electrical energy output | blue | powers your device
+            DIAGRAM_RIGHT: Chemical reaction | creates electrons
+            DIAGRAM_RIGHT: Electrical energy output | powers your device
+            KEY: It has two ends: positive and negative.
+            KEY: A chemical reaction inside makes electrons move.
+            QUIZ: Which terminal releases electrons?
+            A) Positive
+            B) Negative
+            ANSWER: B
+            WHY: Negative terminal releases electrons through the circuit.
+        """.trimIndent() + "\n"
+
+        val result = LessonMarkupParser.parse(batteryLesson, "How a battery works", LearningLevel.BEGINNER, isFinal = true)
+        val lesson = result.lesson
+
+        assertTrue(result.hasMarkup)
+        val diagram = lesson.diagram
+        assertTrue(diagram != null)
+        assertEquals("The Battery Magic Trick", diagram!!.title)
+        assertEquals(2, diagram.leftLabels.size)
+        assertEquals("Positive (+)", diagram.leftLabels[0].first)
+        assertEquals("Negative (-)", diagram.leftLabels[1].first)
+        assertEquals(2, diagram.centerSegments.size)
+        assertEquals("Chemical reaction", diagram.centerSegments[0].label)
+        assertEquals("orange", diagram.centerSegments[0].color)
+        assertEquals("Electrical energy output", diagram.centerSegments[1].label)
+        assertEquals("blue", diagram.centerSegments[1].color)
+        assertEquals(2, diagram.rightLabels.size)
+        assertEquals("Chemical reaction", diagram.rightLabels[0].first)
+        assertEquals("creates electrons", diagram.rightLabels[0].second)
+
+        // Verify serialization roundtrip
+        val json = StructuredOutputParser.serializeLesson(lesson)
+        val restored = StructuredOutputParser.deserializeLesson(json, "How a battery works", LearningLevel.BEGINNER)
+        assertEquals(diagram, restored?.diagram)
+    }
+
+    @Test
+    fun batteryLessonWithParts_derivesGenerativeUiSchematicMatchingScreenshot() {
+        val batteryWithParts = """
+            TITLE: The Battery Magic Trick
+            OVERVIEW: A battery is like a tiny energy bank.
+            PART: Positive Terminal (+) = Collects electrons
+            PART: Chemical Reaction = Creates free electrons
+            PART: Electrical Energy Output = Powers your device
+            PART: Negative Terminal (-) = Releases electrons
+            KEY: Has two ends.
+            QUIZ: What powers your device?
+            A) Sound
+            B) Current
+            ANSWER: B
+            WHY: Flow of current powers the device.
+        """.trimIndent() + "\n"
+
+        val result = LessonMarkupParser.parse(batteryWithParts, "How a battery works", LearningLevel.BEGINNER, isFinal = true)
+        val diagram = result.lesson.diagram
+
+        assertTrue(diagram != null)
+        assertEquals(2, diagram!!.leftLabels.size)
+        assertEquals("Positive Terminal (+)", diagram.leftLabels[0].first)
+        assertEquals("Negative Terminal (-)", diagram.leftLabels[1].first)
+        assertEquals(2, diagram.centerSegments.size)
+        assertEquals("Chemical Reaction", diagram.centerSegments[0].label)
+        assertEquals("Electrical Energy Output", diagram.centerSegments[1].label)
+    }
+
+    @Test
+    fun svgAndMermaidDiagram_parsesCorrectly() {
+        val svgLesson = """
+            TITLE: Cell Structure
+            OVERVIEW: Plant cells have walls.
+            SVG:
+            <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40"/></svg>
+            KEY: Plant cells have chlorophyll.
+            QUIZ: Do plant cells have walls?
+            A) Yes
+            B) No
+            ANSWER: A
+            WHY: Cell walls provide rigid structure.
+        """.trimIndent() + "\n"
+
+        val result = LessonMarkupParser.parse(svgLesson, "Plant Cell", LearningLevel.BEGINNER, isFinal = true)
+        val diagram = result.lesson.diagram
+        assertTrue(diagram != null)
+        assertTrue(diagram?.rawSvg?.contains("<svg") == true)
+        assertTrue(diagram?.rawSvg?.contains("</svg>") == true)
+    }
+
+    @Test
+    fun jetEngineTopic_derivesEngineDiagramAndNotBattery() {
+        val jetEngineMarkup = """
+            TITLE: How a Jet Engine Works
+            OVERVIEW: A jet engine produces thrust through suck, squeeze, burn, and blow.
+            PART: Air Intake = Ingestion of atmospheric airflow
+            PART: Compressor = Squeezes incoming air to high pressure
+            PART: Combustion Chamber = Injects fuel and ignites mixture
+            PART: Turbine and Exhaust Nozzle = Expels high-velocity gas providing thrust
+            KEY: Newton's third law of motion powers forward flight.
+            QUIZ: What stage ignites the fuel-air mixture?
+            A) Intake
+            B) Compressor
+            C) Combustion Chamber
+            D) Bypass
+            ANSWER: C
+            WHY: The combustor burns the compressed air and fuel.
+        """.trimIndent() + "\n"
+
+        val result = LessonMarkupParser.parse(jetEngineMarkup, "How a jet engine works", LearningLevel.INTERMEDIATE, isFinal = true)
+        val diagram = result.lesson.diagram
+        assertTrue("Diagram must be derived for jet engine", diagram != null)
+        assertEquals("engine", diagram!!.type)
+        assertTrue("Left labels must contain intake or compressor", diagram.leftLabels.any { it.first.contains("Intake", true) })
+        assertTrue("Right labels must contain nozzle or exhaust", diagram.rightLabels.any { it.first.contains("Turbine", true) || it.first.contains("Nozzle", true) || it.first.contains("Thrust", true) })
+    }
+
+    @Test
+    fun dynamicSections_parsesTimelineEquationTraceAndMisconceptions() {
+        val richLesson = """
+            TITLE: Binary Search Algorithm
+            OVERVIEW: Fast divide and conquer search algorithm for sorted collections.
+            TRACE: [2, 5, 8, 12, 16, 23, 38, 56, 72, 91] | low=0, mid=4, high=9 | Target is 23: compare target with mid element 16
+            EQUATION: T(n) = O(\log n) | Logarithmic time complexity reduces search space by half each iteration
+            WARNING: Binary search only works on sorted arrays. Applying it to unsorted data produces incorrect results.
+            TIMELINE: 1946 | John Mauchly | First published mention of binary search on electronic computers
+            TIMELINE: 1960 | Derrick Henry Lehmer | Formalized binary search publication
+            KEY: Cuts search space in half each comparison.
+            CODE: python
+            def binary_search(arr, target):
+                low, high = 0, len(arr) - 1
+                while low <= high:
+                    mid = (low + high) // 2
+                    if arr[mid] == target:
+                        return mid
+                    elif arr[mid] < target:
+                        low = mid + 1
+                    else:
+                        high = mid - 1
+                return -1
+            QUIZ: What is the time complexity of binary search?
+            A) O(n)
+            B) O(log n)
+            C) O(n^2)
+            ANSWER: B
+            WHY: Each step divides the candidate elements in half.
+        """.trimIndent() + "\n"
+
+        val result = LessonMarkupParser.parse(richLesson, "Binary Search", LearningLevel.INTERMEDIATE, isFinal = true)
+        val lesson = result.lesson
+
+        assertTrue(result.hasMarkup)
+        assertEquals("Binary Search Algorithm", lesson.title)
+        assertTrue(lesson.dynamicSections.isNotEmpty())
+
+        // Check algorithm trace
+        val trace = lesson.algorithmTrace
+        assertTrue("Algorithm trace must be populated", trace != null)
+        assertEquals(10, trace!!.elements.size)
+        assertEquals(0, trace.pointers["low"])
+        assertEquals(4, trace.pointers["mid"])
+        assertEquals(9, trace.pointers["high"])
+
+        // Check equation
+        val eq = lesson.equation
+        assertTrue("Equation must be populated", eq != null)
+        assertTrue(eq!!.formula.contains("O(\\log n)"))
+
+        // Check warning
+        assertTrue("Warning must be populated", lesson.warning != null)
+        assertTrue(lesson.warning!!.contains("sorted arrays"))
+
+        // Check timeline
+        assertEquals(2, lesson.timelineEvents.size)
+        assertEquals("1946", lesson.timelineEvents[0].timeOrPeriod)
+        assertEquals("John Mauchly", lesson.timelineEvents[0].title)
+
+        // Check code
+        assertEquals(1, lesson.codeExamples.size)
+        assertEquals("python", lesson.codeExamples[0].language)
+
+        // Verify JSON roundtrip
+        val json = StructuredOutputParser.serializeLesson(lesson)
+        val restored = StructuredOutputParser.deserializeLesson(json, "Binary Search", LearningLevel.INTERMEDIATE)
+        assertTrue(restored != null)
+        assertEquals(lesson.timelineEvents.size, restored!!.timelineEvents.size)
+        assertEquals(lesson.equation?.formula, restored.equation?.formula)
+        assertEquals(lesson.algorithmTrace?.elements, restored.algorithmTrace?.elements)
+        assertEquals(lesson.algorithmTrace?.pointers, restored.algorithmTrace?.pointers)
+        assertEquals(lesson.warning, restored.warning)
+        assertEquals(lesson.dynamicSections.size, restored.dynamicSections.size)
+    }
 }

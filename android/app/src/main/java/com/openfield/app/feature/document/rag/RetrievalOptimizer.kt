@@ -98,4 +98,103 @@ object RetrievalOptimizer {
 
         return result
     }
+
+    /**
+     * Suppresses duplicate and near-duplicate evidence passages to preserve prompt context diversity.
+     * Uses Jaccard word-set similarity with a threshold (default 0.75).
+     */
+    fun suppressDuplicates(
+        passages: List<KnowledgeEvidence>,
+        similarityThreshold: Float = 0.75f
+    ): List<KnowledgeEvidence> {
+        val unique = mutableListOf<KnowledgeEvidence>()
+        for (candidate in passages) {
+            val candidateWords = tokenizeToWords(candidate.text)
+            if (candidateWords.isEmpty()) continue
+
+            var isDuplicate = false
+            for (accepted in unique) {
+                val acceptedWords = tokenizeToWords(accepted.text)
+                val similarity = jaccardSimilarity(candidateWords, acceptedWords)
+                if (similarity >= similarityThreshold) {
+                    isDuplicate = true
+                    break
+                }
+            }
+            if (!isDuplicate) {
+                unique.add(candidate)
+            }
+        }
+        return unique
+    }
+
+    private fun tokenizeToWords(text: String): Set<String> {
+        return text.lowercase()
+            .replace(Regex("[^a-zA-Z0-9\\s]"), " ")
+            .split(Regex("\\s+"))
+            .filter { it.length > 2 }
+            .toSet()
+    }
+
+    private fun jaccardSimilarity(a: Set<String>, b: Set<String>): Float {
+        if (a.isEmpty() || b.isEmpty()) return 0f
+        val intersection = a.intersect(b).size
+        val union = a.union(b).size
+        return if (union > 0) intersection.toFloat() / union.toFloat() else 0f
+    }
+
+    /**
+     * Evaluates the collective confidence of retrieved evidence based on score distributions.
+     */
+    fun evaluateConfidence(passages: List<KnowledgeEvidence>): RetrievalConfidence {
+        if (passages.isEmpty()) {
+            return RetrievalConfidence(
+                level = RetrievalConfidenceLevel.INSUFFICIENT,
+                maxScore = 0f,
+                averageScore = 0f,
+                passageCount = 0,
+                rationale = "No evidence found matching the query."
+            )
+        }
+
+        val maxScore = passages.maxOfOrNull { it.relevanceScore } ?: 0f
+        val avgScore = passages.map { it.relevanceScore }.average().toFloat()
+
+        val level = when {
+            maxScore >= 1.0f || (avgScore >= 0.75f && passages.size >= 2) -> RetrievalConfidenceLevel.HIGH
+            maxScore >= 0.5f -> RetrievalConfidenceLevel.MEDIUM
+            maxScore > 0f -> RetrievalConfidenceLevel.LOW
+            else -> RetrievalConfidenceLevel.INSUFFICIENT
+        }
+
+        val rationale = when (level) {
+            RetrievalConfidenceLevel.HIGH -> "Strong grounding evidence with high query-term relevance."
+            RetrievalConfidenceLevel.MEDIUM -> "Moderate grounding evidence; core query terms matched."
+            RetrievalConfidenceLevel.LOW -> "Weak grounding evidence; answers may require qualification."
+            RetrievalConfidenceLevel.INSUFFICIENT -> "No clear match found in selected sources."
+        }
+
+        return RetrievalConfidence(
+            level = level,
+            maxScore = maxScore,
+            averageScore = avgScore,
+            passageCount = passages.size,
+            rationale = rationale
+        )
+    }
 }
+
+enum class RetrievalConfidenceLevel {
+    HIGH,
+    MEDIUM,
+    LOW,
+    INSUFFICIENT
+}
+
+data class RetrievalConfidence(
+    val level: RetrievalConfidenceLevel,
+    val maxScore: Float,
+    val averageScore: Float,
+    val passageCount: Int,
+    val rationale: String
+)

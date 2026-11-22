@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import com.openfield.app.core.model.ChatMessage
 import com.openfield.app.core.text.Markdown
@@ -11,6 +13,7 @@ import com.openfield.app.core.util.PerformanceTracker
 import com.openfield.app.feature.ai.mode.AiOrchestrator
 import com.openfield.app.feature.ai.mode.ImageAnalysisSections
 import com.openfield.app.feature.ai.mode.StructuredOutputParser
+import com.openfield.app.feature.ai.mode.VisionAnalysisMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +39,13 @@ class ImageAnalysisController(
 
     private val _selectedImageUri = MutableStateFlow<Uri?>(null)
     val selectedImageUri: StateFlow<Uri?> = _selectedImageUri.asStateFlow()
+
+    private val _visionMode = MutableStateFlow(VisionAnalysisMode.GENERAL)
+    val visionMode: StateFlow<VisionAnalysisMode> = _visionMode.asStateFlow()
+
+    fun setVisionMode(mode: VisionAnalysisMode) {
+        _visionMode.value = mode
+    }
 
     @Volatile
     private var localImagePath: String? = null
@@ -104,11 +114,35 @@ class ImageAnalysisController(
                     return@launch
                 }
 
+                // Inspect EXIF orientation and correct rotation
+                val rotationDegrees = try {
+                    appContext.contentResolver.openInputStream(uri)?.use { stream ->
+                        val exif = ExifInterface(stream)
+                        when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                    } ?: 0f
+                } catch (ignored: Exception) {
+                    0f
+                }
+
+                val orientedBitmap = if (rotationDegrees != 0f) {
+                    val matrix = Matrix().apply { postRotate(rotationDegrees) }
+                    val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                    if (rotated != bitmap) bitmap.recycle()
+                    rotated
+                } else {
+                    bitmap
+                }
+
                 val tempFile = File(appContext.cacheDir, "vision_${System.currentTimeMillis()}.jpg")
                 FileOutputStream(tempFile).use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                    orientedBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
                 }
-                bitmap.recycle()
+                orientedBitmap.recycle()
 
                 localImagePath = tempFile.absolutePath
                 PerformanceTracker.recordImagePreprocessing(System.currentTimeMillis() - prepStart)
@@ -150,7 +184,7 @@ class ImageAnalysisController(
                 }
 
                 var lastEmit = 0L
-                orchestrator.streamImageAnalysis(path, userQuestion?.takeIf { it.isNotBlank() }).collect { token ->
+                orchestrator.streamSpecializedImageAnalysis(path, _visionMode.value, userQuestion?.takeIf { it.isNotBlank() }).collect { token ->
                     buffer.append(token)
                     val now = System.currentTimeMillis()
                     if (now - lastEmit >= 60 && isCurrent()) {

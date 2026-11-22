@@ -1,5 +1,7 @@
 package com.openfield.app.feature.ai.context
 
+import com.openfield.app.core.model.KnowledgeEvidence
+
 /**
  * Intelligent context window manager and optimizer for on-device Gemma 4 E2B IT.
  *
@@ -24,6 +26,9 @@ object ContextWindowOptimizer {
             DEFAULT_GENERATION_RESERVE_TOKENS -
             DEFAULT_SYSTEM_INSTRUCTION_RESERVE -
             DEFAULT_USER_QUERY_RESERVE // ~2,816 tokens
+
+    /** Available token budget for multi-source cross-source Q&A evidence (Phase 3 PRD KNOW-004) */
+    const val CROSS_SOURCE_EVIDENCE_BUDGET_TOKENS = 1200
 
     /**
      * Estimates token count using a calibrated edge heuristic:
@@ -96,6 +101,42 @@ object ContextWindowOptimizer {
                 if (remainingTokens >= 120 && result.isEmpty()) {
                     // Include first chunk even if slightly trimmed
                     result.add(chunk)
+                }
+                break
+            }
+        }
+        return result
+    }
+
+    /**
+     * Packs cross-source evidence passages up to [maxTokens] (default 1,200 tokens per PRD KNOW-004),
+     * ensuring citation integrity, metadata preservation, and clean semantic trimming if partially included.
+     */
+    fun packCrossSourceEvidence(
+        evidenceList: List<KnowledgeEvidence>,
+        maxTokens: Int = CROSS_SOURCE_EVIDENCE_BUDGET_TOKENS
+    ): List<KnowledgeEvidence> {
+        val result = mutableListOf<KnowledgeEvidence>()
+        var accumulatedTokens = 0
+
+        for (item in evidenceList) {
+            val itemTokens = estimateTokens(item.text)
+            if (accumulatedTokens + itemTokens <= maxTokens) {
+                result.add(item)
+                accumulatedTokens += itemTokens
+            } else {
+                val remainingTokens = maxTokens - accumulatedTokens
+                if (remainingTokens >= 60) {
+                    val trimBudget = (remainingTokens - 15).coerceAtLeast(30)
+                    var trimmed = smartTrim(item.text, trimBudget)
+                    if (estimateTokens(trimmed) > remainingTokens) {
+                        val safeChars = ((remainingTokens - 10) * 3.5).toInt().coerceAtLeast(50)
+                        trimmed = item.text.take(safeChars).trimEnd() + " [...]"
+                    }
+                    if (trimmed.isNotBlank() && estimateTokens(trimmed) <= remainingTokens) {
+                        result.add(item.copy(text = trimmed))
+                        accumulatedTokens += estimateTokens(trimmed)
+                    }
                 }
                 break
             }

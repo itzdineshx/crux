@@ -67,8 +67,17 @@ class AiOrchestrator(
         userQuestion: String?,
         customConfig: AiGenerationConfig? = null
     ): Flow<String> {
+        return streamSpecializedImageAnalysis(imagePath, VisionAnalysisMode.GENERAL, userQuestion, customConfig)
+    }
+
+    fun streamSpecializedImageAnalysis(
+        imagePath: String,
+        mode: VisionAnalysisMode,
+        userQuestion: String?,
+        customConfig: AiGenerationConfig? = null
+    ): Flow<String> {
         val config = customConfig ?: ModeConfigRegistry.get(OpenFieldMode.ANALYZE_IMAGE).defaultGenConfig
-        val prompt = PromptBuilder.buildImageAnalysisPrompt(userQuestion)
+        val prompt = PromptBuilder.buildSpecializedVisionPrompt(mode, userQuestion)
         return aiEngine.generateWithImageStream(imagePath, prompt, config)
     }
 

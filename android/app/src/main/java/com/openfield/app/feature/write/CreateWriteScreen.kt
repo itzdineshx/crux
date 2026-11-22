@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.ChoicePill
 import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.InlineErrorCard
@@ -82,6 +83,7 @@ import com.openfield.app.core.theme.OpenFieldPrimaryBlue
 import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.data.repository.OpenFieldRepository
+import com.openfield.app.feature.ai.context.SharedContextHandoff
 import com.openfield.app.feature.ai.controller.DraftExportFormat
 import com.openfield.app.feature.ai.controller.WritingController
 import com.openfield.app.feature.ai.mode.WritingIntent
@@ -110,6 +112,7 @@ fun CreateWriteScreen(
     val previousContent by controller.previousContent.collectAsState()
 
     var isEditing by remember { mutableStateOf(false) }
+    var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
     val documentRequester = remember { BringIntoViewRequester() }
     val usesSource = intent in WritingController.SOURCE_INTENTS
     val canGenerate = !isGenerating && (promptInput.isNotBlank() || (usesSource && sourceText.isNotBlank()))
@@ -117,7 +120,9 @@ fun CreateWriteScreen(
 
     LaunchedEffect(Unit) {
         val handoff = repository.sharedContextManager.consumePendingHandoff()
+            ?: repository.sharedContextManager.restoreLatestActiveHandoff()
         if (handoff != null && handoff.targetWorkspace == "CREATE_WRITE") {
+            activeHandoff = handoff
             if (handoff.title.isNotBlank()) controller.updateDocumentTitle(handoff.title)
             if (!handoff.textSnippet.isNullOrBlank()) {
                 controller.setSourceText(handoff.textSnippet)
@@ -171,6 +176,16 @@ fun CreateWriteScreen(
                 title = "Create & Write",
                 subtitle = "Draft emails, reports and messages — or polish text you already have."
             )
+
+            activeHandoff?.let { handoff ->
+                ActiveContextBanner(
+                    handoff = handoff,
+                    onDismiss = {
+                        repository.sharedContextManager.clearPendingHandoff()
+                        activeHandoff = null
+                    }
+                )
+            }
 
             if (savedDrafts.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

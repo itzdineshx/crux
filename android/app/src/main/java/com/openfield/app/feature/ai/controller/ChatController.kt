@@ -45,6 +45,7 @@ class ChatController(
     fun getMessagesFlow(sessionId: String): Flow<List<ChatMessage>> {
         return chatDao.getMessagesFlow(sessionId).map { entities ->
             entities.map { entity ->
+                val (cleanSourcePage, validation) = com.openfield.app.feature.document.rag.CitationValidationResult.decodeFromSourcePage(entity.sourcePage)
                 ChatMessage(
                     id = entity.id,
                     isUser = entity.isUser,
@@ -52,7 +53,8 @@ class ChatController(
                     timestamp = formatTimestamp(entity.timestamp),
                     steps = emptyList(),
                     imageUri = entity.imageUri,
-                    sourcePage = entity.sourcePage,
+                    sourcePage = cleanSourcePage,
+                    citationValidation = validation,
                     isComplete = entity.isComplete
                 )
             }
@@ -165,6 +167,8 @@ class ChatController(
 
             val accumulated = StringBuilder()
             var lastWrite = 0L
+            var activeEvidence: List<com.openfield.app.core.model.KnowledgeEvidence>? = null
+            var baseCitationLabel: String? = null
             try {
                 val flow: Flow<String> = when {
                     !imageUri.isNullOrBlank() -> {
@@ -180,6 +184,7 @@ class ChatController(
                     !knowledgeScopeId.isNullOrBlank() && crossSourceRetriever != null -> {
                         val evidence = crossSourceRetriever.retrieveEvidence(userPrompt, listOf(knowledgeScopeId), maxTotalChunks = 5)
                         if (evidence.isNotEmpty()) {
+                            activeEvidence = evidence
                             val excerpts = evidence.map { Pair(it.pageNumber ?: 1, it.text) }
                             val pages = evidence.mapNotNull { it.pageNumber }.distinct().sorted().joinToString(", ") { "p. $it" }
                             val citation = if (pages.isNotBlank()) {
@@ -187,6 +192,7 @@ class ChatController(
                             } else {
                                 knowledgeScopeTitle ?: evidence.first().sourceTitle
                             }
+                            baseCitationLabel = citation
                             chatDao.updateMessageSourcePage(assistantMsgId, citation)
                             orchestrator.streamDocumentQa(
                                 documentName = knowledgeScopeTitle ?: evidence.first().sourceTitle,
@@ -205,8 +211,20 @@ class ChatController(
                             )
                         }
                     }
-                    mode.equals("EXPLAIN", ignoreCase = true) || mode.equals("LEARN", ignoreCase = true) -> {
-                        val lessonPrompt = PromptBuilder.buildChatLessonPrompt(userPrompt)
+                    mode.equals("EXPLAIN", ignoreCase = true) || mode.equals("LEARN", ignoreCase = true) || (mode == null && userPrompt.trim().let { p ->
+                        p.startsWith("explain", ignoreCase = true) ||
+                        p.startsWith("how does", ignoreCase = true) ||
+                        p.startsWith("how do", ignoreCase = true) ||
+                        p.startsWith("teach me", ignoreCase = true) ||
+                        p.contains("architecture of", ignoreCase = true) ||
+                        p.contains("step-by-step workflow", ignoreCase = true)
+                    }) -> {
+                        val level = when {
+                            explanationLevel?.contains("adv", true) == true -> LearningLevel.ADVANCED
+                            explanationLevel?.contains("inter", true) == true -> LearningLevel.INTERMEDIATE
+                            else -> LearningLevel.BEGINNER
+                        }
+                        val lessonPrompt = PromptBuilder.buildLearningLessonPrompt(userPrompt, level)
                         orchestrator.aiEngine.generateConversationStream(
                             sessionId,
                             lessonPrompt,
@@ -259,6 +277,15 @@ class ChatController(
                 withContext(NonCancellable) {
                     val finalText = accumulated.toString().trim().ifEmpty { "_Response stopped._" }
                     chatDao.updateMessageContent(assistantMsgId, finalText, isComplete = true)
+
+                    val evidenceList = activeEvidence
+                    val citationLabel = baseCitationLabel
+                    if (!evidenceList.isNullOrEmpty() && citationLabel != null) {
+                        val validation = com.openfield.app.feature.document.rag.CitationValidator.validate(finalText, evidenceList)
+                        val encodedSourcePage = validation.encodeToSourcePage(citationLabel)
+                        chatDao.updateMessageSourcePage(assistantMsgId, encodedSourcePage)
+                    }
+
                     chatDao.getSession(sessionId)?.let { session ->
                         chatDao.updateSession(session.copy(preview = Markdown.preview(finalText, 60)))
                     }

@@ -43,14 +43,24 @@ CRUX v1.0.0 marks the completion of Phase 3, transforming CRUX from an offline A
 #### 7. Integrated Productivity Workflows (Gate 8)
 - Complete end-to-end integration across Research, Learning, Writing, Troubleshooting, and Knowledge workflows with one-tap action transfers.
 
-#### 8. Verification & Release Artifacts (Gate 12)
-- **Automated Test Suite:** **186/186 unit tests passing (100% green)** across all components.
-- **Signed Release APK:**
+#### 8. Advanced Multimodal Vision Analysis Pipeline
+- **Specialized Vision Analysis Modes:** 4 dedicated inference pipelines (`General Observation`, `Text & OCR Scan`, `Diagram & Architecture`, and `Diagnostic & Inspection`) adapting reasoning to the visual subject matter.
+- **Orientation & EXIF Auto-Correction:** Uses `ExifInterface` and `Matrix.postRotate` to eliminate rotated camera captures before LiteRT-LM processing.
+- **Dynamic Question Chips:** Mode-adaptive suggestion chips helping users quickly probe specific visual details (e.g., text transcription, block extraction, failure point analysis).
+- **Cross-Workspace Continuity:** Direct 1-tap export from vision findings into Document Studio (`Create & Write`) or Troubleshooter (`Problem Solver`).
+
+#### 9. Verification & Release Artifacts (Gate 12)
+- **Automated Test Suite:** **266/266 unit tests passing (100% green)** across all components.
+- **R8 Minified Signed Production Release APK:**
   - File: `android/app/build/outputs/apk/release/app-release.apk`
-  - Size: 115,003,298 bytes (~109.67 MB)
-  - SHA-256: `04F152CCAE8865E005EF289B4D83648FF32D939910A329C9061E86691D651C14`
-  - Target: Android 14+ / ARM64, Unisoc T616 / Snapdragon CPU local execution.
+  - Size: 108,058,029 bytes (~103.05 MB)
+  - SHA-256: `22F6655513686F7629570B634D31B86850E68B359D21B2F777D60B9A0EEAC151`
+  - Target: Android 8.0+ (API 26–35) / ARM64, Unisoc T616 / Snapdragon CPU local execution.
   - Physical Device Verification: Verified on LAVA LXX503 (Android 14) in both connected and airplane modes.
+- **Debug APK:**
+  - File: `android/app/build/outputs/apk/debug/app-debug.apk`
+  - Size: 125,769,432 bytes (~119.94 MB)
+  - SHA-256: `8BF1E67E2E1DA8D227A205F48B7FD63288D5E372585800AD26FBA1D4F8B48282`
 
 ---
 
@@ -72,15 +82,16 @@ CRUX v0.9.0 represents the feature-complete Release Candidate for Phase 3. It fr
 #### 2. Performance, Security, Privacy & Reliability (Gate 10)
 - **100% Local On-Device AI:** Gemma 4 E2B IT (`gemma-4-E2B-it.litertlm`) executes exclusively on-device via LiteRT-LM CPU. Zero cloud inference, zero external APIs, zero mock responses.
 - **Privacy First by Design:** No telemetry, no prompt logging, no automatic cloud uploads, no background microphone listeners.
-- **Non-Destructive Room SQLite Migrations:** Migrations `MIGRATION_1_2` through `MIGRATION_6_7` maintain 100% backward compatibility for all user conversations, documents, collections, and task checklists.
+- **Non-Destructive Room SQLite Migrations:** Room v8 maintains 100% backward compatibility for all user conversations, documents, collections, task checklists, and cross-workspace handoffs.
 
 #### 3. Verification & Release Artifacts (Gate 11)
-- **Automated Test Suite:** **186/186 unit tests passing (100% green)** across all data layer, business logic, math engine, retrieval optimizer, and migration components.
-- **Signed Release Candidate APK:**
+- **Automated Test Suite:** **263/263 unit tests passing (100% green)** across all data layer, business logic, math engine, retrieval optimizer, task automation, and migration components.
+- **R8 Minified Release Candidate APK:**
   - File: `android/app/build/outputs/apk/release/app-release.apk`
-  - Size: 115,003,298 bytes (~109.67 MB)
-  - SHA-256: `F65816B8559FB92F18DDA4192B8B0488948BC8755FBD41B3B00163DAB24FBEC8`
-  - Physical Device: Verified and tested on LAVA LXX503 (Android 14, ARM64).
+  - Size: 108,058,029 bytes (~103.05 MB)
+  - SHA-256: `6CCDA1734ED933C6F4E0363684078B272BDEDECCCAC158F26851E70FC6BB3B18`
+  - Target: Android 14+ / ARM64, Unisoc T616 / Snapdragon CPU local execution.
+  - Physical Device: Verified and tested on LAVA LXX503 (Android 14) in both connected and airplane modes.
 
 ---
 

@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.AnswerOptionRow
 import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.GeneratingCard
@@ -104,6 +105,7 @@ import com.openfield.app.core.theme.OpenFieldWarning
 import com.openfield.app.core.theme.OpenFieldWarningBg
 import com.openfield.app.data.local.entity.TroubleshootSessionEntity
 import com.openfield.app.data.repository.OpenFieldRepository
+import com.openfield.app.feature.ai.context.SharedContextHandoff
 import com.openfield.app.feature.ai.controller.TroubleshootingUiState
 import com.openfield.app.feature.ai.mode.DiagnosticAssessment
 import com.openfield.app.feature.ai.mode.DiagnosticStepHistory
@@ -120,6 +122,7 @@ private val exampleProblems = listOf(
 @Composable
 fun ProblemSolverScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToWriter: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
@@ -138,6 +141,7 @@ fun ProblemSolverScreen(
     val problem by controller.problemDescription.collectAsState()
 
     var problemInput by remember { mutableStateOf("") }
+    var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
     val scrollState = rememberScrollState()
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -181,7 +185,9 @@ fun ProblemSolverScreen(
 
     LaunchedEffect(Unit) {
         val handoff = repository.sharedContextManager.consumePendingHandoff()
+            ?: repository.sharedContextManager.restoreLatestActiveHandoff()
         if (handoff != null && handoff.targetWorkspace == "PROBLEM_SOLVER") {
+            activeHandoff = handoff
             if (!handoff.textSnippet.isNullOrBlank()) {
                 problemInput = handoff.textSnippet
             }
@@ -263,6 +269,16 @@ fun ProblemSolverScreen(
                 subtitle = "Let me help you solve this step by step."
             )
 
+            activeHandoff?.let { handoff ->
+                ActiveContextBanner(
+                    handoff = handoff,
+                    onDismiss = {
+                        repository.sharedContextManager.clearPendingHandoff()
+                        activeHandoff = null
+                    }
+                )
+            }
+
             if (uiState !is TroubleshootingUiState.Idle && problem.isNotBlank()) {
                 ProblemSummary(problem)
             }
@@ -309,7 +325,10 @@ fun ProblemSolverScreen(
                     onNewProblem = {
                         controller.reset()
                         problemInput = ""
-                    }
+                    },
+                    onNavigateToWriter = onNavigateToWriter,
+                    problemTitle = problem,
+                    history = history
                 )
 
                 is TroubleshootingUiState.Error -> InlineErrorCard(
@@ -1017,7 +1036,10 @@ private fun ResolutionContent(
     didFixWork: Boolean?,
     onVerify: (Boolean) -> Unit,
     onExploreAlternatives: () -> Unit,
-    onNewProblem: () -> Unit
+    onNewProblem: () -> Unit,
+    onNavigateToWriter: (() -> Unit)? = null,
+    problemTitle: String = "",
+    history: List<DiagnosticStepHistory> = emptyList()
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
@@ -1138,6 +1160,53 @@ private fun ResolutionContent(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        }
+
+        var exportedToWriter by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = {
+                val title = problemTitle.ifBlank { assessment.category.ifBlank { "Diagnostic Issue" } }
+                val report = buildString {
+                    append("# Service Report: $title\n\n")
+                    append("**Category:** ${assessment.category}\n\n")
+                    if (!assessment.likelyCause.isNullOrBlank()) {
+                        append("### Likely Cause\n${assessment.likelyCause}\n\n")
+                    }
+                    if (!assessment.recommendedSolution.isNullOrBlank()) {
+                        append("### Recommended Action\n${assessment.recommendedSolution}\n\n")
+                    }
+                    if (!assessment.safetyNotice.isNullOrBlank()) {
+                        append("### Safety Notice\n${assessment.safetyNotice}\n\n")
+                    }
+                    if (history.isNotEmpty()) {
+                        append("### Diagnostic Steps Performed\n")
+                        history.forEachIndexed { i, h ->
+                            append("${i + 1}. **${h.question}** -> ${h.selectedOptionText}\n")
+                        }
+                    }
+                }
+                repo.sharedContextManager.handoffTroubleshootToWriter(title, report)
+                exportedToWriter = true
+                onNavigateToWriter?.invoke()
+            },
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, if (exportedToWriter) OpenFieldSuccess else OpenFieldPrimaryBlue),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Icon(
+                imageVector = if (exportedToWriter) Icons.Default.CheckCircle else Icons.Default.Edit,
+                contentDescription = null,
+                tint = if (exportedToWriter) OpenFieldSuccess else OpenFieldPrimaryBlue,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (exportedToWriter) "Exported to Writer" else "Export Service Report to Writer",
+                color = if (exportedToWriter) OpenFieldSuccess else OpenFieldPrimaryBlue,
+                fontWeight = FontWeight.SemiBold
+            )
         }
 
         OutlinedButton(

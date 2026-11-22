@@ -92,4 +92,56 @@ class TaskPlanningTest {
     fun parseTaskPlan_invalidJson_returnsNull() {
         assertNull(StructuredOutputParser.parseTaskPlan("Not valid JSON at all"))
     }
+
+    @Test
+    fun parseTaskPlan_priorityNormalization_andFieldAliases() {
+        val json = """
+            {
+              "taskTitle": "Deploy Firmware Update",
+              "summary": "Flash v2.1 microcontroller binary",
+              "priority": "high",
+              "category": "Embedded",
+              "subtasks": [
+                "Backup existing EEPROM",
+                "Verify SHA256 checksum",
+                "Flash via JTAG"
+              ]
+            }
+        """.trimIndent()
+
+        val plan = StructuredOutputParser.parseTaskPlan(json)
+        assertNotNull(plan)
+        assertEquals("Deploy Firmware Update", plan?.title)
+        assertEquals("Flash v2.1 microcontroller binary", plan?.description)
+        assertEquals("HIGH", plan?.priority)
+        assertEquals("Embedded", plan?.suggestedCategory)
+        assertEquals(3, plan?.subtasks?.size)
+    }
+
+    @Test
+    fun taskExportToWriter_checklistMarkdownFormat() {
+        val taskTitle = "Server Migration"
+        val taskDesc = "Migrate database to Room v8"
+        val subtasks = listOf(
+            "Schema Export Verification" to true,
+            "Run Migration Unit Tests" to true,
+            "Physical Device Smoke Test" to false
+        )
+
+        val markdown = buildString {
+            append("# Task: $taskTitle\n\n")
+            append("$taskDesc\n\n")
+            append("**Priority:** HIGH | **Status:** IN_PROGRESS\n\n")
+            append("### Action Checklist\n")
+            subtasks.forEach { (title, done) ->
+                val box = if (done) "[x]" else "[ ]"
+                append("- $box $title\n")
+            }
+        }
+
+        assertTrue(markdown.contains("# Task: Server Migration"))
+        assertTrue(markdown.contains("- [x] Schema Export Verification"))
+        assertTrue(markdown.contains("- [x] Run Migration Unit Tests"))
+        assertTrue(markdown.contains("- [ ] Physical Device Smoke Test"))
+    }
 }

@@ -52,7 +52,7 @@ import com.openfield.app.data.local.entity.WritingDraftEntity
         TaskItemEntity::class
     ],
     version = 8,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class OpenFieldDatabase : RoomDatabase() {
 

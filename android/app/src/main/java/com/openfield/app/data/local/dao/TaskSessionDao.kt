@@ -23,6 +23,12 @@ interface TaskSessionDao {
     @Query("SELECT * FROM task_sessions WHERE status = 'ACTIVE' ORDER BY updatedAt DESC")
     fun getActiveSessionsFlow(): Flow<List<TaskSessionEntity>>
 
+    @Query("SELECT * FROM task_sessions WHERE status = 'ACTIVE' ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun getLatestActiveSession(): TaskSessionEntity?
+
+    @Query("UPDATE task_sessions SET status = :status, updatedAt = :timestamp WHERE id = :id")
+    suspend fun updateSessionStatus(id: String, status: String, timestamp: Long = System.currentTimeMillis())
+
     @Query("SELECT * FROM task_sessions ORDER BY updatedAt DESC")
     fun getAllSessionsFlow(): Flow<List<TaskSessionEntity>>
 

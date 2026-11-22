@@ -32,9 +32,13 @@ import com.openfield.app.feature.ai.controller.TroubleshootingController
 import com.openfield.app.feature.ai.controller.WritingController
 import com.openfield.app.feature.ai.mode.LenientJson
 import com.openfield.app.feature.ai.engine.AiEngineState
+import com.openfield.app.feature.ai.engine.AiGenerationConfig
 import com.openfield.app.feature.ai.engine.LocalAiEngine
 import com.openfield.app.feature.ai.mode.AiOrchestrator
+import com.openfield.app.feature.ai.mode.PromptBuilder
+import com.openfield.app.feature.ai.mode.StructuredOutputParser
 import com.openfield.app.feature.ai.model.ModelRepository
+import com.openfield.app.feature.tasks.TaskPlan
 import com.openfield.app.feature.ai.tools.ExplainConceptUseCase
 import com.openfield.app.feature.ai.tools.ReframeUseCase
 import com.openfield.app.feature.ai.tools.SummarizeUseCase
@@ -112,7 +116,9 @@ class OpenFieldRepository(
     val orchestrator = AiOrchestrator(aiEngine)
     val crossSourceRetriever = CrossSourceRetriever(
         database.documentDao(),
-        database.knowledgePackDao()
+        database.knowledgePackDao(),
+        database.modeSessionDao(),
+        database.chatDao()
     )
     val chatController = ChatController(database.chatDao(), orchestrator, scope, crossSourceRetriever)
     val imageAnalysisController = ImageAnalysisController(orchestrator, scope)
@@ -126,8 +132,8 @@ class OpenFieldRepository(
     )
     val troubleshootingController = TroubleshootingController(orchestrator, database.modeSessionDao(), scope)
     val learningController = LearningController(orchestrator, database.modeSessionDao(), scope)
-    val writingController = WritingController(orchestrator, database.modeSessionDao(), scope)
-    val knowledgePackManager = KnowledgePackManager(database.knowledgePackDao())
+    val writingController = WritingController(orchestrator, database.modeSessionDao(), scope, database.collectionDao())
+    val knowledgePackManager = KnowledgePackManager(database.knowledgePackDao(), database.collectionDao())
 
     // Phase 3 Unified Personal Knowledge System
     val collectionDao = database.collectionDao()
@@ -247,6 +253,81 @@ class OpenFieldRepository(
 
     suspend fun deleteTask(taskId: String) {
         database.taskDao().deleteTask(taskId)
+    }
+
+    suspend fun updateTask(
+        taskId: String,
+        title: String,
+        description: String,
+        priority: String,
+        subtaskTitles: List<String>
+    ) {
+        val existing = database.taskDao().getTaskById(taskId) ?: return
+        val existingSubtasks = (LenientJson.parse(existing.subtasksJson) as? List<*>) ?: emptyList<Any>()
+        val existingCompletedMap = existingSubtasks.mapNotNull { item ->
+            val map = item as? Map<*, *> ?: return@mapNotNull null
+            val t = map["title"]?.toString() ?: return@mapNotNull null
+            val done = map["isCompleted"] as? Boolean ?: false
+            t to done
+        }.toMap()
+
+        val newSubtasks = subtaskTitles.mapIndexed { idx, stTitle ->
+            val wasDone = existingCompletedMap[stTitle] ?: false
+            mapOf("id" to "st_${taskId}_$idx", "title" to stTitle, "isCompleted" to wasDone)
+        }
+        val allDone = newSubtasks.all { it["isCompleted"] == true }
+        val newStatus = if (allDone && newSubtasks.isNotEmpty()) "COMPLETED" else if (newSubtasks.any { it["isCompleted"] == true }) "IN_PROGRESS" else "PENDING"
+
+        database.taskDao().updateTask(
+            existing.copy(
+                title = title,
+                description = description,
+                priority = priority,
+                subtasksJson = LenientJson.write(newSubtasks),
+                status = newStatus,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun planTaskWithAi(goalPrompt: String): TaskPlan? {
+        val prompt = PromptBuilder.buildTaskPlanningPrompt(goalPrompt)
+        val sb = StringBuilder()
+        aiEngine.generateStream(prompt, AiGenerationConfig(temperature = 0.3, topP = 0.9)).collect { token ->
+            sb.append(token)
+        }
+        return StructuredOutputParser.parseTaskPlan(sb.toString())
+    }
+
+    fun exportTaskToWriter(task: com.openfield.app.data.local.entity.TaskItemEntity) {
+        val rawList = (LenientJson.parse(task.subtasksJson) as? List<*>) ?: emptyList<Any>()
+        val subtasks = rawList.mapNotNull {
+            val map = it as? Map<*, *> ?: return@mapNotNull null
+            val title = map["title"]?.toString() ?: ""
+            val isCompleted = map["isCompleted"] as? Boolean ?: false
+            title to isCompleted
+        }
+
+        val checklistMarkdown = buildString {
+            append("# Task: ${task.title}\n\n")
+            if (task.description.isNotBlank()) {
+                append("${task.description}\n\n")
+            }
+            append("**Priority:** ${task.priority} | **Status:** ${task.status}\n\n")
+            append("### Action Checklist\n")
+            if (subtasks.isEmpty()) {
+                append("_No individual action steps specified._\n")
+            } else {
+                subtasks.forEach { (stTitle, done) ->
+                    val box = if (done) "[x]" else "[ ]"
+                    append("- $box $stTitle\n")
+                }
+            }
+        }
+        sharedContextManager.handoffToWriter(
+            title = "Task: ${task.title}",
+            initialDraft = checklistMarkdown
+        )
     }
 
     suspend fun addSourceToCollection(collectionId: String, sourceId: String, sourceType: String) {
@@ -382,6 +463,7 @@ class OpenFieldRepository(
                                 val isModeTag = entity.stepsJson?.startsWith("MODE:") == true
                                 val mode = if (isModeTag) entity.stepsJson.orEmpty().removePrefix("MODE:") else null
                                 val steps = if (!isModeTag) parseSteps(entity.stepsJson) else emptyList()
+                                val (cleanSourcePage, validation) = com.openfield.app.feature.document.rag.CitationValidationResult.decodeFromSourcePage(entity.sourcePage)
                                 ChatMessage(
                                     id = entity.id,
                                     isUser = entity.isUser,
@@ -389,7 +471,8 @@ class OpenFieldRepository(
                                     timestamp = formatTimestamp(entity.timestamp),
                                     steps = steps,
                                     imageUri = entity.imageUri,
-                                    sourcePage = entity.sourcePage,
+                                    sourcePage = cleanSourcePage,
+                                    citationValidation = validation,
                                     isComplete = entity.isComplete,
                                     mode = mode
                                 )
@@ -531,6 +614,7 @@ class OpenFieldRepository(
                 val isModeTag = entity.stepsJson?.startsWith("MODE:") == true
                 val mode = if (isModeTag) entity.stepsJson.orEmpty().removePrefix("MODE:") else null
                 val steps = if (!isModeTag) parseSteps(entity.stepsJson) else emptyList()
+                val (cleanSourcePage, validation) = com.openfield.app.feature.document.rag.CitationValidationResult.decodeFromSourcePage(entity.sourcePage)
                 ChatMessage(
                     id = entity.id,
                     isUser = entity.isUser,
@@ -538,7 +622,8 @@ class OpenFieldRepository(
                     timestamp = formatTimestamp(entity.timestamp),
                     steps = steps,
                     imageUri = entity.imageUri,
-                    sourcePage = entity.sourcePage,
+                    sourcePage = cleanSourcePage,
+                    citationValidation = validation,
                     isComplete = entity.isComplete,
                     mode = mode
                 )
@@ -624,6 +709,7 @@ class OpenFieldRepository(
         scope.launch {
             database.chatDao().deleteSession(sessionId)
             database.chatDao().deleteMessagesForSession(sessionId)
+            database.collectionDao().removeSourceFromAllCollections(sessionId, "CONVERSATION")
         }
     }
 
@@ -683,6 +769,14 @@ class OpenFieldRepository(
         scope.launch {
             database.documentDao().deleteDocument(docId)
             database.documentDao().deleteChunksForDocument(docId)
+            database.collectionDao().removeSourceFromAllCollections(docId, "DOCUMENT")
+        }
+    }
+
+    fun deleteWritingDraft(draftId: String) {
+        scope.launch {
+            database.modeSessionDao().deleteWritingDraft(draftId)
+            database.collectionDao().removeSourceFromAllCollections(draftId, "NOTE")
         }
     }
 

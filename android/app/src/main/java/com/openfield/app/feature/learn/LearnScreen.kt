@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
@@ -104,16 +105,20 @@ import com.openfield.app.feature.voice.SpeechSynthesisManager
 import com.openfield.app.feature.voice.rememberVoiceInput
 
 private val topicSuggestions = listOf(
-    "How a battery works",
-    "Photosynthesis",
-    "How Wi-Fi works",
-    "Compound interest",
-    "Why the sky is blue"
+    "How a CPU works",
+    "TCP/IP networking",
+    "How encryption works",
+    "Machine learning basics",
+    "How a jet engine works",
+    "AC vs DC electricity",
+    "Python vs JavaScript",
+    "How GPS works"
 )
 
 @Composable
 fun LearnScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToWriter: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
@@ -263,7 +268,7 @@ fun LearnScreen(
                     )
                 }
 
-                is LearningUiState.ActiveLesson -> LessonContent(state, controller)
+                is LearningUiState.ActiveLesson -> LessonContent(state, controller, onNavigateToWriter)
 
                 is LearningUiState.Error -> InlineErrorCard(
                     title = "Couldn't create the lesson",
@@ -288,13 +293,29 @@ private fun IdleContent(
     onResume: (LearningSessionEntity) -> Unit,
     onDelete: (String) -> Unit
 ) {
-    FeatureHeaderCard(
-        icon = Icons.AutoMirrored.Filled.MenuBook,
-        title = "Learn anything",
-        subtitle = "Lessons are written live by the on-device model — key ideas, diagrams, examples and quizzes, fully offline."
-    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = "What would you like to understand?",
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                color = OpenFieldNavyText,
+                fontSize = 20.sp
+            )
+        )
+        Text(
+            text = "Generative explanations with interactive diagrams, workflows, and knowledge checks.",
+            style = MaterialTheme.typography.bodySmall.copy(
+                color = OpenFieldSecondaryText,
+                fontSize = 13.sp
+            )
+        )
+    }
 
-    SectionTitle("What would you like to understand?")
     OutlinedTextField(
         value = topicInput,
         onValueChange = onTopicChange,
@@ -302,8 +323,12 @@ private fun IdleContent(
         shape = RoundedCornerShape(14.dp),
         placeholder = {
             Text(
-                "e.g. How does a battery work?",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, color = OpenFieldSecondaryText.copy(alpha = 0.7f))
+                "e.g. How does a jet engine work?\nHow a CPU works\nBinary search algorithm",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = OpenFieldSecondaryText.copy(alpha = 0.6f)
+                )
             )
         },
         colors = OutlinedTextFieldDefaults.colors(
@@ -313,7 +338,6 @@ private fun IdleContent(
             unfocusedContainerColor = OpenFieldBackground
         )
     )
-    SuggestionChips(suggestions = topicSuggestions, onClick = onTopicChange)
 
     SectionTitle("Explanation level")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -378,7 +402,11 @@ private fun IdleContent(
 }
 
 @Composable
-private fun LessonContent(state: LearningUiState.ActiveLesson, controller: LearningController) {
+private fun LessonContent(
+    state: LearningUiState.ActiveLesson,
+    controller: LearningController,
+    onNavigateToWriter: (() -> Unit)? = null
+) {
     val lesson = state.lesson
     val isComplete = state.phase == LessonPhase.COMPLETE
 
@@ -479,13 +507,8 @@ private fun LessonContent(state: LearningUiState.ActiveLesson, controller: Learn
             }
         }
     } else {
-        // Generative UI: each block appears only if the model produced that kind of content for this topic.
-        if (lesson.keyPoints.isNotEmpty()) KeyPointsBlock(lesson.keyPoints)
-        if (lesson.flowSteps.size >= 2) FlowDiagramBlock(lesson.flowSteps)
-        if (lesson.parts.isNotEmpty()) PartsDiagramBlock(lesson.topic, lesson.parts)
-        lesson.sections.forEachIndexed { index, section -> ConceptBlock(index, section) }
-        if (lesson.practicalExample.isNotBlank()) ExampleBlock(lesson.practicalExample)
-        if (lesson.terms.isNotEmpty()) TermsBlock(lesson.terms)
+        // Dynamic Generative UI: renders the exact presentation plan and section order produced by Gemma 4 E2B IT.
+        DynamicLessonRenderer(lesson = lesson)
     }
 
     if (isComplete) {
@@ -502,7 +525,7 @@ private fun LessonContent(state: LearningUiState.ActiveLesson, controller: Learn
         }
     }
 
-    KnowledgeChecks(state, controller)
+    KnowledgeChecks(state, controller, onNavigateToWriter)
 
     if (state.isStreaming && state.pendingQuizCount == 0) {
         LiveWritingIndicator(label = (state.writingBlock?.writingLabel ?: "Writing") + "…")
@@ -523,7 +546,11 @@ private fun LessonContent(state: LearningUiState.ActiveLesson, controller: Learn
 }
 
 @Composable
-private fun KnowledgeChecks(state: LearningUiState.ActiveLesson, controller: LearningController) {
+private fun KnowledgeChecks(
+    state: LearningUiState.ActiveLesson,
+    controller: LearningController,
+    onNavigateToWriter: (() -> Unit)? = null
+) {
     val quizzes = state.lesson.quizzes
     val isComplete = state.phase == LessonPhase.COMPLETE
     val generatingPractice = state.practiceStatus == PracticeStatus.GENERATING
@@ -622,6 +649,42 @@ private fun KnowledgeChecks(state: LearningUiState.ActiveLesson, controller: Lea
                 Text(
                     text = if (taskCreated) "Added to Study Tasks" else "Add to Study Tasks",
                     color = if (taskCreated) OpenFieldSuccess else OpenFieldNavyText,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            var notesExported by remember { mutableStateOf(false) }
+            OutlinedButton(
+                onClick = {
+                    val topic = state.lesson.title.ifBlank { state.lesson.topic }
+                    val notes = buildString {
+                        append("# Study Notes: $topic\n\n")
+                        if (state.lesson.overview.isNotBlank()) {
+                            append("${state.lesson.overview}\n\n")
+                        }
+                        state.lesson.sections.forEach { sec ->
+                            append("## ${sec.heading}\n\n${sec.content}\n\n")
+                        }
+                    }
+                    repo.sharedContextManager.handoffLearnToWriter(topic, notes)
+                    notesExported = true
+                    onNavigateToWriter?.invoke()
+                },
+                enabled = !notesExported,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, if (notesExported) OpenFieldSuccess else OpenFieldCardBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = if (notesExported) Icons.Default.CheckCircle else Icons.Default.Edit,
+                    contentDescription = null,
+                    tint = if (notesExported) OpenFieldSuccess else OpenFieldPrimaryBlue,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (notesExported) "Exported to Writer" else "Export Study Notes to Writer",
+                    color = if (notesExported) OpenFieldSuccess else OpenFieldNavyText,
                     fontWeight = FontWeight.SemiBold
                 )
             }

@@ -35,34 +35,83 @@ class SharedContextManager(
     val pendingHandoff: StateFlow<SharedContextHandoff?> = _pendingHandoff.asStateFlow()
 
     fun handoffToWriter(title: String, initialDraft: String, sourceDocIds: List<String> = emptyList()) {
+        val bounded = ContextWindowOptimizer.smartTrim(initialDraft, maxTokens = 1000)
         val handoff = SharedContextHandoff(
             sourceWorkspace = "DOCUMENT_QA",
             targetWorkspace = "CREATE_WRITE",
             title = title,
-            textSnippet = initialDraft,
+            textSnippet = bounded,
             sourceReferences = sourceDocIds
         )
         setPendingHandoff(handoff)
     }
 
     fun handoffToTroubleshooter(problemSummary: String, imagePath: String?) {
+        val bounded = ContextWindowOptimizer.smartTrim(problemSummary, maxTokens = 1000)
         val handoff = SharedContextHandoff(
             sourceWorkspace = "IMAGE_ANALYSIS",
             targetWorkspace = "PROBLEM_SOLVER",
             title = problemSummary.take(40),
-            textSnippet = problemSummary,
+            textSnippet = bounded,
             imagePath = imagePath
         )
         setPendingHandoff(handoff)
     }
 
     fun handoffToAskAi(question: String, contextPassages: List<String> = emptyList()) {
+        val combined = contextPassages.joinToString("\n\n")
+        val bounded = if (combined.isNotBlank()) ContextWindowOptimizer.smartTrim(combined, maxTokens = 1000) else null
         val handoff = SharedContextHandoff(
             sourceWorkspace = "KNOWLEDGE_CENTER",
             targetWorkspace = "ASK_AI",
             title = question.take(40),
-            textSnippet = contextPassages.joinToString("\n\n"),
+            textSnippet = bounded,
             sourceReferences = emptyList()
+        )
+        setPendingHandoff(handoff)
+    }
+
+    fun handoffLearnToWriter(topic: String, lessonNotes: String) {
+        val bounded = ContextWindowOptimizer.smartTrim(lessonNotes, maxTokens = 1000)
+        val handoff = SharedContextHandoff(
+            sourceWorkspace = "LEARN_EXPLAIN",
+            targetWorkspace = "CREATE_WRITE",
+            title = "Study Notes: $topic",
+            textSnippet = bounded
+        )
+        setPendingHandoff(handoff)
+    }
+
+    fun handoffTroubleshootToWriter(problemTitle: String, repairLog: String) {
+        val bounded = ContextWindowOptimizer.smartTrim(repairLog, maxTokens = 1000)
+        val handoff = SharedContextHandoff(
+            sourceWorkspace = "PROBLEM_SOLVER",
+            targetWorkspace = "CREATE_WRITE",
+            title = "Service Report: $problemTitle",
+            textSnippet = bounded
+        )
+        setPendingHandoff(handoff)
+    }
+
+    fun handoffToTasks(sourceWorkspace: String, title: String, taskSummary: String) {
+        val bounded = ContextWindowOptimizer.smartTrim(taskSummary, maxTokens = 1000)
+        val handoff = SharedContextHandoff(
+            sourceWorkspace = sourceWorkspace,
+            targetWorkspace = "TASK_AUTOMATION",
+            title = title,
+            textSnippet = bounded
+        )
+        setPendingHandoff(handoff)
+    }
+
+    fun handoffResearchToWriter(title: String, synthesisReport: String, sourceDocIds: List<String> = emptyList()) {
+        val bounded = ContextWindowOptimizer.smartTrim(synthesisReport, maxTokens = 1000)
+        val handoff = SharedContextHandoff(
+            sourceWorkspace = "CROSS_SOURCE_QA",
+            targetWorkspace = "CREATE_WRITE",
+            title = title,
+            textSnippet = bounded,
+            sourceReferences = sourceDocIds
         )
         setPendingHandoff(handoff)
     }
@@ -87,13 +136,41 @@ class SharedContextManager(
         }
     }
 
+    suspend fun restoreLatestActiveHandoff(): SharedContextHandoff? {
+        val latest = taskSessionDao.getLatestActiveSession()
+        if (latest != null && _pendingHandoff.value == null) {
+            val handoff = SharedContextHandoff(
+                id = latest.id,
+                sourceWorkspace = latest.sourceWorkspace,
+                targetWorkspace = latest.targetWorkspace,
+                title = latest.title,
+                textSnippet = latest.contextPayload.ifBlank { null },
+                timestamp = latest.updatedAt
+            )
+            _pendingHandoff.value = handoff
+            return handoff
+        }
+        return null
+    }
+
     fun consumePendingHandoff(): SharedContextHandoff? {
         val handoff = _pendingHandoff.value
         _pendingHandoff.value = null
+        if (handoff != null) {
+            scope.launch {
+                taskSessionDao.updateSessionStatus(handoff.id, "CONSUMED")
+            }
+        }
         return handoff
     }
 
     fun clearPendingHandoff() {
+        val handoff = _pendingHandoff.value
         _pendingHandoff.value = null
+        if (handoff != null) {
+            scope.launch {
+                taskSessionDao.updateSessionStatus(handoff.id, "DISMISSED")
+            }
+        }
     }
 }

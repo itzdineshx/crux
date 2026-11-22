@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +97,7 @@ fun GlobalSearchDialog(
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
     var query by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf<KnowledgeSourceType?>(null) }
     var results by remember { mutableStateOf<List<UnifiedSearchResult>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -139,13 +144,17 @@ fun GlobalSearchDialog(
         }
     }
 
-    LaunchedEffect(query) {
+    LaunchedEffect(query, selectedFilter) {
         searchJob?.cancel()
         if (query.trim().length >= 2) {
             isSearching = true
             searchJob = scope.launch {
                 delay(120) // Debounce rapid typing
-                val res = repository.unifiedSearchEngine.search(query.trim(), limit = 20)
+                val res = repository.unifiedSearchEngine.search(
+                    query = query.trim(),
+                    filterType = selectedFilter,
+                    limit = 20
+                )
                 results = res
                 isSearching = false
             }
@@ -217,7 +226,52 @@ fun GlobalSearchDialog(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Source Type Filter Chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = selectedFilter == null,
+                        onClick = { selectedFilter = null },
+                        label = { Text("All", fontSize = 12.sp) }
+                    )
+                    FilterChip(
+                        selected = selectedFilter == KnowledgeSourceType.DOCUMENT,
+                        onClick = {
+                            selectedFilter = if (selectedFilter == KnowledgeSourceType.DOCUMENT) null else KnowledgeSourceType.DOCUMENT
+                        },
+                        label = { Text("Documents", fontSize = 12.sp) }
+                    )
+                    FilterChip(
+                        selected = selectedFilter == KnowledgeSourceType.CONVERSATION,
+                        onClick = {
+                            selectedFilter = if (selectedFilter == KnowledgeSourceType.CONVERSATION) null else KnowledgeSourceType.CONVERSATION
+                        },
+                        label = { Text("Chats", fontSize = 12.sp) }
+                    )
+                    FilterChip(
+                        selected = selectedFilter == KnowledgeSourceType.NOTE,
+                        onClick = {
+                            selectedFilter = if (selectedFilter == KnowledgeSourceType.NOTE) null else KnowledgeSourceType.NOTE
+                        },
+                        label = { Text("Notes", fontSize = 12.sp) }
+                    )
+                    FilterChip(
+                        selected = selectedFilter == KnowledgeSourceType.KNOWLEDGE_PACK,
+                        onClick = {
+                            selectedFilter = if (selectedFilter == KnowledgeSourceType.KNOWLEDGE_PACK) null else KnowledgeSourceType.KNOWLEDGE_PACK
+                        },
+                        label = { Text("Packs", fontSize = 12.sp) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Search state or results list
                 when {

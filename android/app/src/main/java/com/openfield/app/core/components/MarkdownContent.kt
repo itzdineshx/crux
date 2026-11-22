@@ -86,8 +86,8 @@ import com.openfield.app.core.theme.OpenFieldWarningBg
 
 @Composable
 fun defaultMarkdownStyle(): TextStyle = MaterialTheme.typography.bodyMedium.copy(
-    fontSize = 14.5.sp,
-    lineHeight = 22.sp,
+    fontSize = 13.5.sp,
+    lineHeight = 20.sp,
     color = OpenFieldNavyText
 )
 
@@ -154,9 +154,9 @@ fun buildInlineAnnotated(
 @Composable
 private fun MdHeading(block: MdBlock.Heading, base: TextStyle, isFirst: Boolean) {
     val headingStyle = when (block.level) {
-        1 -> base.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
-        2 -> base.copy(fontSize = 16.5.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
-        3 -> base.copy(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+        1 -> base.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+        2 -> base.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+        3 -> base.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
         else -> base.copy(fontWeight = FontWeight.SemiBold)
     }
     InlineMarkdown(

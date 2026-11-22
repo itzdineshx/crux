@@ -74,6 +74,12 @@ class MainActivity : ComponentActivity() {
             action == "com.openfield.app.ACTION_PROBLEM" -> {
                 NavigationDispatcher.navigateTo(AppRoutes.PROBLEM_SOLVER)
             }
+            action == "com.openfield.app.ACTION_LEARN" -> {
+                NavigationDispatcher.navigateTo(AppRoutes.LEARN_EXPLAIN)
+            }
+            action == "com.openfield.app.ACTION_WRITE" -> {
+                NavigationDispatcher.navigateTo(AppRoutes.CREATE_WRITE)
+            }
 
             // Android System Share Target (ACTION_SEND)
             action == Intent.ACTION_SEND -> {

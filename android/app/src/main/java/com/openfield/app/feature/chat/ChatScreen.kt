@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChatMessageBubble
 import com.openfield.app.core.components.ConfirmationDialog
@@ -77,6 +78,7 @@ import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
 import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.data.repository.OpenFieldRepository
+import com.openfield.app.feature.ai.context.SharedContextHandoff
 import com.openfield.app.feature.voice.SpeechSynthesisManager
 import com.openfield.app.feature.voice.rememberVoiceInput
 import kotlinx.coroutines.launch
@@ -122,8 +124,20 @@ fun ChatScreen(
     }
 
     var inputMessage by remember { mutableStateOf("") }
+    var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val handoff = repository.sharedContextManager.consumePendingHandoff()
+            ?: repository.sharedContextManager.restoreLatestActiveHandoff()
+        if (handoff != null && handoff.targetWorkspace == "ASK_AI") {
+            activeHandoff = handoff
+            if (!handoff.textSnippet.isNullOrBlank()) {
+                inputMessage = handoff.textSnippet
+            }
+        }
+    }
 
     val context = LocalContext.current
     val voice = rememberVoiceInput { recognized ->
@@ -159,12 +173,14 @@ fun ChatScreen(
         inputMessage = ""
     }
 
+    // Scroll to bottom when a NEW message is added (user just sent or assistant reply arrived)
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex, Int.MAX_VALUE)
     }
-    LaunchedEffect(messages.lastOrNull()?.text?.length, messages.lastOrNull()?.isComplete) {
+    // During streaming: only follow the bottom if the user is already there (within 2 items)
+    LaunchedEffect(messages.lastOrNull()?.text?.length) {
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-        if (messages.isNotEmpty() && lastVisible >= messages.lastIndex - 1) {
+        if (messages.isNotEmpty() && lastVisible >= messages.lastIndex - 2) {
             listState.scrollToItem(messages.lastIndex, Int.MAX_VALUE)
         }
     }
@@ -219,45 +235,57 @@ fun ChatScreen(
             )
         },
         bottomBar = {
-            UnifiedOmnibar(
-                value = inputMessage,
-                onValueChange = { inputMessage = it },
-                onSend = { prompt, imageUri, scopeId, scopeTitle, mode ->
-                    if ((prompt.isNotBlank() || imageUri != null) && !isGenerating) {
-                        val currentSettings = repository.settings.value
-                        val structuredMemory = repository.localMemoryManager.buildContextForPrompt()
-                        val combinedMemory = listOf(currentSettings.userCustomMemory, structuredMemory)
-                            .filter { it.isNotBlank() }
-                            .joinToString("\n")
-                            .ifBlank { null }
-
-                        repository.chatController.sendMessage(
-                            sessionId = sessionId,
-                            userPrompt = prompt,
-                            language = currentSettings.language,
-                            responseLength = currentSettings.preferredResponseLength,
-                            explanationLevel = currentSettings.preferredExplanationLevel,
-                            measurementUnits = currentSettings.preferredMeasurementUnits,
-                            customMemory = combinedMemory,
-                            imageUri = imageUri,
-                            knowledgeScopeId = scopeId,
-                            knowledgeScopeTitle = scopeTitle,
-                            mode = mode
+            Column(modifier = Modifier.imePadding()) {
+                activeHandoff?.let { handoff ->
+                    Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        ActiveContextBanner(
+                            handoff = handoff,
+                            onDismiss = {
+                                repository.sharedContextManager.clearPendingHandoff()
+                                activeHandoff = null
+                            }
                         )
-                        inputMessage = ""
                     }
-                },
-                onVoiceClick = voice.toggle,
-                isListening = voice.isListening,
-                onStopListening = voice.stop,
-                onCancelListening = voice.cancel,
-                isGenerating = isGenerating,
-                onStopGenerating = { repository.chatController.stopGeneration() },
-                placeholder = "Ask a follow-up, attach photo or pack…",
-                initialMode = conversationMode,
-                onNavigateToStudio = onNavigateToStudio,
-                modifier = Modifier.imePadding()
-            )
+                }
+                UnifiedOmnibar(
+                    value = inputMessage,
+                    onValueChange = { inputMessage = it },
+                    onSend = { prompt, imageUri, scopeId, scopeTitle, mode ->
+                        if ((prompt.isNotBlank() || imageUri != null) && !isGenerating) {
+                            val currentSettings = repository.settings.value
+                            val structuredMemory = repository.localMemoryManager.buildContextForPrompt()
+                            val combinedMemory = listOf(currentSettings.userCustomMemory, structuredMemory)
+                                .filter { it.isNotBlank() }
+                                .joinToString("\n")
+                                .ifBlank { null }
+
+                            repository.chatController.sendMessage(
+                                sessionId = sessionId,
+                                userPrompt = prompt,
+                                language = currentSettings.language,
+                                responseLength = currentSettings.preferredResponseLength,
+                                explanationLevel = currentSettings.preferredExplanationLevel,
+                                measurementUnits = currentSettings.preferredMeasurementUnits,
+                                customMemory = combinedMemory,
+                                imageUri = imageUri,
+                                knowledgeScopeId = scopeId,
+                                knowledgeScopeTitle = scopeTitle,
+                                mode = mode
+                            )
+                            inputMessage = ""
+                        }
+                    },
+                    onVoiceClick = voice.toggle,
+                    isListening = voice.isListening,
+                    onStopListening = voice.stop,
+                    onCancelListening = voice.cancel,
+                    isGenerating = isGenerating,
+                    onStopGenerating = { repository.chatController.stopGeneration() },
+                    placeholder = "Ask a follow-up, attach photo or pack…",
+                    initialMode = conversationMode,
+                    onNavigateToStudio = onNavigateToStudio
+                )
+            }
         },
         modifier = modifier
             .fillMaxSize()
@@ -288,6 +316,7 @@ fun ChatScreen(
                             steps = msg.steps,
                             imageUri = msg.imageUri,
                             sourcePage = msg.sourcePage,
+                            citationValidation = msg.citationValidation,
                             isComplete = msg.isComplete,
                             onSpeakClick = if (!msg.isUser && msg.text.isNotBlank()) {
                                 {

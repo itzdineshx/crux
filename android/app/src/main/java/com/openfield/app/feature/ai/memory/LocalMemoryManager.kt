@@ -51,17 +51,17 @@ class LocalMemoryManager(
     }
 
     fun addMemory(category: MemoryCategory, content: String): LocalMemoryItem {
-        val trimmed = content.trim()
-        val item = LocalMemoryItem(category = category, content = trimmed)
+        val sanitized = sanitizeSensitiveInfo(content.trim())
+        val item = LocalMemoryItem(category = category, content = sanitized)
         _memories.value = _memories.value + item
         persistMemories()
         return item
     }
 
     fun updateMemory(id: String, newContent: String) {
-        val trimmed = newContent.trim()
+        val sanitized = sanitizeSensitiveInfo(newContent.trim())
         _memories.value = _memories.value.map {
-            if (it.id == id) it.copy(content = trimmed) else it
+            if (it.id == id) it.copy(content = sanitized) else it
         }
         persistMemories()
     }
@@ -114,5 +114,17 @@ class LocalMemoryManager(
 
     companion object {
         const val SETTINGS_KEY = "user_structured_memories"
+
+        private val CREDIT_CARD_REGEX = Regex("\\b(?:\\d[ -]*?){13,16}\\b")
+        private val API_KEY_REGEX = Regex("\\b(?:sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{20,}|ey[a-zA-Z0-9_-]{30,})\\b")
+        private val PASSWORD_REGEX = Regex("(?i)\\b(?:password|passwd|secret|apikey)\\s*[:=]\\s*\\S+")
+
+        fun sanitizeSensitiveInfo(input: String): String {
+            var sanitized = input
+            sanitized = CREDIT_CARD_REGEX.replace(sanitized, "[REDACTED_CARD]")
+            sanitized = API_KEY_REGEX.replace(sanitized, "[REDACTED_API_KEY]")
+            sanitized = PASSWORD_REGEX.replace(sanitized, "password: [REDACTED_PASSWORD]")
+            return sanitized
+        }
     }
 }

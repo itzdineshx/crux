@@ -76,6 +76,7 @@ class CatalogClientTest {
             articles.removeAll { it.packId == packId }
         }
         override suspend fun searchArticles(query: String) = articles.filter { it.title.contains(query, true) || it.content.contains(query, true) }
+        override suspend fun searchInstalledPackArticles(query: String) = articles.filter { it.title.contains(query, true) || it.content.contains(query, true) }
         override suspend fun getAllInstalledArticles() = articles.toList()
     }
 }

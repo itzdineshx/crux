@@ -111,9 +111,10 @@ CRUX rejects the "single generic chat transcript" pattern. Each capability is ba
 
 ### 3. 📷 Analyze Image — Multimodal Vision
 - Snap photos directly via in-app camera (`FileProvider`) or pick from device gallery.
-- Local dimension validation and aspect ratio preservation.
-- On-device visual understanding: object observation, problem diagnosis, and structured interpretations.
-- Contextual follow-up questions grounded in the captured image.
+- **EXIF Auto-Orientation:** Seamless rotation normalization for portrait and landscape camera captures.
+- **Specialized Vision Analysis Modes:** Tailored reasoning modes for `General`, `Text & OCR Scan`, `Diagram & Architecture`, and `Diagnostic & Inspection`.
+- **Dynamic Question Chips:** 1-tap mode-adaptive prompts to quickly probe text, relationships, or component faults.
+- **Cross-Workspace Continuity:** Direct 1-tap export to Document Studio (`Create & Write`) or Troubleshooter (`Problem Solver`).
 
 ### 4. 🛠️ Solve a Problem — Guided Diagnostic Workflow
 - Stateful diagnostic engine: `Draft` → `Clarifying` → `StepActive` → `AwaitingObservation` → `Completed`.
@@ -236,8 +237,10 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 ## 🚀 Quick Start & Installation
 
 ### Option 1: Install Pre-Built APK (Ready to Use)
-1. Download the latest release APK from **[GitHub Releases](https://github.com/itzdineshx/openfield-ai/releases/latest)**:
-   - File: `app-release.apk`
+1. Download the latest official release APK from **[GitHub Releases](https://github.com/itzdineshx/openfield-ai/releases/latest)**:
+   - **Production APK:** `app-release.apk` (R8 Minified)
+   - **Size:** `~103.05 MB (108,058,029 bytes)`
+   - **SHA-256 Checksum:** `22F6655513686F7629570B634D31B86850E68B359D21B2F777D60B9A0EEAC151`
 2. Open the APK on your Android device (ensure "Install from unknown sources" is enabled).
 3. On first launch, download or sideload the **Gemma 4 E2B IT** model (~2.58 GB) via the Model Setup screen.
 
@@ -254,7 +257,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 git clone https://github.com/itzdineshx/openfield-ai.git
 cd openfield-ai/android
 
-# 2. Run unit tests (202 tests)
+# 2. Run unit tests (266 tests)
 .\gradlew.bat testDebugUnitTest
 
 # 3. Run Android Lint verification

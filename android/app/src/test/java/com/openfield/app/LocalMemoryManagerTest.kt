@@ -80,4 +80,22 @@ class LocalMemoryManagerTest {
         manager.clearAll()
         assertTrue(manager.memories.value.isEmpty())
     }
+
+    @Test
+    fun addMemory_sanitizesSensitiveCredentials() {
+        val fakeDao = FakeSettingsDao()
+        val manager = LocalMemoryManager(fakeDao, CoroutineScope(Dispatchers.Unconfined))
+
+        val cardMemory = manager.addMemory(MemoryCategory.PREFERENCES, "Use card 4111 2222 3333 4444 for purchases")
+        assertTrue(cardMemory.content.contains("[REDACTED_CARD]"))
+        org.junit.Assert.assertFalse(cardMemory.content.contains("4111 2222 3333 4444"))
+
+        val apiKeyMemory = manager.addMemory(MemoryCategory.DOMAIN_CONTEXT, "My OpenAI key is sk-abcdef1234567890abcdef123456")
+        assertTrue(apiKeyMemory.content.contains("[REDACTED_API_KEY]"))
+        org.junit.Assert.assertFalse(apiKeyMemory.content.contains("sk-abcdef1234567890abcdef123456"))
+
+        val pwMemory = manager.addMemory(MemoryCategory.PREFERENCES, "Root password: supersecretpass123")
+        assertTrue(pwMemory.content.contains("[REDACTED_PASSWORD]"))
+        org.junit.Assert.assertFalse(pwMemory.content.contains("supersecretpass123"))
+    }
 }

@@ -343,7 +343,7 @@ fun HomeScreen(
         ) {
             if (messages.isEmpty()) {
                 // ChatGPT Centered Empty Canvas
-                ChatGptEmptyCanvas(onSuggestionClick = { prompt -> send(prompt) })
+                ChatGptEmptyCanvas(onSuggestionClick = { prompt, mode -> send(prompt, mode = mode) })
             } else {
                 LazyColumn(
                     state = listState,
@@ -361,6 +361,7 @@ fun HomeScreen(
                             steps = msg.steps,
                             imageUri = msg.imageUri,
                             sourcePage = msg.sourcePage,
+                            citationValidation = msg.citationValidation,
                             isComplete = msg.isComplete,
                             mode = msg.mode,
                             onFollowUpAction = { actionText -> send(actionText, mode = msg.mode ?: conversationMode) },
@@ -509,7 +510,7 @@ fun HomeScreen(
  */
 @Composable
 private fun ChatGptEmptyCanvas(
-    onSuggestionClick: (String) -> Unit
+    onSuggestionClick: (String, String?) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -558,14 +559,14 @@ private fun ChatGptEmptyCanvas(
                     title = "Explain a concept",
                     subtitle = "Explain how batteries work simply",
                     modifier = Modifier.weight(1f),
-                    onClick = { onSuggestionClick("Explain how a battery works in simple terms") }
+                    onClick = { onSuggestionClick("Explain how a battery works in simple terms", "EXPLAIN") }
                 )
                 ChatGptStarterCard(
                     icon = "🩺",
                     title = "First aid advice",
                     subtitle = "Immediate steps to treat burns",
                     modifier = Modifier.weight(1f),
-                    onClick = { onSuggestionClick("What are the immediate first aid steps to treat severe burns?") }
+                    onClick = { onSuggestionClick("What are the immediate first aid steps to treat severe burns?", null) }
                 )
             }
             Row(
@@ -577,14 +578,14 @@ private fun ChatGptEmptyCanvas(
                     title = "Troubleshoot",
                     subtitle = "Why is phone battery draining fast?",
                     modifier = Modifier.weight(1f),
-                    onClick = { onSuggestionClick("My phone battery drains very quickly — how do I diagnose and fix it?") }
+                    onClick = { onSuggestionClick("My phone battery drains very quickly — how do I diagnose and fix it?", "SOLVE") }
                 )
                 ChatGptStarterCard(
                     icon = "✍️",
                     title = "Draft an outline",
                     subtitle = "Structure a concise project note",
                     modifier = Modifier.weight(1f),
-                    onClick = { onSuggestionClick("Help me structure a clear, concise outline for a project summary") }
+                    onClick = { onSuggestionClick("Help me structure a clear, concise outline for a project summary", "WRITE") }
                 )
             }
         }

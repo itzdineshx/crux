@@ -78,4 +78,67 @@ class ContextWindowOptimizerTest {
         assertTrue("Compacted history should retain initial user query", compacted.first().second.contains("overheating alternator"))
         assertTrue("Compacted history should retain latest turn", compacted.last().second.contains("14.8V at idle"))
     }
+
+    @Test
+    fun testPackCrossSourceEvidencePreservesUnderBudget() {
+        val evidence = listOf(
+            com.openfield.app.core.model.KnowledgeEvidence(
+                evidenceId = "doc_1",
+                sourceId = "d1",
+                sourceTitle = "Manual",
+                sourceType = com.openfield.app.core.model.KnowledgeSourceType.DOCUMENT,
+                pageNumber = 1,
+                text = "Short introductory text explaining the machine layout."
+            ),
+            com.openfield.app.core.model.KnowledgeEvidence(
+                evidenceId = "pack_1",
+                sourceId = "p1",
+                sourceTitle = "Pack Guide",
+                sourceType = com.openfield.app.core.model.KnowledgeSourceType.KNOWLEDGE_PACK,
+                section = "Safety",
+                text = "Ensure main breaker is opened before starting maintenance work."
+            )
+        )
+
+        val packed = ContextWindowOptimizer.packCrossSourceEvidence(evidence, maxTokens = 1200)
+        assertEquals(2, packed.size)
+        assertEquals(evidence[0].text, packed[0].text)
+        assertEquals(evidence[1].text, packed[1].text)
+    }
+
+    @Test
+    fun testPackCrossSourceEvidenceStrictlyBoundsTo1200Tokens() {
+        val largeEvidence = (1..10).map { i ->
+            com.openfield.app.core.model.KnowledgeEvidence(
+                evidenceId = "item_$i",
+                sourceId = "src_$i",
+                sourceTitle = "Source $i",
+                sourceType = com.openfield.app.core.model.KnowledgeSourceType.DOCUMENT,
+                pageNumber = i,
+                text = "Detailed technical passage $i. ".repeat(40) // ~1,200 chars / ~300 tokens each
+            )
+        }
+
+        val packed = ContextWindowOptimizer.packCrossSourceEvidence(largeEvidence, maxTokens = 1200)
+
+        assertTrue("Should contain multiple passages", packed.isNotEmpty())
+        assertTrue("Should not include all 10 passages", packed.size < largeEvidence.size)
+
+        val totalTokens = packed.sumOf { ContextWindowOptimizer.estimateTokens(it.text) }
+        assertTrue("Total tokens ($totalTokens) must not exceed 1200", totalTokens <= 1200)
+
+        // Verify metadata preserved on all included items
+        for (item in packed) {
+            assertTrue(item.evidenceId.isNotBlank())
+            assertTrue(item.sourceId.isNotBlank())
+            assertTrue(item.sourceTitle.isNotBlank())
+        }
+    }
+
+    @Test
+    fun testPackCrossSourceEvidenceEmptyReturnsEmpty() {
+        val empty = emptyList<com.openfield.app.core.model.KnowledgeEvidence>()
+        val packed = ContextWindowOptimizer.packCrossSourceEvidence(empty, maxTokens = 1200)
+        assertTrue(packed.isEmpty())
+    }
 }

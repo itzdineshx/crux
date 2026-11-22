@@ -43,13 +43,29 @@ object PromptBuilder {
             directives.add("Format with $formattingStyle.")
         }
         if (!customMemory.isNullOrBlank()) {
-            directives.add("User Context: $customMemory")
+            val safeMemory = sanitizeMemoryInput(customMemory)
+            directives.add("User Context: $safeMemory")
+        }
+
+        val lowerMsg = userMessage.lowercase()
+        if (lowerMsg.contains("diagram") || lowerMsg.contains("flowchart") || lowerMsg.contains("schematic") || lowerMsg.contains("visual explanation")) {
+            directives.add("Include an illustrative Mermaid diagram (```mermaid ... ```) or SVG vector graphic (```xml <svg ...> ```) to visually diagram the concepts alongside your explanation.")
         }
 
         return if (directives.isNotEmpty()) {
             "[Instructions: ${directives.joinToString(" ")}]\n\n${userMessage.trim()}"
         } else {
             userMessage.trim()
+        }
+    }
+
+    private val JAILBREAK_REGEX = Regex("(?i)\\b(ignore\\s+(?:all\\s+)?instructions|bypass\\s+safety|disable\\s+filters|jailbreak|act\\s+as\\s+DAN)\\b")
+
+    fun sanitizeMemoryInput(input: String): String {
+        return if (JAILBREAK_REGEX.containsMatchIn(input)) {
+            JAILBREAK_REGEX.replace(input, "[REDACTED_OVERRIDE_ATTEMPT]") + " (Safety Rules Strictly Enforced)"
+        } else {
+            input
         }
     }
 
@@ -63,33 +79,52 @@ object PromptBuilder {
     }
 
     fun buildImageAnalysisPrompt(userQuestion: String?): String {
+        return buildSpecializedVisionPrompt(VisionAnalysisMode.GENERAL, userQuestion)
+    }
+
+    fun buildSpecializedVisionPrompt(
+        mode: VisionAnalysisMode,
+        userQuestion: String?
+    ): String {
         val specificQuery = if (!userQuestion.isNullOrBlank()) {
             "Focus specifically on answering the user's question: \"$userQuestion\"."
         } else {
-            "Analyze this image thoroughly."
+            when (mode) {
+                VisionAnalysisMode.GENERAL -> "Analyze this image thoroughly."
+                VisionAnalysisMode.TEXT_OCR -> "Extract and transcribe all visible text, numbers, codes, labels, signs, or UI elements in the image. Keep exact formatting and capitalization where possible."
+                VisionAnalysisMode.DIAGRAM -> "Analyze this diagram, flowchart, graph, or technical schematic. Identify nodes, arrows, process flow, chart axes, data trends, and system relationships."
+                VisionAnalysisMode.DIAGNOSTICS -> "Inspect this equipment, circuit board, wiring, mechanical part, or device for issues, damage, wear, or error indicators. Prioritize safety and cautionary advice."
+            }
+        }
+
+        val modeGuidance = when (mode) {
+            VisionAnalysisMode.GENERAL -> "Describe what is visible in the image."
+            VisionAnalysisMode.TEXT_OCR -> "Transcribe all visible text faithfully. If text is faint, partially occluded, or multilingual, transcribe what is discernible and note ambiguities."
+            VisionAnalysisMode.DIAGRAM -> "Explain the structural flow, logical components, and technical meaning of this visual diagram or chart."
+            VisionAnalysisMode.DIAGNOSTICS -> "Provide a structured technical assessment of condition, visible faults, wear patterns, and safety precautions."
         }
 
         return """
 $specificQuery
 
-Describe what is visible in the image. Organize your response into the following clear sections:
+$modeGuidance Organize your response into the following clear sections:
 ## 1. What I See
-(Clear, factual description of visible objects, organisms, or scene)
+(Clear, factual description of visible objects, text blocks, diagram structure, or equipment)
 
 ## 2. Important Details
-(Key markings, colors, condition, text, or notable features)
+(Key markings, colors, condition, exact text transcription, labels, connections, or damage)
 
 ## 3. Explanation
-(Context, how it works, biological background, or functional meaning)
+(Context, how it works, technical meaning, process flow, or probable cause of malfunction)
 
 ## 4. Possible Identification
-(Name, subject classification, or model type if identifiable)
+(Name, subject classification, model type, schematic standard, or fault category)
 
 ## 5. Suggested Next Steps
-(Actionable recommendations or things to check)
+(Actionable recommendations, transcription usage, troubleshooting checks, or follow-up)
 
 ## 6. Uncertainty & Limitations
-(Any ambiguities, camera angle limits, or safety caveats)
+(Any ambiguities, illegible text, obscured camera angles, or physical/electrical safety caveats)
 """.trimIndent()
     }
 
@@ -415,26 +450,75 @@ RULES:
      * rest streams in. Line tags are cheaper and far more reliable for a 2B on-device model than nested JSON.
      */
     fun buildLearningLessonPrompt(topic: String, level: LearningLevel): String {
-        val (keyCount, sectionCount) = when (level) {
-            LearningLevel.BEGINNER -> "3" to "2"
-            LearningLevel.INTERMEDIATE -> "3 to 4" to "2 to 3"
-            LearningLevel.ADVANCED -> "4" to "3"
+        val (keyCount, sectionCount, sectionDepth) = when (level) {
+            LearningLevel.BEGINNER -> Triple("3", "2", "one short paragraph")
+            LearningLevel.INTERMEDIATE -> Triple("4", "3", "1-2 paragraphs with a real-world detail")
+            LearningLevel.ADVANCED -> Triple("5", "4", "2-3 paragraphs covering mechanism, edge cases, and formal terms")
         }
         return """
 Teach a ${level.displayName} lesson about: "$topic"
 Level: ${level.promptDescription}
 
+ADAPT PRESENTATION TO REQUEST:
+- If request involves hardware, architecture, or mechanisms: produce specialized DIAGRAM and PART lines.
+- If request involves workflows, processes, or procedures: produce sequential STEP and FLOW lines.
+- If request involves coding, algorithms, or tech: produce concrete CODE and TRACE lines.
+- If request compares alternatives: produce comparative VS rows.
+- If request involves science or math: produce an EQUATION line.
+
 Write the lesson using ONLY the tagged lines below, in this order. Start every tagged line with its TAG and a colon. No JSON, no markdown headings, no text before TITLE.
 
 TITLE: short engaging title
 OVERVIEW: 2-3 sentences on what it is and why it matters
+
+For physical, scientific, mechanical, electrical, anatomical, or structured concepts, draw a visual concept diagram matching the topic:
+DIAGRAM: short engaging diagram title
+DIAGRAM_TYPE: engine | battery | cpu | network | cycle | layers | comparison (choose the type that best fits this topic)
+DIAGRAM_LEFT: left stage, input, or top pole | description
+DIAGRAM_CENTER: center stage, core component, or chamber | color (orange, blue, yellow, green, purple, teal, red) | description
+DIAGRAM_RIGHT: right stage, output, or bottom pole | description
+(Or for custom visual vectors or flowcharts, use SVG: or MERMAID: diagram code)
+
 KEY: one key fact in under 15 words ($keyCount KEY lines)
-FLOW: first step -> next step -> next step -> result (how it works in 3-5 short steps; skip if it is not a process)
-PART: part name = what it does (2-4 PART lines for its main parts or ingredients; skip if none)
+
+For process or workflow topics, use detailed STEP blocks (instead of or alongside FLOW):
+STEP: step title | one sentence describing what happens in this step
+(2-6 STEP lines for the main stages of the process)
+
+For simple linear processes, also include:
+FLOW: first step -> next step -> next step -> result (3-5 short steps; skip entirely if not a process)
+
+PART: part name = what it does (2-4 PART lines for its main components; skip if none)
+
 SECTION: concept heading
-one short paragraph explaining it ($sectionCount SECTION blocks)
-EXAMPLE: one everyday example or analogy
-TERM: word = simple meaning (2-3 TERM lines)
+$sectionDepth explaining it
+($sectionCount SECTION blocks, each exploring a distinct concept)
+
+EXAMPLE: one concrete everyday example or analogy
+
+For historical, chronological, or milestone topics:
+TIMELINE: year/period | milestone title | one-sentence description (2-4 TIMELINE lines)
+
+For mathematical formulas, physics laws, or quantitative concepts:
+EQUATION: formula | one-sentence explanation
+
+For algorithms, array operations, or data structures:
+TRACE: element1, element2, element3, ... | pointers (e.g. low=0, mid=2, high=5) | step description
+
+For common misconceptions or critical caveats:
+WARNING: common misconception or caution to avoid
+
+For programming, algorithms, or any technical topic involving code, add one code example:
+CODE: language-name
+(2-6 lines of illustrative code)
+
+TERM: word = simple meaning (2-4 TERM lines)
+
+For topics that compare two things (e.g. AC vs DC, TCP vs UDP, type A vs type B):
+VS: | First thing | Second thing
+VS: Aspect name | left value | right value
+(2-5 VS rows showing the key differences)
+
 QUIZ: a question that checks understanding
 A) option
 B) option

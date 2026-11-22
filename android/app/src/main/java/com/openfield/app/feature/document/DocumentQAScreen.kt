@@ -349,6 +349,7 @@ fun DocumentQAScreen(
                     timestamp = msg.timestamp,
                     steps = msg.steps,
                     sourcePage = msg.sourcePage,
+                    citationValidation = msg.citationValidation,
                     isComplete = msg.isComplete,
                     pendingLabel = "Searching your document…",
                     onSourceClick = { activeDoc?.let { onNavigateToDocumentDetail(it.id) } },
