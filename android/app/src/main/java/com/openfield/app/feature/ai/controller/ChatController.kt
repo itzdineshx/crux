@@ -21,12 +21,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+
+data class StreamingAssistantState(
+    val sessionId: String,
+    val messageId: String,
+    val text: String,
+    val isComplete: Boolean = false
+)
 
 class ChatController(
     private val chatDao: ChatDao,
@@ -42,22 +50,52 @@ class ChatController(
     private val _isGenerating = MutableStateFlow(false)
     val isGenerating: StateFlow<Boolean> = _isGenerating.asStateFlow()
 
+    private val _streamingMessage = MutableStateFlow<StreamingAssistantState?>(null)
+    val streamingMessage: StateFlow<StreamingAssistantState?> = _streamingMessage.asStateFlow()
+
     fun getMessagesFlow(sessionId: String): Flow<List<ChatMessage>> {
-        return chatDao.getMessagesFlow(sessionId).map { entities ->
-            entities.map { entity ->
+        return combine(chatDao.getMessagesFlow(sessionId), _streamingMessage) { entities, streaming ->
+            val hasStreaming = streaming != null && streaming.sessionId == sessionId
+            val list = ArrayList<ChatMessage>(entities.size + (if (hasStreaming && entities.none { it.id == streaming?.messageId }) 1 else 0))
+            var matchedStreaming = false
+
+            for (entity in entities) {
                 val (cleanSourcePage, validation) = com.openfield.app.feature.document.rag.CitationValidationResult.decodeFromSourcePage(entity.sourcePage)
-                ChatMessage(
-                    id = entity.id,
-                    isUser = entity.isUser,
-                    text = entity.text,
-                    timestamp = formatTimestamp(entity.timestamp),
-                    steps = emptyList(),
-                    imageUri = entity.imageUri,
-                    sourcePage = cleanSourcePage,
-                    citationValidation = validation,
-                    isComplete = entity.isComplete
+                val isThisStreaming = hasStreaming && streaming?.messageId == entity.id
+                if (isThisStreaming) matchedStreaming = true
+
+                list.add(
+                    ChatMessage(
+                        id = entity.id,
+                        isUser = entity.isUser,
+                        text = if (isThisStreaming && streaming != null) streaming.text else entity.text,
+                        timestamp = formatTimestamp(entity.timestamp),
+                        steps = emptyList(),
+                        imageUri = entity.imageUri,
+                        sourcePage = cleanSourcePage,
+                        citationValidation = validation,
+                        isComplete = if (isThisStreaming && streaming != null) streaming.isComplete else entity.isComplete
+                    )
                 )
             }
+
+            if (hasStreaming && !matchedStreaming && streaming != null) {
+                list.add(
+                    ChatMessage(
+                        id = streaming.messageId,
+                        isUser = false,
+                        text = streaming.text,
+                        timestamp = formatTimestamp(System.currentTimeMillis()),
+                        steps = emptyList(),
+                        imageUri = null,
+                        sourcePage = null,
+                        citationValidation = null,
+                        isComplete = streaming.isComplete
+                    )
+                )
+            }
+
+            list
         }
     }
 
@@ -180,8 +218,15 @@ class ChatController(
                 return@launch
             }
 
+            _streamingMessage.value = StreamingAssistantState(
+                sessionId = sessionId,
+                messageId = assistantMsgId,
+                text = "",
+                isComplete = false
+            )
+
             val accumulated = StringBuilder()
-            var lastWrite = 0L
+            var lastCheckpoint = System.currentTimeMillis()
             var activeEvidence: List<com.openfield.app.core.model.KnowledgeEvidence>? = null
             var baseCitationLabel: String? = null
             try {
@@ -279,9 +324,15 @@ class ChatController(
 
                 flow.collect { token ->
                     accumulated.append(token)
+                    _streamingMessage.value = StreamingAssistantState(
+                        sessionId = sessionId,
+                        messageId = assistantMsgId,
+                        text = accumulated.toString(),
+                        isComplete = false
+                    )
                     val nowMs = System.currentTimeMillis()
-                    if (nowMs - lastWrite >= STREAM_WRITE_INTERVAL_MS) {
-                        lastWrite = nowMs
+                    if (nowMs - lastCheckpoint >= CHECKPOINT_INTERVAL_MS) {
+                        lastCheckpoint = nowMs
                         chatDao.updateMessageContent(assistantMsgId, accumulated.toString(), isComplete = false)
                     }
                 }
@@ -293,6 +344,7 @@ class ChatController(
                 withContext(NonCancellable) {
                     val finalText = accumulated.toString().trim().ifEmpty { "_Response stopped._" }
                     chatDao.updateMessageContent(assistantMsgId, finalText, isComplete = true)
+                    _streamingMessage.value = null
 
                     val evidenceList = activeEvidence
                     val citationLabel = baseCitationLabel
@@ -324,10 +376,11 @@ class ChatController(
     fun stopGeneration() {
         orchestrator.cancelGeneration()
         activeGenerationJob?.cancel()
+        _streamingMessage.value = null
     }
 
     private companion object {
-        const val STREAM_WRITE_INTERVAL_MS = 160L
+        const val CHECKPOINT_INTERVAL_MS = 4000L
     }
 
     fun clearSession(sessionId: String) {

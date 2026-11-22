@@ -55,7 +55,7 @@ class KnowledgePackManager(
                 version = "1.1.0",
                 size = "21.6 KB",
                 iconColorHex = 0xFFE53935L,
-                checksumSha256 = "fc0a14e965eebc2c81ec7bf59476e4ca59764bff14e40ed1989cc984316fd50b",
+                checksumSha256 = "830d6db24da54d2f7a562ada86106b5743114afeedc40b990167199d63d26656",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("CPR & Resuscitation", "Hemorrhage & Tourniquets", "Burns & Thermal Care", "Fractures & Splinting", "Anaphylaxis", "Environmental Shock", "Venom & Bites"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/first_aid-1.1.0.zip"
@@ -68,7 +68,7 @@ class KnowledgePackManager(
                 version = "1.1.0",
                 size = "14.5 KB",
                 iconColorHex = 0xFFFFA000L,
-                checksumSha256 = "615ac3bfd2ad2ebdb03fe4c8af96e96325f8ea6685c7cc0eaa5737ad1763a7b3",
+                checksumSha256 = "b606a1ba33067f971d562ede41e17d2be841cdc502dd599d377462358839a604",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("Multimeter Diagnostics", "Lithium Chemistry & BMS", "SMPS Power Rails", "IPC Soldering Standards", "Field Signal Integrity", "Wire Splicing"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/field_electronics-1.1.0.zip"
@@ -81,7 +81,7 @@ class KnowledgePackManager(
                 version = "1.1.0",
                 size = "11.3 KB",
                 iconColorHex = 0xFF2E7D32L,
-                checksumSha256 = "5f934827a8ef87d67be98469d8294fad8582d3b0c9ba4f7508f1c7761ad80da1",
+                checksumSha256 = "f9b5d3e23a5b41278c0ead07b8814850b974b217e20e3f8304bda4e92e1e4fbd",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("Water Sourcing & Purification", "Celestial Navigation", "Thermal Shelters", "Friction Firecraft", "Ground-to-Air Signaling", "Bushcraft Knots"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/wilderness_survival-1.1.0.zip"
@@ -94,7 +94,7 @@ class KnowledgePackManager(
                 version = "1.1.0",
                 size = "8.7 KB",
                 iconColorHex = 0xFF0288D1L,
-                checksumSha256 = "6d2baeb245bc23bbb00c964cbdae5da5e472920013901a88005f8d374790a02e",
+                checksumSha256 = "d14af2ddf03987b832c76ca9243804d6ba5e6d721712efbafca2241f053565d9",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("Kotlin Concurrency", "Git Disaster Recovery", "Regex Syntax", "Linux Bash Scripting", "SQL Query Optimization", "Docker CLI"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/dev_cheatsheets-1.1.0.zip"
@@ -107,7 +107,7 @@ class KnowledgePackManager(
                 version = "1.3.0",
                 size = "4.3 KB",
                 iconColorHex = 0xFF43A047L,
-                checksumSha256 = "c0fa79e99585f08217fe0c0fe0dcc23539253cbd4651650ad3c40d4e8a3dc6d8",
+                checksumSha256 = "4848b59b3986af6b43366656651d8432c5c631dcec91046f68e9e4f0b17d1824",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("Linux Permissions", "Network Diagnostics", "Boot Architecture", "Systemd Services", "Operating Systems", "Networking"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/comp_tech-1.3.0.zip"
@@ -120,7 +120,7 @@ class KnowledgePackManager(
                 version = "1.4.0",
                 size = "3.7 KB",
                 iconColorHex = 0xFF43A047L,
-                checksumSha256 = "75a4fede90313e5b36d8ddf9e06a833dfafdcbb4f8edfc7c0a1d09b99b9e5980",
+                checksumSha256 = "522e90c5e9f10149a31a4c1023c25301ef04e6fc113ad24431398b1f42300aaf",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("Soldering", "Circuit Boards", "Multimeter Tests", "Component Replacement", "Power Supplies"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/devices_repairs-1.4.0.zip"
@@ -133,7 +133,7 @@ class KnowledgePackManager(
                 version = "1.1.0",
                 size = "2.9 KB",
                 iconColorHex = 0xFF7E57C2L,
-                checksumSha256 = "8dfac2b24e834032a58d1740062b5ba9c78e4215a05bba45b567accb48ffa2d4",
+                checksumSha256 = "67a4e8e6e651aa964aa5a54ed70c088e9d77921281206bb8e311537be271ad36",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("Physics Formulas", "Periodic Table", "Thermodynamics", "Mechanics", "Chemistry"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/learning-1.1.0.zip"
@@ -146,7 +146,7 @@ class KnowledgePackManager(
                 version = "1.2.0",
                 size = "2.5 KB",
                 iconColorHex = 0xFF1E88E5L,
-                checksumSha256 = "33ef44ab907b1bec01240e7aaad5bbe80817ed0125879a248ceaf8b5fd489df4",
+                checksumSha256 = "98ccdcf7d61e5bd18f841db67dde5eb97701b2cbfb675c245fa14ca7717ad8ee",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("Kotlin Coroutines", "Room Database", "Clean Architecture", "Data Structures"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/programming-1.2.0.zip"
@@ -159,7 +159,7 @@ class KnowledgePackManager(
                 version = "1.1.0",
                 size = "2.0 KB",
                 iconColorHex = 0xFF00ACC1L,
-                checksumSha256 = "d1b76df2043b3f74d56c309430e996bd08a4c021ed5c5809a12e547cba5094ee",
+                checksumSha256 = "6421a124bbf70de969069e0d2a8dfd0668043df772b99810308f0d6bd2434a53",
                 provenance = OFFICIAL_PROVENANCE,
                 topics = listOf("Typology", "Grammar", "Syntax", "Phonetics", "Translation"),
                 downloadUrl = "$GITHUB_RELEASES_BASE/languages-1.1.0.zip"

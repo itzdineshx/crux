@@ -78,6 +78,7 @@ fun OpenFieldTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
+                window.decorView.setBackgroundColor(palette.background.toArgb())
                 @Suppress("DEPRECATION")
                 window.statusBarColor = palette.background.toArgb()
                 @Suppress("DEPRECATION")

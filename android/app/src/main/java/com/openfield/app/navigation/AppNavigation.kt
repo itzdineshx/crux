@@ -186,8 +186,10 @@ fun AppNavigation(
                 onLogoClick = {
                     scope.launch {
                         drawerState.close()
-                        val newId = repository.createNewSessionNow("New Chat")
-                        navController.navigate(AppRoutes.chatSessionRoute(newId))
+                        navController.navigate(AppRoutes.HOME) {
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 },
                 onCloseDrawer = { scope.launch { drawerState.close() } },

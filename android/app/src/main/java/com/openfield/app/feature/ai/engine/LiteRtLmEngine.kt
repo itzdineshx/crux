@@ -81,10 +81,10 @@ class LiteRtLmEngine : LocalAiEngine {
                 _engineState.value = AiEngineState.Loading(modelFile.absolutePath)
                 unloadInternal()
 
-                // Pick the backend with multi-core performance optimization.
-                // CPU uses optimal thread count (2-4 threads on ARM64) to accelerate prefill and decoding
-                // while leaving headroom for UI responsiveness and background threads.
-                val optimalCpuThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+                // On mobile ARM64 big.LITTLE architectures, mobile CPUs feature 2 high-performance cores
+                // (e.g. Cortex-A75/A76) and 4-6 efficiency cores (Cortex-A55). Pinning thread pool to 2 ensures
+                // all GEMM matrix ops execute exclusively on performance cores without thread-barrier stalls.
+                val optimalCpuThreads = 2
                 val targetBackend = when (preferredBackend) {
                     AiBackend.GPU -> Backend.GPU()
                     AiBackend.CPU, AiBackend.AUTO -> Backend.CPU(optimalCpuThreads, optimalCpuThreads)

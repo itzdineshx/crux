@@ -26,6 +26,7 @@ class VoiceCallManager(
 ) {
     private val tag = "VoiceCallManager"
     val callSessionId: String = "voice_call_" + UUID.randomUUID().toString().take(8)
+    val speechSynthesis: SpeechSynthesisManager get() = speechSynthesisManager
 
     private val _callState = MutableStateFlow<VoiceCallState>(VoiceCallState.Connecting)
     val callState: StateFlow<VoiceCallState> = _callState.asStateFlow()

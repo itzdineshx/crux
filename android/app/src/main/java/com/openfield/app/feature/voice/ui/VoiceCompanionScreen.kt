@@ -24,8 +24,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,15 +55,26 @@ fun VoiceCompanionScreen(
     val durationSeconds by voiceCallManager.durationSeconds.collectAsState()
     val isMuted by voiceCallManager.isMuted.collectAsState()
     val isSpeakerphoneOn by voiceCallManager.isSpeakerphoneOn.collectAsState()
+    val haptics = LocalHapticFeedback.current
 
     var showTranscriptSheet by remember { mutableStateOf(false) }
     var showTopMenu by remember { mutableStateOf(false) }
+    var showVoiceSelectorSheet by remember { mutableStateOf(false) }
     var showCallEndedSheet by remember { mutableStateOf(false) }
     var isDismissing by remember { mutableStateOf(false) }
 
     // Start call automatically on entering screen
     LaunchedEffect(Unit) {
         voiceCallManager.startCall()
+    }
+
+    // Light haptic feedback on turn transition
+    LaunchedEffect(callState) {
+        if (callState is VoiceCallState.Speaking || callState is VoiceCallState.Listening) {
+            try {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            } catch (ignored: Exception) {}
+        }
     }
 
     // Single-guarded safe close to prevent double-pop blank screen
@@ -203,6 +216,16 @@ fun VoiceCompanionScreen(
                         expanded = showTopMenu,
                         onDismissRequest = { showTopMenu = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Change Voice (Male / Female)") },
+                            leadingIcon = {
+                                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                            },
+                            onClick = {
+                                showTopMenu = false
+                                showVoiceSelectorSheet = true
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("View Full Transcript") },
                             leadingIcon = {
@@ -406,6 +429,9 @@ fun VoiceCompanionScreen(
                     darkTheme = isDark,
                     onClick = {
                         if (callState is VoiceCallState.Speaking) {
+                            try {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            } catch (ignored: Exception) {}
                             voiceCallManager.interrupt()
                         }
                     }
@@ -685,5 +711,13 @@ fun VoiceCompanionScreen(
                 }
             }
         }
+    }
+
+    // Modal Voice Persona Selector Sheet (Male/Female voices & pitch/speed tuning)
+    if (showVoiceSelectorSheet) {
+        VoicePersonaSelectorSheet(
+            speechSynthesisManager = voiceCallManager.speechSynthesis,
+            onDismiss = { showVoiceSelectorSheet = false }
+        )
     }
 }

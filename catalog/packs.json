@@ -7,7 +7,7 @@
     "version": "1.1.0",
     "size": "21.6 KB",
     "icon_color_hex": 4293212469,
-    "checksum_sha256": "fc0a14e965eebc2c81ec7bf59476e4ca59764bff14e40ed1989cc984316fd50b",
+    "checksum_sha256": "830d6db24da54d2f7a562ada86106b5743114afeedc40b990167199d63d26656",
     "provenance": "CRUX Curated Corpus (AHA / ERC / TCCC Guidelines)",
     "topics": [
       "CPR & Resuscitation",
@@ -28,7 +28,7 @@
     "version": "1.1.0",
     "size": "14.5 KB",
     "icon_color_hex": 4294942720,
-    "checksum_sha256": "615ac3bfd2ad2ebdb03fe4c8af96e96325f8ea6685c7cc0eaa5737ad1763a7b3",
+    "checksum_sha256": "b606a1ba33067f971d562ede41e17d2be841cdc502dd599d377462358839a604",
     "provenance": "CRUX Curated Corpus (IPC-A-610 / IEEE Standards)",
     "topics": [
       "Multimeter Diagnostics",
@@ -48,7 +48,7 @@
     "version": "1.1.0",
     "size": "11.3 KB",
     "icon_color_hex": 4281236786,
-    "checksum_sha256": "5f934827a8ef87d67be98469d8294fad8582d3b0c9ba4f7508f1c7761ad80da1",
+    "checksum_sha256": "f9b5d3e23a5b41278c0ead07b8814850b974b217e20e3f8304bda4e92e1e4fbd",
     "provenance": "CRUX Curated Corpus (US Army FM 3-05.70 Standards)",
     "topics": [
       "Water Sourcing & Purification",
@@ -68,7 +68,7 @@
     "version": "1.1.0",
     "size": "8.7 KB",
     "icon_color_hex": 4278356177,
-    "checksum_sha256": "6d2baeb245bc23bbb00c964cbdae5da5e472920013901a88005f8d374790a02e",
+    "checksum_sha256": "d14af2ddf03987b832c76ca9243804d6ba5e6d721712efbafca2241f053565d9",
     "provenance": "CRUX Curated Corpus (JetBrains / Git / POSIX Standards)",
     "topics": [
       "Kotlin Concurrency",
@@ -88,7 +88,7 @@
     "version": "1.3.0",
     "size": "4.3 KB",
     "icon_color_hex": 4282622023,
-    "checksum_sha256": "c0fa79e99585f08217fe0c0fe0dcc23539253cbd4651650ad3c40d4e8a3dc6d8",
+    "checksum_sha256": "4848b59b3986af6b43366656651d8432c5c631dcec91046f68e9e4f0b17d1824",
     "provenance": "CRUX Curated Corpus (POSIX / Linux Standards)",
     "topics": [
       "Linux Permissions",
@@ -108,7 +108,7 @@
     "version": "1.4.0",
     "size": "3.7 KB",
     "icon_color_hex": 4282622023,
-    "checksum_sha256": "75a4fede90313e5b36d8ddf9e06a833dfafdcbb4f8edfc7c0a1d09b99b9e5980",
+    "checksum_sha256": "522e90c5e9f10149a31a4c1023c25301ef04e6fc113ad24431398b1f42300aaf",
     "provenance": "CRUX Curated Corpus (IPC-A-610 Workmanship)",
     "topics": [
       "Soldering",
@@ -127,7 +127,7 @@
     "version": "1.1.0",
     "size": "2.9 KB",
     "icon_color_hex": 4286470082,
-    "checksum_sha256": "8dfac2b24e834032a58d1740062b5ba9c78e4215a05bba45b567accb48ffa2d4",
+    "checksum_sha256": "67a4e8e6e651aa964aa5a54ed70c088e9d77921281206bb8e311537be271ad36",
     "provenance": "CRUX Curated Corpus (IUPAC / Scientific Standards)",
     "topics": [
       "Physics Formulas",
@@ -146,7 +146,7 @@
     "version": "1.2.0",
     "size": "2.5 KB",
     "icon_color_hex": 4280191205,
-    "checksum_sha256": "33ef44ab907b1bec01240e7aaad5bbe80817ed0125879a248ceaf8b5fd489df4",
+    "checksum_sha256": "98ccdcf7d61e5bd18f841db67dde5eb97701b2cbfb675c245fa14ca7717ad8ee",
     "provenance": "CRUX Curated Corpus (JetBrains / Google Android)",
     "topics": [
       "Kotlin Coroutines",
@@ -164,7 +164,7 @@
     "version": "1.1.0",
     "size": "2.0 KB",
     "icon_color_hex": 4278234305,
-    "checksum_sha256": "d1b76df2043b3f74d56c309430e996bd08a4c021ed5c5809a12e547cba5094ee",
+    "checksum_sha256": "6421a124bbf70de969069e0d2a8dfd0668043df772b99810308f0d6bd2434a53",
     "provenance": "CRUX Curated Corpus (IPA / ISO 639 Standards)",
     "topics": [
       "Typology",

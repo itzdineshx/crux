@@ -26,15 +26,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
@@ -83,7 +86,11 @@ import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.core.theme.OpenFieldSuccess
 import com.openfield.app.core.util.PerformanceTracker
 import com.openfield.app.data.repository.OpenFieldRepository
+import com.openfield.app.feature.ai.model.ModelInstallationState
 import com.openfield.app.feature.ai.model.ModelManagementDialog
+import com.openfield.app.feature.voice.SpeechSynthesisManager
+import com.openfield.app.feature.voice.VoicePersona
+import com.openfield.app.feature.voice.ui.VoicePersonaSelectorSheet
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -106,6 +113,8 @@ fun SettingsScreen(
 
     var showModelDialog by remember { mutableStateOf(false) }
     var showMemoryDialog by remember { mutableStateOf(false) }
+    var showVoiceSettingsSheet by remember { mutableStateOf(false) }
+    val speechManager = remember { SpeechSynthesisManager(context) }
     var showClearAllDataDialog by remember { mutableStateOf(false) }
     var editedMemory by remember(settings.userCustomMemory) { mutableStateOf(settings.userCustomMemory) }
     val structuredMemories by repository.localMemoryManager.memories.collectAsState()
@@ -144,6 +153,29 @@ fun SettingsScreen(
         }
     }
 
+    // Computed model info
+    val modelDisplayName = when (val s = modelState) {
+        is ModelInstallationState.Installed -> s.activeModel.displayName
+        else -> "Gemma 4 E2B IT"
+    }
+    val modelStatusLabel = when (val s = modelState) {
+        is ModelInstallationState.Installed -> "Ready"
+        is ModelInstallationState.Downloading -> "${s.progressPercent}%"
+        is ModelInstallationState.Verifying -> "Verifying"
+        is ModelInstallationState.Error -> "Error"
+        else -> "Not installed"
+    }
+    val isModelReady = modelState is ModelInstallationState.Installed
+
+    // Computed setting values for display
+    val currentThemeLabel = when {
+        settings.themeMode.contains("Dark") || settings.themeMode.contains("AMOLED") -> "Dark"
+        settings.themeMode == "Light" -> "Light"
+        else -> "System"
+    }
+    val currentLevel = settings.preferredExplanationLevel.ifBlank { "Intermediate" }
+    val currentLength = settings.preferredResponseLength.ifBlank { "Balanced" }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -164,163 +196,108 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // ── AI ENGINE ──────────────────────────────────────────────────
-            SettingsSectionHeader("AI ENGINE")
+            // ── HERO STATUS CARD ───────────────────────────────────────────
+            ModelHeroCard(
+                modelDisplayName = modelDisplayName,
+                modelStatusLabel = modelStatusLabel,
+                isModelReady = isModelReady,
+                installedPacksCount = installedPacksCount,
+                documentCount = documents.size
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ── AI MODEL ───────────────────────────────────────────────────
+            SettingsSectionHeader("AI MODEL")
             SettingsCard {
-                // Offline Mode
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        SettingsIconBadge(icon = Icons.Default.WifiOff)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Offline Mode", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText))
-                            Text("100% on-device execution", style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp))
-                        }
-                    }
-                    Switch(
-                        checked = settings.offlineMode,
-                        onCheckedChange = { repository.updateOfflineMode(it) },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = OpenFieldPrimaryBlue)
-                    )
-                }
-
+                SettingsToggleRow(
+                    icon = Icons.Default.WifiOff,
+                    title = "Offline Mode",
+                    subtitle = "100% on-device execution",
+                    checked = settings.offlineMode,
+                    onCheckedChange = { repository.updateOfflineMode(it) }
+                )
                 SettingsDivider()
-
-                // Active Model
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showModelDialog = true }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        SettingsIconBadge(icon = Icons.Default.Memory)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Active Model", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText))
-                            val modelLabel = when (val s = modelState) {
-                                is com.openfield.app.feature.ai.model.ModelInstallationState.Installed -> "${s.activeModel.displayName} · Ready"
-                                is com.openfield.app.feature.ai.model.ModelInstallationState.Downloading -> "Downloading ${s.progressPercent}%"
-                                is com.openfield.app.feature.ai.model.ModelInstallationState.Verifying -> "Verifying…"
-                                is com.openfield.app.feature.ai.model.ModelInstallationState.Error -> "Setup needed"
-                                else -> "Gemma 4 E2B IT"
-                            }
-                            Text(modelLabel, style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldPrimaryBlue, fontSize = 11.sp, fontWeight = FontWeight.Medium))
-                        }
-                    }
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = OpenFieldSecondaryText.copy(alpha = 0.4f), modifier = Modifier.size(12.dp))
-                }
+                SettingsValueRow(
+                    icon = Icons.Default.Memory,
+                    title = "Active Model",
+                    value = modelStatusLabel,
+                    onClick = { showModelDialog = true }
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ── APPEARANCE ─────────────────────────────────────────────────
             SettingsSectionHeader("APPEARANCE")
             SettingsCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SettingsIconBadge(icon = Icons.Default.Lightbulb)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text("Theme", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText))
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Light" to "Light", "Dark (AMOLED)" to "AMOLED", "System" to "System").forEach { (modeValue, label) ->
-                        val isSelected = when (modeValue) {
-                            "Dark (AMOLED)" -> settings.themeMode.contains("Dark") || settings.themeMode.contains("Obsidian") || settings.themeMode.contains("AMOLED")
-                            "Light" -> settings.themeMode == "Light"
-                            else -> settings.themeMode.contains("System") || settings.themeMode.isBlank()
+                SettingsValueRow(
+                    icon = Icons.Default.Lightbulb,
+                    title = "Theme",
+                    value = currentThemeLabel,
+                    onClick = {
+                        val next = when (currentThemeLabel) {
+                            "Light" -> "Dark (AMOLED)"
+                            "Dark" -> "System Default"
+                            else -> "Light"
                         }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldSecondaryBackground,
-                            border = BorderStroke(1.dp, if (isSelected) OpenFieldPrimaryBlue else OpenFieldCardBorder),
-                            modifier = Modifier.weight(1f).clickable {
-                                repository.updateThemeMode(when (modeValue) { "Dark (AMOLED)" -> "Dark (AMOLED)"; "Light" -> "Light"; else -> "System Default" })
-                            }
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodySmall.copy(color = if (isSelected) Color.White else OpenFieldNavyText, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, fontSize = 11.5.sp),
-                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 2.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                        }
+                        repository.updateThemeMode(next)
                     }
-                }
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ── AI BEHAVIOR ────────────────────────────────────────────────
             SettingsSectionHeader("AI BEHAVIOR")
             SettingsCard {
-                Text("Explanation Depth", style = MaterialTheme.typography.labelMedium.copy(color = OpenFieldSecondaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp))
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Beginner", "Intermediate", "Advanced").forEach { level ->
-                        val isSelected = settings.preferredExplanationLevel.equals(level, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldSecondaryBackground,
-                            border = BorderStroke(1.dp, if (isSelected) OpenFieldPrimaryBlue else OpenFieldCardBorder),
-                            modifier = Modifier.weight(1f).clickable { repository.updatePreferredExplanationLevel(level) }
-                        ) {
-                            Text(text = level, style = MaterialTheme.typography.bodySmall.copy(color = if (isSelected) Color.White else OpenFieldNavyText, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, fontSize = 11.5.sp), modifier = Modifier.padding(vertical = 7.dp, horizontal = 2.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                SettingsValueRow(
+                    icon = Icons.Default.School,
+                    title = "Explanation Level",
+                    value = currentLevel,
+                    onClick = {
+                        val next = when (currentLevel.lowercase()) {
+                            "beginner" -> "Intermediate"
+                            "intermediate" -> "Advanced"
+                            else -> "Beginner"
                         }
+                        repository.updatePreferredExplanationLevel(next)
                     }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text("Response Length", style = MaterialTheme.typography.labelMedium.copy(color = OpenFieldSecondaryText, fontWeight = FontWeight.SemiBold, fontSize = 11.sp))
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("Concise", "Balanced", "Detailed").forEach { len ->
-                        val isSelected = settings.preferredResponseLength.equals(len, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldSecondaryBackground,
-                            border = BorderStroke(1.dp, if (isSelected) OpenFieldPrimaryBlue else OpenFieldCardBorder),
-                            modifier = Modifier.weight(1f).clickable { repository.updatePreferredResponseLength(len) }
-                        ) {
-                            Text(text = len, style = MaterialTheme.typography.bodySmall.copy(color = if (isSelected) Color.White else OpenFieldNavyText, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, fontSize = 11.5.sp), modifier = Modifier.padding(vertical = 7.dp, horizontal = 2.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                }
-
+                )
                 SettingsDivider()
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { editedMemory = settings.userCustomMemory; showMemoryDialog = true }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        SettingsIconBadge(icon = Icons.Default.Psychology)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("On-Device Memory", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText))
-                            Text(if (settings.userCustomMemory.isBlank()) "Add personal context for the model" else "Custom context active", style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp))
+                SettingsValueRow(
+                    icon = Icons.Default.FormatListBulleted,
+                    title = "Response Length",
+                    value = currentLength,
+                    onClick = {
+                        val next = when (currentLength.lowercase()) {
+                            "concise" -> "Balanced"
+                            "balanced" -> "Detailed"
+                            else -> "Concise"
                         }
+                        repository.updatePreferredResponseLength(next)
                     }
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos, contentDescription = null, tint = OpenFieldSecondaryText.copy(alpha = 0.4f), modifier = Modifier.size(12.dp))
-                }
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    icon = Icons.Default.Psychology,
+                    title = "On-Device Memory",
+                    subtitle = if (settings.userCustomMemory.isBlank()) "Add personal context for the model" else "Custom context active",
+                    onClick = { editedMemory = settings.userCustomMemory; showMemoryDialog = true }
+                )
+                SettingsDivider()
+                val currentPersona by speechManager.selectedPersona.collectAsState()
+                SettingsActionRow(
+                    icon = Icons.AutoMirrored.Filled.VolumeUp,
+                    title = "Voice Companion Persona",
+                    subtitle = "${currentPersona.displayName} (${currentPersona.gender.name.lowercase().replaceFirstChar { it.uppercase() }})",
+                    onClick = { showVoiceSettingsSheet = true }
+                )
             }
 
-            // Smart Memory card
+            // ── SMART MEMORY (conditional) ─────────────────────────────────
             if (structuredMemories.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Surface(
@@ -402,54 +379,59 @@ fun SettingsScreen(
                 Text("Add memory", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldPrimaryBlue, fontWeight = FontWeight.SemiBold, fontSize = 11.sp))
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ── STORAGE ────────────────────────────────────────────────────
             SettingsSectionHeader("STORAGE")
             SettingsCard {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                // Local data info row (non-tappable)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
                     SettingsIconBadge(icon = Icons.Default.Storage)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Local Data", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText))
                         Text("$installedPacksCount packs · ${documents.size} docs", style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Storage bar
-                Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
-                    Box(modifier = Modifier.weight(0.80f).height(5.dp).background(OpenFieldPrimaryBlue))
-                    Box(modifier = Modifier.weight(0.12f).height(5.dp).background(Color(0xFF0D9488)))
-                    Box(modifier = Modifier.weight(0.08f).height(5.dp).background(Color(0xFF94A3B8)))
-                }
-                Spacer(modifier = Modifier.height(5.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf(OpenFieldPrimaryBlue to "Model ~2.6 GB", Color(0xFF0D9488) to "Packs & Docs", Color(0xFF94A3B8) to "Cache").forEach { (clr, lbl) ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(clr))
-                            Text(lbl, style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 10.sp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
+                            Box(modifier = Modifier.weight(0.80f).height(5.dp).background(OpenFieldPrimaryBlue))
+                            Box(modifier = Modifier.weight(0.12f).height(5.dp).background(Color(0xFF0D9488)))
+                            Box(modifier = Modifier.weight(0.08f).height(5.dp).background(Color(0xFF94A3B8)))
+                        }
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            listOf(OpenFieldPrimaryBlue to "Model ~2.6 GB", Color(0xFF0D9488) to "Packs & Docs", Color(0xFF94A3B8) to "Cache").forEach { (clr, lbl) ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(clr))
+                                    Text(lbl, style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 10.sp))
+                                }
+                            }
                         }
                     }
                 }
-
                 SettingsDivider()
-
                 SettingsActionRow(icon = Icons.Default.CleaningServices, title = "Clear Cache", subtitle = "Free temporary files", onClick = { repository.clearAppCache(context); Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show() })
+                SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.Download, title = "Export Backup", subtitle = "Save chats and drafts to storage", onClick = { val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date()); exportBackupLauncher.launch("crux_backup_$ts.json") })
+                SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.Upload, title = "Restore Backup", subtitle = "Restore from a previous export", onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) })
+                SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.DeleteForever, title = "Clear All Data", subtitle = "Reset chats, docs, and local indexes", tint = Color(0xFFD32F2F), onClick = { showClearAllDataDialog = true })
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ── INFO & PRIVACY ─────────────────────────────────────────────
             SettingsSectionHeader("INFO & PRIVACY")
             SettingsCard {
                 SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.0.1 · Apache 2.0", onClick = onNavigateToAbout)
                 SettingsDivider()
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     SettingsIconBadge(icon = Icons.Default.Security)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
@@ -459,7 +441,7 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             // ── DIAGNOSTICS ────────────────────────────────────────────────
             Card(modifier = Modifier.fillMaxWidth(), shape = CardShape, colors = CardDefaults.cardColors(containerColor = OpenFieldSecondaryBackground), border = BorderStroke(0.5.dp, OpenFieldCardBorder)) {
@@ -497,8 +479,15 @@ fun SettingsScreen(
         }
 
         // =====================================================================
-        // DIALOGS (Preserved 100% Functionality)
+        // DIALOGS
         // =====================================================================
+        if (showVoiceSettingsSheet) {
+            VoicePersonaSelectorSheet(
+                speechSynthesisManager = speechManager,
+                onDismiss = { showVoiceSettingsSheet = false }
+            )
+        }
+
         if (showModelDialog) {
             ModelManagementDialog(
                 modelRepository = repository.modelRepository,
@@ -672,6 +661,188 @@ fun SettingsScreen(
     }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Hero Card
+// ─────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun ModelHeroCard(
+    modelDisplayName: String,
+    modelStatusLabel: String,
+    isModelReady: Boolean,
+    installedPacksCount: Int,
+    documentCount: Int
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = OpenFieldPrimaryBlue,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Memory, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "CRUX AI Engine",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = Color.White.copy(alpha = 0.65f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                    Text(
+                        modelDisplayName,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (isModelReady) Color(0xFF22C55E).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.15f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .background(
+                                    if (isModelReady) Color(0xFF22C55E) else Color(0xFFFBBF24),
+                                    CircleShape
+                                )
+                        )
+                        Text(
+                            modelStatusLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (isModelReady) Color(0xFF22C55E) else Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            )
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
+                Box(modifier = Modifier.weight(0.80f).height(5.dp).background(Color.White.copy(alpha = 0.90f)))
+                Box(modifier = Modifier.weight(0.12f).height(5.dp).background(Color.White.copy(alpha = 0.50f)))
+                Box(modifier = Modifier.weight(0.08f).height(5.dp).background(Color.White.copy(alpha = 0.25f)))
+            }
+            Spacer(modifier = Modifier.height(7.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    "Model ~2.6 GB",
+                    style = MaterialTheme.typography.labelSmall.copy(color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp)
+                )
+                Text(
+                    if (installedPacksCount + documentCount > 0) "$installedPacksCount packs · $documentCount docs" else "No local data yet",
+                    style = MaterialTheme.typography.labelSmall.copy(color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp)
+                )
+            }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Row helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun SettingsToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            SettingsIconBadge(icon = icon)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp))
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = OpenFieldPrimaryBlue)
+        )
+    }
+}
+
+@Composable
+private fun SettingsValueRow(
+    icon: ImageVector,
+    title: String,
+    value: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            SettingsIconBadge(icon = icon)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = OpenFieldPrimaryBlueLight
+            ) {
+                Text(
+                    value,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = OpenFieldPrimaryBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp
+                    )
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = OpenFieldSecondaryText.copy(alpha = 0.4f),
+                modifier = Modifier.size(12.dp)
+            )
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Existing helpers (unchanged)
+// ─────────────────────────────────────────────────────────────────────────────
+
 @Composable
 private fun SettingsCard(
     modifier: Modifier = Modifier,
@@ -746,7 +917,6 @@ private fun SettingsActionRow(
                 )
             }
         }
-
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
             contentDescription = null,

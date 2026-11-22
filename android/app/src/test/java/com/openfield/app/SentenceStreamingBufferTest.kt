@@ -80,4 +80,24 @@ class SentenceStreamingBufferTest {
         assertEquals(1, sentences.size)
         assertEquals("This is an unclosed sentence", sentences[0])
     }
+
+    @Test
+    fun buffer_flushesFirstClauseEarlyOnCommaForSubSecondLatency() {
+        val sentences = mutableListOf<String>()
+        val firstFlags = mutableListOf<Boolean>()
+        val buffer = SentenceStreamingBuffer { sentence, isFirst ->
+            sentences.add(sentence)
+            firstFlags.add(isFirst)
+        }
+
+        buffer.appendToken("Sure, absolutely, ")
+        buffer.appendToken("I can help you with that right away. ")
+        buffer.flush()
+
+        assertEquals(2, sentences.size)
+        assertEquals("Sure, absolutely,", sentences[0])
+        assertEquals("I can help you with that right away.", sentences[1])
+        assertTrue(firstFlags[0])
+        assertTrue(!firstFlags[1])
+    }
 }
