@@ -150,7 +150,7 @@ fun LearnScreen(
         if (followUpCount > 0) scrollState.animateScrollTo(scrollState.maxValue)
     }
     LaunchedEffect(lastFollowUpLength) {
-        if (followUpCount > 0 && scrollState.maxValue - scrollState.value < 600) {
+        if (followUpCount > 0 && !scrollState.isScrollInProgress && scrollState.maxValue - scrollState.value < 600) {
             scrollState.scrollTo(scrollState.maxValue)
         }
     }

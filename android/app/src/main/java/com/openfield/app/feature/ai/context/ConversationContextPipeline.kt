@@ -172,17 +172,46 @@ object ConversationContextPipeline {
     }
 
     /**
-     * Builds a prompt informed by conversation context and explicit output constraints.
+     * Builds a prompt informed by conversation context, depth settings, and explicit output constraints.
      */
     fun buildContextAwarePrompt(
         userPrompt: String,
         mode: String?,
         history: List<ChatMessageEntity>,
         level: LearningLevel = LearningLevel.BEGINNER,
+        responseLength: String? = null,
         language: String? = null
     ): String {
         val resolved = resolveIntent(userPrompt, mode, history)
         val subject = resolved.primarySubject
+
+        val isAdvanced = level == LearningLevel.ADVANCED || responseLength?.contains("detail", ignoreCase = true) == true
+        val isConcise = responseLength?.contains("concise", ignoreCase = true) == true
+        val effectiveLevel = when {
+            isAdvanced -> LearningLevel.ADVANCED
+            isConcise -> LearningLevel.BEGINNER
+            else -> level
+        }
+
+        val depthDirective = when {
+            isAdvanced -> """
+DEPTH & RIGOR DIRECTIVE (ADVANCED & DETAILED):
+- Deliver a comprehensive, deeply technical, and rigorous response.
+- Detail the exact underlying mechanics, edge cases, formal terminology, mathematical/system principles, and deep diagnostic or architectural telemetry.
+- Provide thorough explanations for "how" and "why" rather than brief high-level summaries.
+""".trimIndent()
+
+            isConcise -> """
+DEPTH DIRECTIVE (CONCISE & FAST):
+- Deliver a brief, direct, and crisp response.
+- Focus strictly on the core actionable facts and omit conversational filler.
+""".trimIndent()
+
+            else -> """
+DEPTH DIRECTIVE (BALANCED):
+- Clear, practical, and accessible with relevant analogies and key technical details.
+""".trimIndent()
+        }
 
         val contextPrefix = if (resolved.isFollowUp && resolved.followUpTarget != null) {
             val priorSummary = extractRecentContextSummary(history)
@@ -201,11 +230,13 @@ $priorSummary
 ${contextPrefix}User Request: "$userPrompt"
 Subject: "$subject"
 
+$depthDirective
+
 INSTRUCTION:
 Provide ONLY the complete, clean, idiomatic code implementation for this request.
 - Format the code in a markdown block with the proper language tag (e.g. ```python, ```kotlin, ```java).
 - Do NOT generate full educational lessons, diagrams, quizzes, or unnecessary prose.
-- Follow the code with 2-3 concise bullet points explaining key logic and time/space complexity.
+- Follow the code with 2-4 bullet points explaining key logic, edge case handling, and time/space complexity.
 """.trimIndent()
             }
 
@@ -220,6 +251,8 @@ ${contextPrefix}You are an expert diagnostic and troubleshooting assistant in CR
 Problem: "$subject"
 $stepHistoryBlock
 User Input: "$userPrompt"
+
+$depthDirective
 
 Analyze the issue and propose the next safe, decisive diagnostic step.
 Follow this output format so CRUX can render the diagnostic step card:
@@ -238,6 +271,8 @@ FEEDBACK: Ask the user to report their observation.
 ${contextPrefix}User Request: "$userPrompt"
 Subject: "$subject"
 
+$depthDirective
+
 Explain the system architecture for "$subject".
 Break down the architecture into:
 1. High-level architecture summary.
@@ -251,6 +286,8 @@ Break down the architecture into:
                 """
 ${contextPrefix}User Request: "$userPrompt"
 Subject: "$subject"
+
+$depthDirective
 
 Break down this process or workflow into clear, sequential stages.
 Start with TITLE and OVERVIEW, then provide sequential STEP lines:
@@ -269,6 +306,8 @@ KEY: Key takeaway or rule for this workflow
                 """
 ${contextPrefix}User Request: "$userPrompt"
 Subject: "$subject"
+
+$depthDirective
 
 Provide an in-depth, structured comparison.
 Use comparative VS lines and structured overview:
@@ -294,6 +333,8 @@ KEY: Decisive rule of thumb for choosing between them
 ${contextPrefix}User Request: "$userPrompt"
 Subject: "$subject"
 
+$depthDirective
+
 Provide a visual explanation of "$subject".
 Include an illustrative Mermaid diagram (```mermaid ... ```) or tagged DIAGRAM structure detailing inputs, core mechanism, and outputs, followed by concise explanatory breakdown and key takeaways.
 """.trimIndent()
@@ -302,14 +343,16 @@ Include an illustrative Mermaid diagram (```mermaid ... ```) or tagged DIAGRAM s
             UserIntent.STRUCTURED_LESSON -> {
                 PromptBuilder.buildLearningLessonPrompt(
                     topic = subject,
-                    level = level
+                    level = effectiveLevel
                 )
             }
 
             UserIntent.GENERAL_CHAT -> {
                 PromptBuilder.buildAskAiPrompt(
                     userMessage = if (contextPrefix.isNotBlank()) "$contextPrefix$userPrompt" else userPrompt,
-                    language = language
+                    language = language,
+                    responseLength = responseLength,
+                    explanationLevel = if (isAdvanced) "advanced" else if (isConcise) "beginner" else null
                 )
             }
         }

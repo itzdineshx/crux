@@ -264,14 +264,53 @@ class VoiceCallManager(
     }
 
     fun endCall() {
+        if (_callState.value == VoiceCallState.Ended) return
+        _callState.value = VoiceCallState.Ended
+
         timerJob?.cancel()
         generationJob?.cancel()
         inputObserverJob?.cancel()
 
         speechSynthesisManager.stop()
         voiceInputManager.stopListening()
+        setSpeakerphone(false)
 
-        _callState.value = VoiceCallState.Ended
+        // Persist session to Room so the transcript is immediately available in chat
+        val recordedTurns = _turns.value
+        if (recordedTurns.isNotEmpty()) {
+            externalScope.launch(Dispatchers.IO) {
+                try {
+                    val db = com.openfield.app.data.local.OpenFieldDatabase.getInstance(context)
+                    val firstUserQuery = recordedTurns.firstOrNull { it.role == "user" }?.text ?: "Voice Call"
+                    val sessionTitle = firstUserQuery.take(50).trim()
+                    val lastTurn = recordedTurns.lastOrNull()?.text ?: ""
+
+                    val sessionEntity = com.openfield.app.data.local.entity.ChatSessionEntity(
+                        id = callSessionId,
+                        title = sessionTitle,
+                        preview = lastTurn.take(80),
+                        lastUpdated = System.currentTimeMillis(),
+                        messageCount = recordedTurns.size
+                    )
+                    db.chatDao().insertSession(sessionEntity)
+
+                    recordedTurns.forEach { turn ->
+                        val msgEntity = com.openfield.app.data.local.entity.ChatMessageEntity(
+                            id = turn.id,
+                            sessionId = callSessionId,
+                            isUser = (turn.role == "user"),
+                            text = turn.text,
+                            timestamp = turn.timestamp,
+                            isComplete = true
+                        )
+                        db.chatDao().insertMessage(msgEntity)
+                    }
+                    Log.i(tag, "Persisted voice call session $callSessionId with ${recordedTurns.size} turns")
+                } catch (e: Exception) {
+                    Log.e(tag, "Failed to persist voice call turns", e)
+                }
+            }
+        }
     }
 
     fun release() {

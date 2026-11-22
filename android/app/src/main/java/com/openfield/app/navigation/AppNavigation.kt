@@ -333,7 +333,22 @@ fun AppNavigation(
                     }
                     VoiceCompanionScreen(
                         voiceCallManager = voiceCallManager,
-                        onClose = { navController.popBackStack() }
+                        onClose = {
+                            val turns = voiceCallManager.turns.value
+                            if (turns.isNotEmpty()) {
+                                // Transition to Chat with complete voice conversation transcript
+                                navController.navigate(AppRoutes.chatSessionRoute(voiceCallManager.callSessionId)) {
+                                    popUpTo(AppRoutes.VOICE_COMPANION) { inclusive = true }
+                                }
+                            } else {
+                                // Safely return to previous screen or Home; prevent blank screen
+                                if (!navController.popBackStack()) {
+                                    navController.navigate(AppRoutes.HOME) {
+                                        popUpTo(0) { inclusive = true }
+                                    }
+                                }
+                            }
+                        }
                     )
                 }
 

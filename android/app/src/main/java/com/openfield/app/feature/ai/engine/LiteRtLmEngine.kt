@@ -81,32 +81,30 @@ class LiteRtLmEngine : LocalAiEngine {
                 _engineState.value = AiEngineState.Loading(modelFile.absolutePath)
                 unloadInternal()
 
-                // Pick the backend. CPU is the default because the Unisoc T616 / Mali-G57
-                // class of SoC this app targets does not implement every LiteRT delegate op
-                // that Gemma-family multimodal containers (text + audio + vision adapters)
-                // request. When the GPU delegate fails to build a kernel it does so by
-                // calling abort() inside libtensorflowlite_gpu — that is a native SIGABRT,
-                // NOT a Java Throwable, so we cannot "catch and retry on CPU".
-                // GPU is only used when the caller explicitly asks for it.
+                // Pick the backend with multi-core performance optimization.
+                // CPU uses optimal thread count (2-4 threads on ARM64) to accelerate prefill and decoding
+                // while leaving headroom for UI responsiveness and background threads.
+                val optimalCpuThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
                 val targetBackend = when (preferredBackend) {
                     AiBackend.GPU -> Backend.GPU()
-                    AiBackend.CPU, AiBackend.AUTO -> Backend.CPU()
+                    AiBackend.CPU, AiBackend.AUTO -> Backend.CPU(optimalCpuThreads, optimalCpuThreads)
                 }
 
                 val visionBackend = when (preferredBackend) {
                     AiBackend.GPU -> Backend.GPU()
-                    AiBackend.CPU, AiBackend.AUTO -> Backend.CPU()
+                    AiBackend.CPU, AiBackend.AUTO -> Backend.CPU(optimalCpuThreads, optimalCpuThreads)
                 }
 
                 val backendLabel = when (preferredBackend) {
                     AiBackend.GPU -> "GPU"
-                    AiBackend.CPU, AiBackend.AUTO -> "CPU"
+                    AiBackend.CPU, AiBackend.AUTO -> "CPU (${optimalCpuThreads}T)"
                 }
 
                 val engineConfig = EngineConfig(
                     modelPath = modelFile.absolutePath,
                     backend = targetBackend,
                     visionBackend = visionBackend,
+                    maxNumTokens = 4096,
                     maxNumImages = 1
                 )
 
@@ -200,7 +198,8 @@ class LiteRtLmEngine : LocalAiEngine {
         val convConfig = ConversationConfig(
             systemInstruction = systemInstruction,
             tools = emptyList(),
-            samplerConfig = samplerConfig
+            samplerConfig = samplerConfig,
+            maxOutputToken = config.maxTokens
         )
 
         val conversation = engine.createConversation(convConfig)

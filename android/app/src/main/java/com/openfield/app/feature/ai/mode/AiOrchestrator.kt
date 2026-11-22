@@ -45,7 +45,15 @@ class AiOrchestrator(
         formattingStyle: String? = null,
         customMemory: String? = null
     ): Flow<String> {
-        val config = customConfig ?: ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig
+        val baseConfig = customConfig ?: ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig
+        val dynamicMaxTokens = when {
+            responseLength?.contains("concise", ignoreCase = true) == true -> 450
+            explanationLevel?.contains("adv", ignoreCase = true) == true ||
+            responseLength?.contains("detail", ignoreCase = true) == true -> 2048
+            explanationLevel?.contains("inter", ignoreCase = true) == true -> 1200
+            else -> baseConfig.maxTokens
+        }
+        val config = baseConfig.copy(maxTokens = dynamicMaxTokens)
         val prompt = PromptBuilder.buildAskAiPrompt(
             userMessage = userPrompt,
             language = language,
@@ -253,7 +261,9 @@ class AiOrchestrator(
         level: LearningLevel,
         customConfig: AiGenerationConfig? = null
     ): Flow<String> {
-        val config = customConfig ?: ModeConfigRegistry.get(OpenFieldMode.LEARN_EXPLAIN).defaultGenConfig
+        val baseConfig = customConfig ?: ModeConfigRegistry.get(OpenFieldMode.LEARN_EXPLAIN).defaultGenConfig
+        val dynamicMaxTokens = if (level == LearningLevel.ADVANCED) 2048 else baseConfig.maxTokens
+        val config = baseConfig.copy(maxTokens = dynamicMaxTokens)
         val prompt = PromptBuilder.buildLearningLessonPrompt(topic, level)
         return aiEngine.generateStream(prompt, config)
     }

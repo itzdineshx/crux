@@ -250,9 +250,10 @@ class ChatController(
                             mode = resolvedMode,
                             history = history,
                             level = level,
+                            responseLength = responseLength,
                             language = language
                         )
-                        val genConfig = when (resolvedIntent.intent) {
+                        val baseGenConfig = when (resolvedIntent.intent) {
                             com.openfield.app.feature.ai.context.UserIntent.DIAGNOSTIC_TROUBLESHOOT ->
                                 ModeConfigRegistry.get(OpenFieldMode.SOLVE_PROBLEM).defaultGenConfig
                             com.openfield.app.feature.ai.context.UserIntent.STRUCTURED_LESSON,
@@ -265,6 +266,13 @@ class ChatController(
                             else ->
                                 ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig
                         }
+                        val dynamicMaxTokens = when {
+                            responseLength?.contains("concise", ignoreCase = true) == true -> 450
+                            level == LearningLevel.ADVANCED || responseLength?.contains("detail", ignoreCase = true) == true -> 2048
+                            level == LearningLevel.INTERMEDIATE -> 1200
+                            else -> baseGenConfig.maxTokens
+                        }
+                        val genConfig = baseGenConfig.copy(maxTokens = dynamicMaxTokens)
                         orchestrator.aiEngine.generateConversationStream(sessionId, prompt, genConfig)
                     }
                 }
@@ -319,7 +327,7 @@ class ChatController(
     }
 
     private companion object {
-        const val STREAM_WRITE_INTERVAL_MS = 80L
+        const val STREAM_WRITE_INTERVAL_MS = 160L
     }
 
     fun clearSession(sessionId: String) {

@@ -173,15 +173,29 @@ fun ChatScreen(
         inputMessage = ""
     }
 
+    var userScrolledUp by remember { mutableStateOf(false) }
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            if (messages.isNotEmpty() && lastVisible < messages.lastIndex) {
+                userScrolledUp = true
+            }
+        }
+    }
+
     // Scroll to bottom when a NEW message is added (user just sent or assistant reply arrived)
     LaunchedEffect(messages.size) {
+        userScrolledUp = false
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex, Int.MAX_VALUE)
     }
-    // During streaming: only follow the bottom if the user is already there (within 2 items)
-    LaunchedEffect(messages.lastOrNull()?.text?.length) {
-        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-        if (messages.isNotEmpty() && lastVisible >= messages.lastIndex - 2) {
-            listState.scrollToItem(messages.lastIndex, Int.MAX_VALUE)
+    // During streaming: only follow the bottom if user hasn't scrolled up, is not scrolling, and is near bottom
+    LaunchedEffect(messages.lastOrNull()?.text?.length, messages.lastOrNull()?.isComplete) {
+        if (!userScrolledUp && !listState.isScrollInProgress && messages.isNotEmpty()) {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            if (lastVisible >= messages.lastIndex - 2) {
+                listState.scrollToItem(messages.lastIndex, Int.MAX_VALUE)
+            }
         }
     }
 
@@ -409,6 +423,7 @@ fun ChatScreen(
                         color = OpenFieldPrimaryBlue,
                         shadowElevation = 4.dp,
                         modifier = Modifier.clickable {
+                            userScrolledUp = false
                             scope.launch { listState.animateScrollToItem(messages.lastIndex) }
                         }
                     ) {

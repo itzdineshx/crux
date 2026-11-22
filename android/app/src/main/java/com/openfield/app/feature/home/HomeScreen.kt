@@ -191,13 +191,27 @@ fun HomeScreen(
         }
     }
 
+    var userScrolledUp by remember { mutableStateOf(false) }
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            if (messages.isNotEmpty() && lastVisible < messages.lastIndex) {
+                userScrolledUp = true
+            }
+        }
+    }
+
     LaunchedEffect(messages.size) {
+        userScrolledUp = false
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex, Int.MAX_VALUE)
     }
     LaunchedEffect(messages.lastOrNull()?.text?.length, messages.lastOrNull()?.isComplete) {
-        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-        if (messages.isNotEmpty() && lastVisible >= messages.lastIndex - 1) {
-            listState.scrollToItem(messages.lastIndex, Int.MAX_VALUE)
+        if (!userScrolledUp && !listState.isScrollInProgress && messages.isNotEmpty()) {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            if (lastVisible >= messages.lastIndex - 1) {
+                listState.scrollToItem(messages.lastIndex, Int.MAX_VALUE)
+            }
         }
     }
 
@@ -467,6 +481,7 @@ fun HomeScreen(
                         color = OpenFieldPrimaryBlue,
                         shadowElevation = 4.dp,
                         modifier = Modifier.clickable {
+                            userScrolledUp = false
                             scope.launch { listState.animateScrollToItem(messages.lastIndex) }
                         }
                     ) {

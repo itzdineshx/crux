@@ -55,16 +55,32 @@ fun VoiceCompanionScreen(
     val isSpeakerphoneOn by voiceCallManager.isSpeakerphoneOn.collectAsState()
 
     var showTranscriptSheet by remember { mutableStateOf(false) }
+    var showTopMenu by remember { mutableStateOf(false) }
+    var showCallEndedSheet by remember { mutableStateOf(false) }
+    var isDismissing by remember { mutableStateOf(false) }
 
     // Start call automatically on entering screen
     LaunchedEffect(Unit) {
         voiceCallManager.startCall()
     }
 
-    // When call ends, automatically trigger close
+    // Single-guarded safe close to prevent double-pop blank screen
+    val safeCloseToChatOrHome: () -> Unit = {
+        if (!isDismissing) {
+            isDismissing = true
+            voiceCallManager.endCall()
+            onClose()
+        }
+    }
+
+    // Trigger end options when call finishes
     LaunchedEffect(callState) {
         if (callState is VoiceCallState.Ended) {
-            onClose()
+            if (turns.isNotEmpty()) {
+                showCallEndedSheet = true
+            } else {
+                safeCloseToChatOrHome()
+            }
         }
     }
 
@@ -123,10 +139,7 @@ fun VoiceCompanionScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = {
-                        voiceCallManager.endCall()
-                        onClose()
-                    },
+                    onClick = { safeCloseToChatOrHome() },
                     modifier = Modifier
                         .size(44.dp)
                         .background(surfaceColor.copy(alpha = 0.8f), CircleShape)
@@ -171,29 +184,55 @@ fun VoiceCompanionScreen(
                     )
                 }
 
-                // Transcript Sheet button
-                IconButton(
-                    onClick = { showTranscriptSheet = true },
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(surfaceColor.copy(alpha = 0.8f), CircleShape)
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (turns.isNotEmpty()) {
-                                Badge(
-                                    containerColor = Color(0xFF38BDF8),
-                                    contentColor = Color.White
-                                ) {
-                                    Text(turns.size.toString())
-                                }
-                            }
-                        }
+                // Top Options Menu (3 dots)
+                Box {
+                    IconButton(
+                        onClick = { showTopMenu = true },
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(surfaceColor.copy(alpha = 0.8f), CircleShape)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Chat,
-                            contentDescription = "View Transcript",
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Voice Call Options",
                             tint = textPrimary
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = showTopMenu,
+                        onDismissRequest = { showTopMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("View Full Transcript") },
+                            leadingIcon = {
+                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null)
+                            },
+                            onClick = {
+                                showTopMenu = false
+                                showTranscriptSheet = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (isSpeakerphoneOn) "Switch to Earpiece" else "Switch to Speakerphone") },
+                            leadingIcon = {
+                                Icon(if (isSpeakerphoneOn) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                            },
+                            onClick = {
+                                showTopMenu = false
+                                voiceCallManager.toggleSpeakerphone()
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("End Voice Call", color = Color(0xFFEF4444)) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFEF4444))
+                            },
+                            onClick = {
+                                showTopMenu = false
+                                voiceCallManager.endCall()
+                            }
                         )
                     }
                 }
@@ -258,29 +297,40 @@ fun VoiceCompanionScreen(
                             )
                         }
 
-                        // 3. Pause / Resume
+                        // 3. Transcript Drawer Button with Badge
                         IconButton(
-                            onClick = { voiceCallManager.togglePause() },
+                            onClick = { showTranscriptSheet = true },
                             modifier = Modifier
                                 .size(52.dp)
                                 .background(
-                                    if (callState is VoiceCallState.Paused) Color(0xFFF59E0B).copy(alpha = 0.2f)
-                                    else if (isDark) Color(0xFF243247) else Color(0xFFF1F5F9),
+                                    if (isDark) Color(0xFF243247) else Color(0xFFF1F5F9),
                                     CircleShape
                                 )
                         ) {
-                            Icon(
-                                imageVector = if (callState is VoiceCallState.Paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                contentDescription = if (callState is VoiceCallState.Paused) "Resume Call" else "Pause Call",
-                                tint = if (callState is VoiceCallState.Paused) Color(0xFFF59E0B) else textPrimary
-                            )
+                            BadgedBox(
+                                badge = {
+                                    if (turns.isNotEmpty()) {
+                                        Badge(
+                                            containerColor = Color(0xFF38BDF8),
+                                            contentColor = Color.White
+                                        ) {
+                                            Text(turns.size.toString())
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Chat,
+                                    contentDescription = "View Transcript",
+                                    tint = textPrimary
+                                )
+                            }
                         }
 
-                        // 4. End Call Button (On the LAST RIGHT: Prominent Red Circular Button)
+                        // 4. End Call Button (On the LAST RIGHT: Prominent Red Circular Button with Close "X" Icon)
                         IconButton(
                             onClick = {
                                 voiceCallManager.endCall()
-                                onClose()
                             },
                             modifier = Modifier
                                 .size(56.dp)
@@ -288,7 +338,7 @@ fun VoiceCompanionScreen(
                                 .background(Color(0xFFEF4444), CircleShape)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CallEnd,
+                                imageVector = Icons.Default.Close,
                                 contentDescription = "End Call",
                                 tint = Color.White,
                                 modifier = Modifier.size(28.dp)
@@ -531,6 +581,107 @@ fun VoiceCompanionScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // Modal Call Ended Options Sheet (ChatGPT Style)
+    if (showCallEndedSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { safeCloseToChatOrHome() },
+            containerColor = surfaceColor,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .background(Color(0xFF10B981).copy(alpha = 0.15f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = Color(0xFF10B981),
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Voice Call Concluded",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = textPrimary
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Duration: $formattedDuration • ${turns.size} speech turns recorded",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = textSecondary
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Option 1: Continue in Chat (ChatGPT style)
+                Button(
+                    onClick = {
+                        showCallEndedSheet = false
+                        safeCloseToChatOrHome()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF0284C7),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Continue in Chat", fontWeight = FontWeight.SemiBold)
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Option 2: Start New Call
+                OutlinedButton(
+                    onClick = {
+                        showCallEndedSheet = false
+                        voiceCallManager.startCall()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1))
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = textPrimary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Start New Call", color = textPrimary, fontWeight = FontWeight.SemiBold)
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Option 3: Return to Home
+                TextButton(
+                    onClick = {
+                        showCallEndedSheet = false
+                        safeCloseToChatOrHome()
+                    }
+                ) {
+                    Text("Done", color = textSecondary)
                 }
             }
         }
