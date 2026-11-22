@@ -1,9 +1,9 @@
 name: Backend CI
 on:
   push:
-    paths: ['backend/**']
+    paths: ['backend/**', 'catalog/**']
   pull_request:
-    paths: ['backend/**']
+    paths: ['backend/**', 'catalog/**']
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,4 +16,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
-      - run: python -c "from app.main import app; assert app"
+      - run: python tests/test_api.py
+        env:
+          PYTHONPATH: .
