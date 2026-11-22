@@ -92,6 +92,15 @@ import com.openfield.app.feature.voice.SpeechSynthesisManager
 import com.openfield.app.feature.voice.VoicePersona
 import com.openfield.app.feature.voice.ui.VoicePersonaSelectorSheet
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Brightness6
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.ShortText
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -168,13 +177,39 @@ fun SettingsScreen(
     val isModelReady = modelState is ModelInstallationState.Installed
 
     // Computed setting values for display
-    val currentThemeLabel = when {
-        settings.themeMode.contains("Dark") || settings.themeMode.contains("AMOLED") -> "Dark"
-        settings.themeMode == "Light" -> "Light"
-        else -> "System"
+    val currentThemeValue = when {
+        settings.themeMode.contains("Dark", ignoreCase = true) ||
+        settings.themeMode.contains("AMOLED", ignoreCase = true) -> "Dark (AMOLED)"
+        settings.themeMode.equals("Light", ignoreCase = true) -> "Light"
+        else -> "System Default"
+    }
+    val currentThemeLabel = when (currentThemeValue) {
+        "Dark (AMOLED)" -> "Dark"
+        "System Default" -> "System"
+        else -> currentThemeValue
     }
     val currentLevel = settings.preferredExplanationLevel.ifBlank { "Intermediate" }
     val currentLength = settings.preferredResponseLength.ifBlank { "Balanced" }
+
+    var showThemePicker by remember { mutableStateOf(false) }
+    var showLevelPicker by remember { mutableStateOf(false) }
+    var showLengthPicker by remember { mutableStateOf(false) }
+
+    val themeOptions = listOf(
+        SettingsOption(Icons.Default.Lightbulb, "Light", "Clean white interface", "Light"),
+        SettingsOption(Icons.Default.Bedtime, "Dark (AMOLED)", "Pure black, easy on the eyes", "Dark (AMOLED)"),
+        SettingsOption(Icons.Default.Brightness6, "System Default", "Follows your phone's dark mode", "System Default")
+    )
+    val levelOptions = listOf(
+        SettingsOption(Icons.Default.People, "Beginner", "Simple explanations, no jargon", "Beginner"),
+        SettingsOption(Icons.Default.School, "Intermediate", "Balanced, with some technical terms", "Intermediate"),
+        SettingsOption(Icons.Default.Psychology, "Advanced", "Deep, technical explanations", "Advanced")
+    )
+    val lengthOptions = listOf(
+        SettingsOption(Icons.Default.ShortText, "Concise", "Brief, direct answers", "Concise"),
+        SettingsOption(Icons.Default.FormatListBulleted, "Balanced", "Moderate depth and detail", "Balanced"),
+        SettingsOption(Icons.Default.Article, "Detailed", "Thorough, comprehensive answers", "Detailed")
+    )
 
     Scaffold(
         topBar = {
@@ -237,14 +272,7 @@ fun SettingsScreen(
                     icon = Icons.Default.Lightbulb,
                     title = "Theme",
                     value = currentThemeLabel,
-                    onClick = {
-                        val next = when (currentThemeLabel) {
-                            "Light" -> "Dark (AMOLED)"
-                            "Dark" -> "System Default"
-                            else -> "Light"
-                        }
-                        repository.updateThemeMode(next)
-                    }
+                    onClick = { showThemePicker = true }
                 )
             }
 
@@ -257,28 +285,14 @@ fun SettingsScreen(
                     icon = Icons.Default.School,
                     title = "Explanation Level",
                     value = currentLevel,
-                    onClick = {
-                        val next = when (currentLevel.lowercase()) {
-                            "beginner" -> "Intermediate"
-                            "intermediate" -> "Advanced"
-                            else -> "Beginner"
-                        }
-                        repository.updatePreferredExplanationLevel(next)
-                    }
+                    onClick = { showLevelPicker = true }
                 )
                 SettingsDivider()
                 SettingsValueRow(
                     icon = Icons.Default.FormatListBulleted,
                     title = "Response Length",
                     value = currentLength,
-                    onClick = {
-                        val next = when (currentLength.lowercase()) {
-                            "concise" -> "Balanced"
-                            "balanced" -> "Detailed"
-                            else -> "Concise"
-                        }
-                        repository.updatePreferredResponseLength(next)
-                    }
+                    onClick = { showLengthPicker = true }
                 )
                 SettingsDivider()
                 SettingsActionRow(
@@ -658,6 +672,35 @@ fun SettingsScreen(
                 containerColor = OpenFieldBackground
             )
         }
+
+        // ── Option picker bottom sheets ───────────────────────────────────
+        if (showThemePicker) {
+            SettingsOptionSheet(
+                title = "Choose Theme",
+                options = themeOptions,
+                currentValue = currentThemeValue,
+                onDismiss = { showThemePicker = false },
+                onSelect = { repository.updateThemeMode(it) }
+            )
+        }
+        if (showLevelPicker) {
+            SettingsOptionSheet(
+                title = "Explanation Level",
+                options = levelOptions,
+                currentValue = currentLevel,
+                onDismiss = { showLevelPicker = false },
+                onSelect = { repository.updatePreferredExplanationLevel(it) }
+            )
+        }
+        if (showLengthPicker) {
+            SettingsOptionSheet(
+                title = "Response Length",
+                options = lengthOptions,
+                currentValue = currentLength,
+                onDismiss = { showLengthPicker = false },
+                onSelect = { repository.updatePreferredResponseLength(it) }
+            )
+        }
     }
 }
 
@@ -673,9 +716,10 @@ private fun ModelHeroCard(
     installedPacksCount: Int,
     documentCount: Int
 ) {
+    val isDark = com.openfield.app.core.theme.LocalCruxPalette.current.isDark
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = OpenFieldPrimaryBlue,
+        color = if (isDark) Color(0xFF1E293B) else OpenFieldPrimaryBlue,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -953,6 +997,133 @@ private fun SettingsIconBadge(icon: ImageVector) {
                 tint = OpenFieldPrimaryBlue,
                 modifier = Modifier.size(18.dp)
             )
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Option picker bottom sheet
+// ─────────────────────────────────────────────────────────────────────────────
+
+private data class SettingsOption(
+    val icon: ImageVector,
+    val label: String,
+    val description: String,
+    val value: String
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsOptionSheet(
+    title: String,
+    options: List<SettingsOption>,
+    currentValue: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = OpenFieldBackground,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = OpenFieldNavyText,
+                    fontSize = 17.sp
+                ),
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+            HorizontalDivider(
+                color = OpenFieldCardBorder.copy(alpha = 0.5f),
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            options.forEach { option ->
+                val isSelected = option.value.equals(currentValue, ignoreCase = true)
+                Surface(
+                    onClick = {
+                        onSelect(option.value)
+                        scope.launch {
+                            sheetState.hide()
+                            onDismiss()
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) OpenFieldPrimaryBlueLight else Color.Transparent,
+                    border = if (isSelected)
+                        BorderStroke(1.5.dp, OpenFieldPrimaryBlue.copy(alpha = 0.5f))
+                    else
+                        BorderStroke(0.5.dp, OpenFieldCardBorder.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(
+                                    if (isSelected) OpenFieldPrimaryBlue.copy(alpha = 0.12f)
+                                    else OpenFieldSecondaryBackground,
+                                    RoundedCornerShape(10.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = option.icon,
+                                contentDescription = null,
+                                tint = if (isSelected) OpenFieldPrimaryBlue else OpenFieldSecondaryText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldNavyText
+                                )
+                            )
+                            if (option.description.isNotBlank()) {
+                                Text(
+                                    text = option.description,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = OpenFieldSecondaryText,
+                                        fontSize = 11.5.sp
+                                    )
+                                )
+                            }
+                        }
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "Selected",
+                                tint = OpenFieldPrimaryBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -657,6 +657,28 @@ class OpenFieldRepository(
         )
     }
 
+    fun editAndBranchMessage(
+        sessionId: String,
+        userMessageId: String,
+        revisedText: String,
+        mode: String? = null
+    ) {
+        val s = _settings.value
+        val memoryContext = localMemoryManager.buildContextForPrompt()
+        val combined = listOf(s.userCustomMemory, memoryContext).filter { it.isNotBlank() }.joinToString("\n").ifBlank { null }
+        chatController.editAndBranchMessage(
+            sessionId = sessionId,
+            userMessageId = userMessageId,
+            revisedText = revisedText,
+            language = s.language,
+            responseLength = s.preferredResponseLength,
+            explanationLevel = s.preferredExplanationLevel,
+            measurementUnits = s.preferredMeasurementUnits,
+            customMemory = combined,
+            mode = mode
+        )
+    }
+
     fun createNewSession(title: String): String {
         val newId = UUID.randomUUID().toString()
         val entity = ChatSessionEntity(

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -56,6 +57,8 @@ import com.openfield.app.feature.ai.mode.LearningLevel
 import com.openfield.app.feature.ai.mode.LessonMarkupParser
 import com.openfield.app.feature.document.rag.CitationValidationResult
 import com.openfield.app.feature.learn.DynamicLessonRenderer
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.Icon
@@ -64,6 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +99,7 @@ import com.openfield.app.core.theme.OpenFieldError
 import com.openfield.app.core.theme.OpenFieldErrorBg
 import com.openfield.app.core.theme.OpenFieldMutedText
 import com.openfield.app.core.theme.OpenFieldNavyText
+import com.openfield.app.core.theme.OpenFieldPrimary
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
 import com.openfield.app.core.theme.OpenFieldPrimaryBlueBorder
 import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
@@ -138,13 +143,25 @@ fun ChatMessageBubble(
     onTranslate: ((String) -> Unit)? = null,
     onFollowUpAction: ((String) -> Unit)? = null,
     onEditClick: (() -> Unit)? = null,
+    onEditPrompt: ((String) -> Unit)? = null,
     version: Int = 1,
     totalVersions: Int = 1,
     onPrevVersion: (() -> Unit)? = null,
     onNextVersion: (() -> Unit)? = null
 ) {
     if (isUser) {
-        UserMessage(message, imageUri, timestamp, modifier, onEditClick)
+        UserMessage(
+            message = message,
+            imageUri = imageUri,
+            timestamp = timestamp,
+            modifier = modifier,
+            onEditClick = onEditClick,
+            onEditPrompt = onEditPrompt,
+            version = version,
+            totalVersions = totalVersions,
+            onPrevVersion = onPrevVersion,
+            onNextVersion = onNextVersion
+        )
     } else {
         AssistantMessage(
             message = message,
@@ -182,59 +199,272 @@ private fun UserMessage(
     imageUri: Any?,
     timestamp: String?,
     modifier: Modifier,
-    onEditClick: (() -> Unit)? = null
+    onEditClick: (() -> Unit)? = null,
+    onEditPrompt: ((String) -> Unit)? = null,
+    version: Int = 1,
+    totalVersions: Int = 1,
+    onPrevVersion: (() -> Unit)? = null,
+    onNextVersion: (() -> Unit)? = null
 ) {
+    var isEditing by remember { mutableStateOf(false) }
+    var editInput by remember(message) { mutableStateOf(message) }
+    val focusRequester = remember { FocusRequester() }
+    val isDark = LocalCruxPalette.current.isDark
+
+    LaunchedEffect(isEditing) {
+        if (isEditing) {
+            editInput = message
+            try {
+                focusRequester.requestFocus()
+            } catch (e: Exception) {
+                // Ignore if not attached yet
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.End
     ) {
-        Surface(
-            shape = BubbleShapeUser,
-            color = OpenFieldUserBubbleBg,
-            border = BorderStroke(1.dp, if (LocalCruxPalette.current.isDark) Color(0xFF38383D) else OpenFieldPrimaryBlueBorder.copy(alpha = 0.45f)),
-            modifier = Modifier.widthIn(max = 300.dp)
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                if (imageUri != null) {
-                    AttachmentImage(imageUri)
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-                if (message.isNotBlank()) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 13.5.sp,
-                            lineHeight = 20.sp,
-                            color = OpenFieldUserBubbleText
+        if (isEditing) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = OpenFieldUserBubbleBg,
+                border = BorderStroke(1.5.dp, OpenFieldPrimaryBlue),
+                modifier = Modifier
+                    .fillMaxWidth(0.95f)
+                    .padding(vertical = 4.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = OpenFieldPrimaryBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Edit Prompt",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = OpenFieldPrimaryBlue,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            )
+                        }
+                        Text(
+                            text = "Branches conversation",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = OpenFieldMutedText,
+                                fontSize = 10.5.sp
+                            )
                         )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isDark) Color(0xFF1E1E22) else Color(0xFFF7F7F9),
+                        border = BorderStroke(1.dp, if (isDark) Color(0xFF333338) else Color(0xFFE4E4E8)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        BasicTextField(
+                            value = editInput,
+                            onValueChange = { editInput = it },
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                                color = OpenFieldUserBubbleText
+                            ),
+                            cursorBrush = SolidColor(OpenFieldPrimaryBlue),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 60.dp)
+                                .padding(12.dp)
+                                .focusRequester(focusRequester)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = {
+                                editInput = message
+                                isEditing = false
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color.Transparent
+                        ) {
+                            Text(
+                                text = "Cancel",
+                                color = OpenFieldSecondaryText,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            onClick = {
+                                if (editInput.isNotBlank()) {
+                                    isEditing = false
+                                    if (onEditPrompt != null) {
+                                        onEditPrompt(editInput.trim())
+                                    } else {
+                                        onEditClick?.invoke()
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = OpenFieldPrimaryBlue
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "Send",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Send",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Surface(
+                shape = BubbleShapeUser,
+                color = OpenFieldUserBubbleBg,
+                border = BorderStroke(1.dp, if (isDark) Color(0xFF38383D) else OpenFieldPrimaryBlueBorder.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .widthIn(max = 300.dp)
+                    .clickable(
+                        enabled = onEditPrompt != null || onEditClick != null,
+                        onClick = {
+                            isEditing = true
+                            onEditClick?.invoke()
+                        }
+                    )
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                    if (imageUri != null) {
+                        AttachmentImage(imageUri)
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    if (message.isNotBlank()) {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 13.5.sp,
+                                lineHeight = 20.sp,
+                                color = OpenFieldUserBubbleText
+                            )
+                        )
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.padding(top = 3.dp, end = 2.dp)
+            ) {
+                if (totalVersions > 1) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = 6.dp)
+                    ) {
+                        IconButton(
+                            onClick = { onPrevVersion?.invoke() },
+                            enabled = version > 1,
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Previous version",
+                                tint = if (version > 1) (if (isDark) Color(0xFFE2E2E8) else OpenFieldNavyText) else OpenFieldMutedText.copy(alpha = 0.35f),
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Text(
+                            text = "$version/$totalVersions",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDark) Color(0xFFE2E2E8) else OpenFieldNavyText
+                            )
+                        )
+                        IconButton(
+                            onClick = { onNextVersion?.invoke() },
+                            enabled = version < totalVersions,
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = "Next version",
+                                tint = if (version < totalVersions) (if (isDark) Color(0xFFE2E2E8) else OpenFieldNavyText) else OpenFieldMutedText.copy(alpha = 0.35f),
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                }
+                if (onEditPrompt != null || onEditClick != null) {
+                    Surface(
+                        onClick = {
+                            isEditing = true
+                            onEditClick?.invoke()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isDark) Color(0xFF2C2C30) else Color(0xFFF0F0F3),
+                        border = BorderStroke(0.8.dp, if (isDark) Color(0xFF3E3E44) else Color(0xFFE2E2E6)),
+                        modifier = Modifier.padding(end = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit prompt",
+                                tint = OpenFieldPrimaryBlue,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Edit",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.sp,
+                                    color = OpenFieldPrimaryBlue,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            )
+                        }
+                    }
+                }
+                if (!timestamp.isNullOrBlank()) {
+                    Text(
+                        text = timestamp,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = OpenFieldMutedText)
                     )
                 }
-            }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End,
-            modifier = Modifier.padding(top = 3.dp, end = 4.dp)
-        ) {
-            if (onEditClick != null) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Edit prompt",
-                    tint = OpenFieldMutedText,
-                    modifier = Modifier
-                        .size(13.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable { onEditClick() }
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-            if (!timestamp.isNullOrBlank()) {
-                Text(
-                    text = timestamp,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = OpenFieldMutedText)
-                )
             }
         }
     }
@@ -378,7 +608,7 @@ private fun AssistantMessage(
 
             if (isComplete && message.isNotBlank()) {
                 if (effectiveMode == null || effectiveMode.equals("ASK_AI", ignoreCase = true)) {
-                    // Proactive Contextual Follow-Up Suggestions
+                    // Proactive Contextual Follow-Up Suggestions based strictly on content
                     if (onFollowUpAction != null) {
                         val suggestions = remember(message) { deriveChatFollowUpSuggestions(message) }
                         if (suggestions.isNotEmpty()) {
@@ -399,14 +629,6 @@ private fun AssistantMessage(
                             }
                         }
                     }
-
-                    InStreamHandoffChips(
-                        message = message,
-                        onOpenInStudio = onOpenInStudio,
-                        onCreateChecklist = onCreateChecklist,
-                        onAskQuiz = onAskQuiz,
-                        onTranslate = onTranslate
-                    )
                 }
 
                 MessageActions(
@@ -423,54 +645,6 @@ private fun AssistantMessage(
                     onNextVersion = onNextVersion
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun InStreamHandoffChips(
-    message: String,
-    onOpenInStudio: ((String) -> Unit)?,
-    onCreateChecklist: ((String) -> Unit)?,
-    onAskQuiz: ((String) -> Unit)?,
-    onTranslate: ((String) -> Unit)?
-) {
-    if (onOpenInStudio == null && onCreateChecklist == null && onAskQuiz == null && onTranslate == null) return
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(top = 8.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (onOpenInStudio != null) {
-            HandoffChip(
-                icon = Icons.Default.EditNote,
-                label = "Open in Studio",
-                onClick = { onOpenInStudio(message) }
-            )
-        }
-        if (onCreateChecklist != null) {
-            HandoffChip(
-                icon = Icons.AutoMirrored.Filled.PlaylistAddCheck,
-                label = "Create Checklist",
-                onClick = { onCreateChecklist(message) }
-            )
-        }
-        if (onAskQuiz != null) {
-            HandoffChip(
-                icon = Icons.Default.Lightbulb,
-                label = "Test Knowledge",
-                onClick = { onAskQuiz(message) }
-            )
-        }
-        if (onTranslate != null) {
-            HandoffChip(
-                icon = Icons.Default.Translate,
-                label = "Translate",
-                onClick = { onTranslate(message) }
-            )
         }
     }
 }
@@ -495,7 +669,7 @@ private fun HandoffChip(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = OpenFieldPrimaryBlue,
+                tint = OpenFieldPrimary,
                 modifier = Modifier.size(14.dp)
             )
             Text(
@@ -513,11 +687,42 @@ private fun HandoffChip(
 fun deriveChatFollowUpSuggestions(message: String): List<String> {
     val lower = message.lowercase()
     return when {
-        lower.contains("```") -> listOf("Explain step-by-step", "Show another example", "Give only the code")
-        lower.contains("steps") || lower.contains("1.") -> listOf("Show practical code", "What are common pitfalls?", "Summarize in 3 points")
-        lower.contains("error") || lower.contains("fail") || lower.contains("exception") -> listOf("How do I fix this?", "Show safe implementation", "Why did this happen?")
-        lower.contains("vs") || lower.contains("compare") || lower.contains("difference") -> listOf("Which one is faster?", "Show practical example", "Give recommendation")
-        else -> listOf("Explain more simply", "Show practical example", "Summarize in 3 points")
+        lower.contains("```") -> listOf(
+            "Explain this code step-by-step",
+            "How do I run and test this?",
+            "Can you optimize this code?",
+            "Show an alternative approach"
+        )
+        lower.contains("error") || lower.contains("fail") || lower.contains("exception") || lower.contains("crash") -> listOf(
+            "How do I fix this error?",
+            "Why does this error happen?",
+            "Show the corrected code"
+        )
+        lower.contains("vs") || lower.contains("compare") || lower.contains("difference") || lower.contains("better") -> listOf(
+            "Which one should I choose?",
+            "What are the key trade-offs?",
+            "Show a side-by-side example"
+        )
+        lower.contains("step") || lower.contains("1.") || lower.contains("guide") -> listOf(
+            "What are common pitfalls to avoid?",
+            "Show a real-world example",
+            "Summarize the key takeaway"
+        )
+        lower.contains("why") || lower.contains("how does") || lower.contains("concept") -> listOf(
+            "Explain with an everyday analogy",
+            "Give another practical example",
+            "What should I learn next?"
+        )
+        lower.length > 250 -> listOf(
+            "Summarize in 3 bullet points",
+            "Explain more simply",
+            "What is the most important takeaway?"
+        )
+        else -> listOf(
+            "Tell me more about this",
+            "Explain with an analogy",
+            "Show a practical example"
+        )
     }
 }
 

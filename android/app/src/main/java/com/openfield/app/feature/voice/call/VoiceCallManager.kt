@@ -46,6 +46,7 @@ class VoiceCallManager(
     private var timerJob: Job? = null
     private var generationJob: Job? = null
     private var inputObserverJob: Job? = null
+    private var isGenerationFinished = false
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
     init {
@@ -126,6 +127,20 @@ class VoiceCallManager(
                         userSpeech = partial,
                         rmsDb = if (inputState is VoiceInputState.Listening) rms else 0f
                     )
+
+                    // Hands-free conversational continuity: if speech recognizer timed out on silence
+                    // without a query while we are still in Listening mode, automatically restart listening
+                    // so the user can speak whenever they are ready without tapping.
+                    if (inputState is VoiceInputState.Idle || inputState is VoiceInputState.Error) {
+                        delay(400)
+                        if (_callState.value is VoiceCallState.Listening && !_isMuted.value) {
+                            voiceInputManager.startListening { query ->
+                                externalScope.launch {
+                                    handleUserSpeechResult(query)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -158,6 +173,7 @@ class VoiceCallManager(
     private fun processAiTurn(userQuery: String) {
         voiceInputManager.stopListening()
         speechSynthesisManager.stop()
+        isGenerationFinished = false
         _callState.value = VoiceCallState.Thinking(userQuery)
 
         generationJob?.cancel()
@@ -187,6 +203,7 @@ class VoiceCallManager(
 
                 // Flush whatever remains at stream completion
                 sentenceBuffer.flush()
+                isGenerationFinished = true
 
                 // Record Assistant Turn
                 val fullAnswer = accumulated.toString().trim()
@@ -195,13 +212,15 @@ class VoiceCallManager(
                     _turns.value = _turns.value + assistantTurn
                 }
 
-                // If nothing was spoken, transition back to listening
-                if (sentenceBuffer.emittedCount == 0) {
+                // If TTS has already finished speaking or nothing was spoken, transition back to listening
+                if (!speechSynthesisManager.isSpeaking.value || sentenceBuffer.emittedCount == 0) {
                     transitionToListening()
                 }
             } catch (e: CancellationException) {
+                isGenerationFinished = true
                 Log.i(tag, "Generation cancelled by user barge-in")
             } catch (e: Exception) {
+                isGenerationFinished = true
                 Log.e(tag, "Voice generation error", e)
                 transitionToListening()
             }
@@ -210,8 +229,8 @@ class VoiceCallManager(
 
     private fun onSpeechFinished() {
         val current = _callState.value
-        if (current is VoiceCallState.Speaking) {
-            // TTS has spoken all queued sentences; transition back to listening automatically!
+        // Only return to listening once TTS has finished AND the model has completed generation
+        if (current is VoiceCallState.Speaking && isGenerationFinished) {
             transitionToListening()
         }
     }
@@ -220,6 +239,7 @@ class VoiceCallManager(
      * User interruption / Barge-in: immediately stops TTS audio, cancels generation, and opens mic.
      */
     fun interrupt() {
+        isGenerationFinished = true
         generationJob?.cancel()
         speechSynthesisManager.stop()
         transitionToListening()

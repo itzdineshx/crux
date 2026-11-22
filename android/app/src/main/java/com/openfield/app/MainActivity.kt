@@ -25,6 +25,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Set window background before Compose renders to prevent theme flash.
+        // Reads the already-cached StateFlow value — synchronous, no blocking.
+        val cachedTheme = try {
+            OpenFieldRepository.getInstance().settings.value.themeMode
+        } catch (_: Exception) { "" }
+        val isDarkSplash = cachedTheme.contains("Dark", ignoreCase = true) ||
+                           cachedTheme.contains("AMOLED", ignoreCase = true)
+        window.decorView.setBackgroundColor(
+            if (isDarkSplash) android.graphics.Color.rgb(14, 14, 16)
+            else android.graphics.Color.WHITE
+        )
+
         handleIntent(intent)
         setContent {
             val settings by OpenFieldRepository.getInstance().settings.collectAsState()

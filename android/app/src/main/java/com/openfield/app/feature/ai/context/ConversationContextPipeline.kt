@@ -59,15 +59,50 @@ object ConversationContextPipeline {
                 lower.startsWith("code for ")
         if (isCodeOnly) constraints.add("CODE_ONLY")
 
-        val isDiagramOnly = lower.contains("only diagram") ||
-                lower.contains("diagram only") ||
-                lower.contains("just the diagram")
-        if (isDiagramOnly) constraints.add("DIAGRAM_ONLY")
+        val wantsDiagram = lower.contains("diagram") ||
+                lower.contains("schematic") ||
+                lower.contains("flowchart") ||
+                lower.contains("architecture") ||
+                lower.contains("visualize") ||
+                lower.contains("visual example") ||
+                lower.contains("sequence diagram") ||
+                lower.contains("mermaid")
+        if (wantsDiagram) constraints.add("WANTS_DIAGRAM")
 
-        val isWorkflowOnly = lower.contains("only workflow") ||
-                lower.contains("workflow only") ||
-                lower.contains("only steps")
-        if (isWorkflowOnly) constraints.add("WORKFLOW_ONLY")
+        val wantsCode = isCodeOnly ||
+                lower.contains("with code") ||
+                lower.contains("give me code") ||
+                lower.contains("write code") ||
+                lower.contains("implementation")
+        if (wantsCode) constraints.add("WANTS_CODE")
+
+        val wantsWorkflow = lower.contains("workflow") ||
+                lower.contains("step-by-step") ||
+                lower.contains("step by step") ||
+                lower.contains("execution sequence") ||
+                lower.contains("procedure")
+        if (wantsWorkflow) constraints.add("WANTS_WORKFLOW")
+
+        val wantsComparison = lower.contains(" vs ") ||
+                lower.contains("versus") ||
+                lower.startsWith("compare ") ||
+                lower.contains("comparison") ||
+                lower.contains("differences between")
+        if (wantsComparison) constraints.add("WANTS_COMPARISON")
+
+        val wantsSimple = lower.contains("simpler") ||
+                lower.contains("more simply") ||
+                lower.contains("in simple terms") ||
+                lower.contains("like i'm 5") ||
+                lower.contains("for beginner") ||
+                lower.contains("simple")
+        if (wantsSimple) constraints.add("WANTS_SIMPLE")
+
+        val wantsBrief = lower.contains("briefly") ||
+                lower.contains("brief") ||
+                lower.contains("concise") ||
+                lower.contains("short")
+        if (wantsBrief) constraints.add("WANTS_BRIEF")
 
         // 3. Classify intent strictly prioritizing explicit instructions
         val intent = when {
@@ -93,64 +128,28 @@ object ConversationContextPipeline {
             (lower.contains("battery") && (lower.contains("drain") || lower.contains("issue") || lower.contains("problem"))) ->
                 UserIntent.DIAGNOSTIC_TROUBLESHOOT
 
-            // System Architecture
-            lower.contains("architecture") ||
-            lower.contains("system design") ||
-            lower.contains("components of") ||
-            lower.contains("layers of") ||
-            lower.contains("compiler architecture") ||
-            lower.contains("cnn architecture") ||
-            lower.contains("add the database layer") ->
+            // Explicit Architecture request
+            lower.contains("architecture") || lower.contains("system design") ->
                 UserIntent.SYSTEM_ARCHITECTURE
 
+            // Explicit Diagram request
+            wantsDiagram ->
+                UserIntent.DIAGRAM_SCHEMATIC
+
             // Workflow / Step-by-step
-            isWorkflowOnly ||
-            lower.contains("step-by-step") ||
-            lower.contains("step by step") ||
-            lower.contains("workflow") ||
-            lower.contains("execution sequence") ||
-            lower.contains("procedure") ||
-            lower.contains("convert that workflow") ->
+            wantsWorkflow ->
                 UserIntent.WORKFLOW_PROCESS
 
             // Comparison
-            lower.contains(" vs ") ||
-            lower.contains("versus") ||
-            lower.startsWith("compare ") ||
-            lower.contains("comparison") ||
-            lower.contains("differences between") ->
+            wantsComparison ->
                 UserIntent.CONCEPT_COMPARISON
 
-            // Simplification
-            lower.contains("simpler") ||
-            lower.contains("more simply") ||
-            lower.contains("in simple terms") ||
-            lower.contains("like i'm 5") ||
-            lower.contains("for beginner") ->
+            // Simplification without explicit diagram
+            wantsSimple ->
                 UserIntent.SIMPLIFIED_EXPLANATION
 
-            // Diagram / Visual
-            isDiagramOnly ||
-            lower.contains("diagram") ||
-            lower.contains("schematic") ||
-            lower.contains("flowchart") ||
-            lower.contains("mermaid") ||
-            lower.contains("visualize") ||
-            lower.contains("visual example") ||
-            lower.contains("svg") ->
-                UserIntent.DIAGRAM_SCHEMATIC
-
             // Lesson / Concept Explanation
-            mode.equals("EXPLAIN", ignoreCase = true) ||
-            mode.equals("LEARN", ignoreCase = true) ||
-            lower.startsWith("explain") ||
-            lower.startsWith("how does") ||
-            lower.startsWith("how do") ||
-            lower.startsWith("teach me") ||
-            lower.startsWith("what is") ||
-            lower.contains("photosynthesis") ||
-            lower.contains("derivatives") ||
-            lower.contains("recursion") ->
+            mode.equals("LEARN", ignoreCase = true) ->
                 UserIntent.STRUCTURED_LESSON
 
             else -> UserIntent.GENERAL_CHAT
@@ -232,138 +231,119 @@ $subjectLine$compactedContext
 """.trimIndent() + "\n\n"
         } else memoryBlock
 
-        return when (resolved.intent) {
-            UserIntent.CODE_ONLY -> {
-                """
-${contextPrefix}User Request: "$userPrompt"
-Subject: "$subject"
+        val directives = mutableListOf<String>()
 
-$depthDirective
+        val wantsDiagram = resolved.explicitConstraints.contains("WANTS_DIAGRAM") ||
+                resolved.intent == UserIntent.DIAGRAM_SCHEMATIC ||
+                resolved.intent == UserIntent.SYSTEM_ARCHITECTURE
 
-INSTRUCTION:
-Provide ONLY the complete, clean, idiomatic code implementation for this request.
-- Format the code in a markdown block with the proper language tag (e.g. ```python, ```kotlin, ```java).
-- Do NOT generate full educational lessons, diagrams, quizzes, or unnecessary prose.
-- Follow the code with 2-4 bullet points explaining key logic, edge case handling, and time/space complexity.
-""".trimIndent()
+        val wantsCode = resolved.explicitConstraints.contains("WANTS_CODE") ||
+                resolved.intent == UserIntent.CODE_ONLY
+
+        val isCodeOnly = resolved.explicitConstraints.contains("CODE_ONLY") ||
+                resolved.intent == UserIntent.CODE_ONLY
+
+        val wantsWorkflow = resolved.explicitConstraints.contains("WANTS_WORKFLOW") ||
+                resolved.intent == UserIntent.WORKFLOW_PROCESS
+
+        val wantsComparison = resolved.explicitConstraints.contains("WANTS_COMPARISON") ||
+                resolved.intent == UserIntent.CONCEPT_COMPARISON
+
+        val wantsSimple = resolved.explicitConstraints.contains("WANTS_SIMPLE") ||
+                resolved.intent == UserIntent.SIMPLIFIED_EXPLANATION
+
+        val wantsBrief = resolved.explicitConstraints.contains("WANTS_BRIEF") || isConcise
+
+        if (isCodeOnly) {
+            directives.add("""
+OUTPUT CONSTRAINT: CODE ONLY
+- Provide ONLY the complete, clean, idiomatic code implementation in a single markdown code block (e.g. ```kotlin, ```python).
+- Follow immediately with 2-4 bullet points explaining complexity and key logic.
+- Do NOT generate lessons, diagrams, or conversational filler.
+""".trimIndent())
+        } else {
+            if (wantsDiagram) {
+                directives.add("""
+MANDATORY DIAGRAM REQUIREMENT:
+The user explicitly requested a diagram / architecture / flowchart.
+You MUST include a clean Mermaid flowchart diagram in a fenced code block using valid Mermaid syntax:
+```mermaid
+graph TD
+  A[First Component or Step] -->|Flow or Action| B[Second Component or Step]
+  B -->|Flow or Action| C[Third Component or Step]
+```
+Ensure all primary nodes, labels, and connections directly represent the real components, states, or steps of "$subject".
+""".trimIndent())
             }
 
-            UserIntent.DIAGNOSTIC_TROUBLESHOOT -> {
-                val priorSteps = extractPriorDiagnosticSteps(history)
-                val stepHistoryBlock = if (priorSteps.isNotBlank()) {
-                    "Diagnostic History:\n$priorSteps\n"
-                } else ""
-
-                """
-${contextPrefix}You are an expert diagnostic and troubleshooting assistant in CRUX.
-Problem: "$subject"
-$stepHistoryBlock
-User Input: "$userPrompt"
-
-$depthDirective
-
-Analyze the issue and propose the next safe, decisive diagnostic step.
-Follow this output format so CRUX can render the diagnostic step card:
-
-DIAGNOSTIC_STEP: 1
-ACTION: Concrete, specific physical or software action to take
-RATIONALE: Why this check is the most decisive and logical step
-EXPECTED: What specific observation confirms whether it worked or failed
-HAZARD: Safety warning (or None if safe)
-FEEDBACK: Ask the user to report their observation.
-""".trimIndent()
+            if (wantsWorkflow) {
+                directives.add("""
+WORKFLOW DIRECTIVE:
+Break down the process into clear, sequential stages detailing inputs, actions, and expected outcomes.
+""".trimIndent())
             }
 
-            UserIntent.SYSTEM_ARCHITECTURE -> {
-                """
-${contextPrefix}User Request: "$userPrompt"
-Subject: "$subject"
-
-$depthDirective
-
-Explain the system architecture for "$subject".
-Break down the architecture into:
-1. High-level architecture summary.
-2. An illustrative architectural diagram using a Mermaid flowchart (```mermaid graph TD ... ```) or tagged DIAGRAM lines detailing nodes, layers, and data connections.
-3. Key architectural components/modules and their responsibilities.
-4. Data flow and interaction sequence between layers.
-""".trimIndent()
+            if (wantsComparison) {
+                directives.add("""
+COMPARISON DIRECTIVE:
+Provide a structured comparative analysis contrasting the concepts across key dimensions (mechanics, tradeoffs, use cases) with a decisive rule of thumb.
+""".trimIndent())
             }
 
-            UserIntent.WORKFLOW_PROCESS -> {
-                """
-${contextPrefix}User Request: "$userPrompt"
-Subject: "$subject"
-
-$depthDirective
-
-Break down this process or workflow into clear, sequential stages.
-Start with TITLE and OVERVIEW, then provide sequential STEP lines:
-
-TITLE: Short title for this workflow
-OVERVIEW: 2-3 sentences explaining the workflow goal
-STEP: Step 1 Title | Detailed description of action, input, and expected outcome
-STEP: Step 2 Title | Detailed description of action, input, and expected outcome
-STEP: Step 3 Title | Detailed description of action, input, and expected outcome
-(continue with STEP lines for all stages)
-KEY: Key takeaway or rule for this workflow
-""".trimIndent()
+            if (wantsCode) {
+                directives.add("""
+CODE DIRECTIVE:
+Include a clean, well-commented code snippet illustrating the concept in an appropriate markdown code block.
+""".trimIndent())
             }
 
-            UserIntent.CONCEPT_COMPARISON -> {
-                """
-${contextPrefix}User Request: "$userPrompt"
-Subject: "$subject"
-
-$depthDirective
-
-Provide an in-depth, structured comparison.
-Use comparative VS lines and structured overview:
-
-TITLE: Comparison of $subject
-OVERVIEW: Core distinction and when to use each
-VS: Aspect / Criterion | Concept A | Concept B
-(Provide 4-6 VS lines covering features, performance, tradeoffs, and use cases)
-KEY: Decisive rule of thumb for choosing between them
-""".trimIndent()
+            if (wantsSimple) {
+                directives.add("""
+SIMPLICITY DIRECTIVE:
+Explain using intuitive, everyday analogies and clear, accessible words (avoid obscure technical jargon).
+""".trimIndent())
             }
 
-            UserIntent.SIMPLIFIED_EXPLANATION -> {
-                PromptBuilder.buildExplainMoreSimplyPrompt(
-                    topic = subject,
-                    lessonTitle = "$subject Simplified",
-                    lessonContext = contextPrefix
-                )
-            }
-
-            UserIntent.DIAGRAM_SCHEMATIC -> {
-                """
-${contextPrefix}User Request: "$userPrompt"
-Subject: "$subject"
-
-$depthDirective
-
-Provide a visual explanation of "$subject".
-Include an illustrative Mermaid diagram (```mermaid ... ```) or tagged DIAGRAM structure detailing inputs, core mechanism, and outputs, followed by concise explanatory breakdown and key takeaways.
-""".trimIndent()
-            }
-
-            UserIntent.STRUCTURED_LESSON -> {
-                PromptBuilder.buildLearningLessonPrompt(
-                    topic = subject,
-                    level = effectiveLevel
-                )
-            }
-
-            UserIntent.GENERAL_CHAT -> {
-                PromptBuilder.buildAskAiPrompt(
-                    userMessage = if (contextPrefix.isNotBlank()) "$contextPrefix$userPrompt" else userPrompt,
-                    language = language,
-                    responseLength = responseLength,
-                    explanationLevel = if (isAdvanced) "advanced" else if (isConcise) "beginner" else null
-                )
+            if (wantsBrief) {
+                directives.add("""
+BREVITY DIRECTIVE:
+Keep the response focused, crisp, and concise without long conversational introductions.
+""".trimIndent())
+            } else if (isAdvanced) {
+                directives.add("""
+DEPTH & RIGOR DIRECTIVE:
+Deliver a comprehensive, deeply technical, and rigorous explanation covering exact mechanics, formal principles, and edge cases.
+""".trimIndent())
             }
         }
+
+        val combinedDirectives = directives.joinToString("\n\n")
+
+        val taskDirective = when (resolved.intent) {
+            UserIntent.CODE_ONLY -> "Provide ONLY the complete code implementation for this request. Do NOT include diagrams or lengthy prose."
+            UserIntent.DIAGNOSTIC_TROUBLESHOOT -> {
+                val priorSteps = extractPriorDiagnosticSteps(history)
+                val stepHistoryBlock = if (priorSteps.isNotBlank()) "Diagnostic History:\n$priorSteps\n" else ""
+                "${stepHistoryBlock}Analyze the issue and propose the next safe, decisive diagnostic step. Follow format:\nDIAGNOSTIC_STEP: 1\nACTION: Specific action\nRATIONALE: Why this check\nEXPECTED: What confirms fix/failure\nHAZARD: Safety warning\nFEEDBACK: Ask user for observation."
+            }
+            UserIntent.DIAGRAM_SCHEMATIC -> "Provide a clear conceptual explanation of \"$subject\", followed immediately by the mandatory Mermaid diagram (```mermaid ... ```), and conclude with 2-3 key takeaways."
+            UserIntent.SYSTEM_ARCHITECTURE -> "Explain the system architecture for \"$subject\". Detail the components, provide the required Mermaid architecture diagram showing layers and connections, and explain data flow."
+            UserIntent.WORKFLOW_PROCESS -> "Break down the execution process for \"$subject\". Present sequential stages${if (wantsDiagram) " and include the Mermaid flowchart" else ""}, highlighting the key takeaway."
+            UserIntent.CONCEPT_COMPARISON -> "Compare the key aspects of \"$subject\". Detail tradeoffs, differences, and a decisive rule of thumb."
+            UserIntent.SIMPLIFIED_EXPLANATION -> "Explain \"$subject\" in simple, everyday terms using an intuitive analogy. End with a short 'In short:' bullet list."
+            UserIntent.STRUCTURED_LESSON -> "Provide an engaging lesson on \"$subject\" with clear explanations, concrete examples, and key takeaways."
+            UserIntent.GENERAL_CHAT -> "Answer the user's request thoroughly, applying all active directives above."
+        }
+
+        return """
+${contextPrefix}User Request: "$userPrompt"
+Subject: "$subject"
+
+$combinedDirectives
+
+INSTRUCTION:
+$taskDirective
+""".trimIndent()
     }
 
     private fun isFollowUpQuery(lower: String, history: List<ChatMessageEntity>): Boolean {
@@ -391,12 +371,12 @@ Include an illustrative Mermaid diagram (```mermaid ... ```) or tagged DIAGRAM s
     private fun cleanSubjectFromPrompt(prompt: String): String {
         var s = prompt.trim()
         val prefixes = listOf(
-            "explain how to", "explain how", "explain what is", "explain",
+            "explain how to", "explain how a", "explain how an", "explain how", "explain what is", "explain",
             "how does a", "how does an", "how does", "how do i", "how do", "how to",
             "teach me about", "teach me", "what is a", "what is an", "what is",
             "show me an architecture of", "show me architecture of", "architecture of",
             "show an architecture of", "generate a cnn architecture diagram of",
-            "generate an architecture diagram of", "generate a", "generate",
+            "generate an architecture diagram of", "generate a diagram of", "generate a", "generate",
             "give me only the code for", "give me code for", "code for",
             "compare", "differences between", "my"
         )
@@ -406,8 +386,22 @@ Include an illustrative Mermaid diagram (```mermaid ... ```) or tagged DIAGRAM s
                 break
             }
         }
-        // Remove trailing punctuation
-        s = s.trimEnd('?', '.', '!', ':', ';').trim()
+        val suffixes = listOf(
+            "with diagram", "with a diagram", "with diagrams", "with flowchart",
+            "in simple terms", "simply", "briefly", "in detail", "with code",
+            "for beginner", "for beginners", "like i'm 5", "please"
+        )
+        var changed = true
+        while (changed) {
+            changed = false
+            for (sfx in suffixes) {
+                if (s.endsWith(sfx, ignoreCase = true)) {
+                    s = s.substring(0, s.length - sfx.length).trim()
+                    changed = true
+                }
+            }
+        }
+        s = s.trimEnd('?', '.', '!', ':', ';', ',').trim()
         return if (s.isNotBlank()) s else prompt
     }
 

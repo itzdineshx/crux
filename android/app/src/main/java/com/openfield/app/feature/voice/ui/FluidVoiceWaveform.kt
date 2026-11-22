@@ -4,7 +4,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,7 +30,7 @@ fun FluidVoiceWaveform(
     modifier: Modifier = Modifier,
     onTap: () -> Unit = {}
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = com.openfield.app.core.theme.LocalCruxPalette.current.isDark
 
     // Continuous time oscillator for smooth harmonic motion
     val infiniteTransition = rememberInfiniteTransition(label = "WaveformOscillator")

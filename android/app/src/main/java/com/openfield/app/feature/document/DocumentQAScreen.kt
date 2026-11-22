@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.MoreVert
@@ -75,8 +77,10 @@ import com.openfield.app.core.components.ScreenTopBar
 import com.openfield.app.core.components.SuggestionChips
 import com.openfield.app.core.theme.CardShape
 import com.openfield.app.core.theme.OpenFieldBackground
+import com.openfield.app.core.theme.OpenFieldCardBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
 import com.openfield.app.core.theme.OpenFieldError
+import com.openfield.app.core.theme.OpenFieldMutedText
 import com.openfield.app.core.theme.OpenFieldNavyText
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
 import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
@@ -158,46 +162,54 @@ fun DocumentQAScreen(
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    IconButton(onClick = { showMenu = !showMenu }) {
-                        Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Document options")
-                    }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Import document") },
-                            onClick = {
-                                showMenu = false
-                                openPicker()
-                            },
-                            leadingIcon = { Icon(Icons.Default.UploadFile, contentDescription = null) }
-                        )
-                        if (documents.size > 1) {
-                            DropdownMenuItem(
-                                text = { Text("Search all documents (${documents.size})") },
-                                onClick = {
-                                    showMenu = false
-                                    controller.selectAllDocuments()
-                                }
-                            )
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Document options", tint = OpenFieldNavyText)
                         }
-                        if (activeDoc != null) {
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            modifier = Modifier.background(OpenFieldCardBackground)
+                        ) {
                             DropdownMenuItem(
-                                text = { Text("Re-index current document") },
+                                text = { Text("Import document", color = OpenFieldNavyText) },
                                 onClick = {
                                     showMenu = false
-                                    controller.reindexDocument(context, activeDoc.id)
+                                    openPicker()
                                 },
-                                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) }
+                                leadingIcon = { Icon(Icons.Default.UploadFile, contentDescription = null, tint = OpenFieldNavyText) }
+                            )
+                            if (documents.size > 1) {
+                                DropdownMenuItem(
+                                    text = { Text("Search all documents (${documents.size})", color = OpenFieldNavyText) },
+                                    onClick = {
+                                        showMenu = false
+                                        controller.selectAllDocuments()
+                                    },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, tint = OpenFieldNavyText) }
+                                )
+                            }
+                            if (activeDoc != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Re-index current document", color = OpenFieldNavyText) },
+                                    onClick = {
+                                        showMenu = false
+                                        controller.reindexDocument(context, activeDoc.id)
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = OpenFieldNavyText) }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Clear conversation", color = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
+                                onClick = {
+                                    showMenu = false
+                                    controller.stopAnswer()
+                                    controller.clearMessages()
+                                },
+                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
+                                enabled = messages.isNotEmpty()
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text("Clear conversation") },
-                            onClick = {
-                                showMenu = false
-                                controller.stopAnswer()
-                                controller.clearMessages()
-                            },
-                            enabled = messages.isNotEmpty()
-                        )
                     }
                 }
             )
@@ -350,6 +362,8 @@ fun DocumentQAScreen(
                     sourcePage = msg.sourcePage,
                     citationValidation = msg.citationValidation,
                     isComplete = msg.isComplete,
+                    onEditClick = if (msg.isUser) { { inputQuestion = msg.text } } else null,
+                    onEditPrompt = if (msg.isUser) { { edited -> ask(edited) } } else null,
                     pendingLabel = "Searching your document…",
                     onSourceClick = { activeDoc?.let { onNavigateToDocumentDetail(it.id) } },
                     onSpeakClick = if (!msg.isUser && msg.text.isNotBlank()) {

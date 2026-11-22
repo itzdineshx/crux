@@ -3,7 +3,6 @@ package com.openfield.app.feature.voice.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,7 +32,7 @@ fun VoicePersonaSelectorSheet(
     speechSynthesisManager: SpeechSynthesisManager,
     onDismiss: () -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = com.openfield.app.core.theme.LocalCruxPalette.current.isDark
     val surfaceColor = if (isDark) Color(0xFF161F2E) else Color.White
     val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)

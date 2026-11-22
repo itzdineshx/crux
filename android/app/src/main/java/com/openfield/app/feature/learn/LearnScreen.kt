@@ -81,6 +81,7 @@ import com.openfield.app.core.components.SectionTitle
 import com.openfield.app.core.components.SuggestionChips
 import com.openfield.app.core.theme.CardShape
 import com.openfield.app.core.theme.OpenFieldBackground
+import com.openfield.app.core.theme.OpenFieldCardBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
 import com.openfield.app.core.theme.OpenFieldError
 import com.openfield.app.core.theme.OpenFieldErrorBg
@@ -785,7 +786,7 @@ private fun InteractiveFlipCard(
             .clickable { isFlipped = !isFlipped },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (rotation <= 90f) Color.White else Color(0xFFF0F4FF)
+            containerColor = if (rotation <= 90f) OpenFieldCardBackground else OpenFieldPrimaryBlueLight
         ),
         border = BorderStroke(
             1.dp,

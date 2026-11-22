@@ -58,11 +58,46 @@ class ChatController(
     private val messageVersions = mutableMapOf<String, MutableList<String>>()
     private val activeVersionIndices = MutableStateFlow<Map<String, Int>>(emptyMap())
 
-    fun switchMessageVersion(messageId: String, newIndex: Int) {
+    fun switchMessageVersion(sessionId: String? = null, messageId: String, newIndex: Int) {
         val versions = messageVersions[messageId] ?: return
         if (newIndex in versions.indices) {
             activeVersionIndices.value = activeVersionIndices.value + (messageId to newIndex)
+            val targetText = versions[newIndex]
+            if (sessionId != null) {
+                scope.launch(Dispatchers.IO) {
+                    chatDao.updateMessageContent(messageId, targetText, isComplete = true)
+                    val allMessages = chatDao.getMessages(sessionId)
+                    val msg = allMessages.firstOrNull { it.id == messageId }
+                    if (msg != null) {
+                        if (msg.isUser) {
+                            val asstMsg = allMessages.firstOrNull { !it.isUser && it.timestamp > msg.timestamp }
+                            if (asstMsg != null) {
+                                val asstVersions = messageVersions[asstMsg.id]
+                                if (!asstVersions.isNullOrEmpty()) {
+                                    val asstIdx = newIndex.coerceIn(0, asstVersions.size - 1)
+                                    activeVersionIndices.value = activeVersionIndices.value + (asstMsg.id to asstIdx)
+                                    chatDao.updateMessageContent(asstMsg.id, asstVersions[asstIdx], isComplete = true)
+                                }
+                            }
+                        } else {
+                            val userMsg = allMessages.lastOrNull { it.isUser && it.timestamp < msg.timestamp }
+                            if (userMsg != null) {
+                                val userVersions = messageVersions[userMsg.id]
+                                if (!userVersions.isNullOrEmpty()) {
+                                    val userIdx = newIndex.coerceIn(0, userVersions.size - 1)
+                                    activeVersionIndices.value = activeVersionIndices.value + (userMsg.id to userIdx)
+                                    chatDao.updateMessageContent(userMsg.id, userVersions[userIdx], isComplete = true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    fun switchMessageVersion(messageId: String, newIndex: Int) {
+        switchMessageVersion(null, messageId, newIndex)
     }
 
     fun getMessagesFlow(sessionId: String): Flow<List<ChatMessage>> {
@@ -164,9 +199,10 @@ class ChatController(
         imageUri: String? = null,
         knowledgeScopeId: String? = null,
         knowledgeScopeTitle: String? = null,
-        mode: String? = null
+        mode: String? = null,
+        targetAssistantMsgId: String? = null
     ) {
-        val assistantMsgId = UUID.randomUUID().toString()
+        val assistantMsgId = targetAssistantMsgId ?: UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
 
         activeGenerationJob?.cancel()
@@ -210,17 +246,21 @@ class ChatController(
                 else -> null
             }
 
-            chatDao.insertMessage(
-                ChatMessageEntity(
-                    id = assistantMsgId,
-                    sessionId = sessionId,
-                    isUser = false,
-                    text = "",
-                    timestamp = now + 1,
-                    stepsJson = if (resolvedMode != null) "MODE:$resolvedMode" else null,
-                    isComplete = false
+            if (targetAssistantMsgId == null) {
+                chatDao.insertMessage(
+                    ChatMessageEntity(
+                        id = assistantMsgId,
+                        sessionId = sessionId,
+                        isUser = false,
+                        text = "",
+                        timestamp = now + 1,
+                        stepsJson = if (resolvedMode != null) "MODE:$resolvedMode" else null,
+                        isComplete = false
+                    )
                 )
-            )
+            } else {
+                chatDao.updateMessageContent(assistantMsgId, "", isComplete = false)
+            }
 
             chatDao.getSession(sessionId)?.let { session ->
                 val isFirstMessage = session.messageCount == 0
@@ -392,6 +432,77 @@ class ChatController(
                     }
                     if (activeGenerationJob === thisJob) _isGenerating.value = false
                 }
+            }
+        }
+    }
+
+    fun editAndBranchMessage(
+        sessionId: String,
+        userMessageId: String,
+        revisedText: String,
+        language: String? = null,
+        responseLength: String? = null,
+        explanationLevel: String? = null,
+        measurementUnits: String? = null,
+        customMemory: String? = null,
+        mode: String? = null
+    ) {
+        scope.launch(Dispatchers.IO) {
+            val allMessages = chatDao.getMessages(sessionId)
+            val userMsg = allMessages.firstOrNull { it.id == userMessageId } ?: return@launch
+            val assistantMsg = allMessages.firstOrNull { !it.isUser && it.timestamp > userMsg.timestamp }
+
+            // 1. Version user message
+            val userVersions = messageVersions.getOrPut(userMsg.id) { mutableListOf() }
+            if (userMsg.text.isNotBlank() && !userVersions.contains(userMsg.text)) {
+                userVersions.add(userMsg.text)
+            }
+            if (!userVersions.contains(revisedText)) {
+                userVersions.add(revisedText)
+            }
+            val newUserIdx = userVersions.indexOf(revisedText)
+            activeVersionIndices.value = activeVersionIndices.value + (userMsg.id to newUserIdx)
+            chatDao.updateMessageContent(userMsg.id, revisedText, isComplete = true)
+
+            // 2. Version assistant message and overwrite in-place
+            if (assistantMsg != null) {
+                val asstVersions = messageVersions.getOrPut(assistantMsg.id) { mutableListOf() }
+                if (assistantMsg.text.isNotBlank() && !asstVersions.contains(assistantMsg.text)) {
+                    asstVersions.add(assistantMsg.text)
+                }
+
+                // Delete any trailing downstream messages after assistantMsg
+                val downstream = allMessages.filter { it.timestamp > assistantMsg.timestamp }
+                for (d in downstream) {
+                    chatDao.deleteMessage(d.id)
+                }
+
+                chatDao.updateMessageContent(assistantMsg.id, "", isComplete = false)
+
+                startGeneration(
+                    sessionId = sessionId,
+                    userPrompt = revisedText,
+                    insertUserMessage = false,
+                    language = language,
+                    responseLength = responseLength,
+                    explanationLevel = explanationLevel,
+                    measurementUnits = measurementUnits,
+                    customMemory = customMemory,
+                    mode = mode,
+                    targetAssistantMsgId = assistantMsg.id
+                )
+            } else {
+                startGeneration(
+                    sessionId = sessionId,
+                    userPrompt = revisedText,
+                    insertUserMessage = false,
+                    language = language,
+                    responseLength = responseLength,
+                    explanationLevel = explanationLevel,
+                    measurementUnits = measurementUnits,
+                    customMemory = customMemory,
+                    mode = mode
+                )
             }
         }
     }

@@ -202,16 +202,17 @@ fun CrossSourceQaScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                             )
+                            val isDark = com.openfield.app.core.theme.LocalCruxPalette.current.isDark
                             selectedSources.forEach { source ->
                                 val (icon, tintColor, bgColor) = when (source.type) {
-                                    KnowledgeSourceType.DOCUMENT -> Triple(Icons.Default.Description, Color(0xFFE11D48), Color(0xFFFFF1F2))
-                                    KnowledgeSourceType.KNOWLEDGE_PACK -> Triple(Icons.AutoMirrored.Filled.MenuBook, Color(0xFF0D9488), Color(0xFFF0FDFA))
-                                    KnowledgeSourceType.NOTE -> Triple(Icons.AutoMirrored.Filled.Note, Color(0xFFD97706), Color(0xFFFEF3C7))
-                                    KnowledgeSourceType.CONVERSATION -> Triple(Icons.Default.SmartToy, Color(0xFF2563EB), Color(0xFFEFF6FF))
-                                    KnowledgeSourceType.LEARNING_TOPIC -> Triple(Icons.Default.AutoAwesome, Color(0xFF9333EA), Color(0xFFFAF5FF))
+                                    KnowledgeSourceType.DOCUMENT -> Triple(Icons.Default.Description, Color(0xFFE11D48), if (isDark) Color(0xFF3B1219) else Color(0xFFFFF1F2))
+                                    KnowledgeSourceType.KNOWLEDGE_PACK -> Triple(Icons.AutoMirrored.Filled.MenuBook, Color(0xFF0D9488), if (isDark) Color(0xFF042F2E) else Color(0xFFF0FDFA))
+                                    KnowledgeSourceType.NOTE -> Triple(Icons.AutoMirrored.Filled.Note, Color(0xFFD97706), if (isDark) Color(0xFF451A03) else Color(0xFFFEF3C7))
+                                    KnowledgeSourceType.CONVERSATION -> Triple(Icons.Default.SmartToy, Color(0xFF2563EB), if (isDark) Color(0xFF172554) else Color(0xFFEFF6FF))
+                                    KnowledgeSourceType.LEARNING_TOPIC -> Triple(Icons.Default.AutoAwesome, Color(0xFF9333EA), if (isDark) Color(0xFF2E1065) else Color(0xFFFAF5FF))
                                 }
                                 AssistChip(
-                                    onClick = {},
+                                    onClick = { controller.toggleEvidenceExplorer(true) },
                                     label = {
                                         Text(
                                             text = source.title,
@@ -325,6 +326,8 @@ fun CrossSourceQaScreen(
                     sourcePage = msg.sourcePage,
                     citationValidation = msg.citationValidation,
                     isComplete = !isGenerating || msg.isUser,
+                    onEditClick = if (msg.isUser) { { inputQuestion = msg.text } } else null,
+                    onEditPrompt = if (msg.isUser) { { edited -> ask(edited) } } else null,
                     pendingLabel = "Synthesizing across sources…",
                     onSourceClick = { controller.toggleEvidenceExplorer(true) },
                     isSaved = isSaved,

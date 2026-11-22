@@ -44,8 +44,11 @@ import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
 import com.openfield.app.core.theme.OpenFieldNavyText
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
+import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
 import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
+import com.openfield.app.core.theme.OpenFieldSuccessBg
+import com.openfield.app.core.theme.OpenFieldSuccessText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -203,13 +206,13 @@ private fun EvidenceCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFFEDE7F6))
+                            .background(OpenFieldPrimaryBlueLight)
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "$matchPercentage% match",
                             style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF5E35B1),
+                                color = OpenFieldPrimaryBlue,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp
                             )
@@ -236,13 +239,13 @@ private fun EvidenceCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFE8F5E9))
+                                .background(OpenFieldSuccessBg)
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = item.section,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    color = Color(0xFF2E7D32),
+                                    color = OpenFieldSuccessText,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.sp
                                 )

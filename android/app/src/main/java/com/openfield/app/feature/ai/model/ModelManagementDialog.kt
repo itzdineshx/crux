@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
+import com.openfield.app.core.theme.OpenFieldErrorBg
+import com.openfield.app.core.theme.OpenFieldErrorText
 import com.openfield.app.core.theme.OpenFieldNavyText
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
 import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
@@ -352,14 +354,14 @@ fun ModelManagementDialog(
                                     if (lastError != null) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = Color(0xFFFEE2E2),
+                                            color = OpenFieldErrorBg,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(bottom = 6.dp)
                                         ) {
                                             Text(
                                                 text = lastError,
-                                                color = Color(0xFF991B1B),
+                                                color = OpenFieldErrorText,
                                                 fontSize = 11.sp,
                                                 modifier = Modifier.padding(10.dp)
                                             )
@@ -391,14 +393,14 @@ fun ModelManagementDialog(
                             if (currentState is ModelInstallationState.Error) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFFFEE2E2),
+                                    color = OpenFieldErrorBg,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(bottom = 8.dp)
-                                ) {
+                                 ) {
                                     Text(
                                         text = currentState.message,
-                                        color = Color(0xFF991B1B),
+                                        color = OpenFieldErrorText,
                                         fontSize = 11.sp,
                                         modifier = Modifier.padding(10.dp)
                                     )

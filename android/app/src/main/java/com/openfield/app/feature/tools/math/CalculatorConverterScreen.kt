@@ -71,6 +71,7 @@ import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
 import com.openfield.app.core.theme.OpenFieldError
 import com.openfield.app.core.theme.OpenFieldNavyText
+import com.openfield.app.core.theme.OpenFieldPrimary
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
 import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
 import com.openfield.app.core.theme.OpenFieldSecondaryBackground
@@ -495,7 +496,7 @@ private fun UnitConverterView() {
                 Icon(
                     imageVector = Icons.Default.SwapHoriz,
                     contentDescription = "Swap units",
-                    tint = OpenFieldPrimaryBlue,
+                    tint = OpenFieldPrimary,
                     modifier = Modifier
                         .graphicsLayer { rotationZ = swapAngle }
                         .size(32.dp)

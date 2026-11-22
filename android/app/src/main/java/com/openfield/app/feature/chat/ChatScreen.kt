@@ -71,7 +71,10 @@ import com.openfield.app.core.components.OpenFieldLogo
 import com.openfield.app.core.components.ScreenTopBar
 import com.openfield.app.core.components.UnifiedOmnibar
 import com.openfield.app.core.theme.OpenFieldBackground
+import com.openfield.app.core.theme.OpenFieldCardBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
+import com.openfield.app.core.theme.OpenFieldError
+import com.openfield.app.core.theme.OpenFieldMutedText
 import com.openfield.app.core.theme.OpenFieldNavyText
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
 import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
@@ -210,40 +213,46 @@ fun ChatScreen(
                         repository.chatController.stopGeneration()
                         onNavigateBack()
                     }) {
-                        Icon(imageVector = Icons.Default.EditNote, contentDescription = "New conversation")
+                        Icon(imageVector = Icons.Default.EditNote, contentDescription = "New conversation", tint = OpenFieldNavyText)
                     }
-                    IconButton(onClick = { showMenu = !showMenu }) {
-                        Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Chat options")
-                    }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Regenerate response") },
-                            onClick = {
-                                showMenu = false
-                                repository.chatController.regenerateLastResponse(sessionId)
-                            },
-                            leadingIcon = { Icon(Icons.Default.Autorenew, contentDescription = null) },
-                            enabled = messages.any { it.isUser } && !isGenerating
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Clear messages") },
-                            onClick = {
-                                showMenu = false
-                                showClearDialog = true
-                            },
-                            leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
-                            enabled = messages.isNotEmpty()
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete conversation") },
-                            onClick = {
-                                showMenu = false
-                                repository.chatController.stopGeneration()
-                                repository.deleteSession(sessionId)
-                                onNavigateBack()
-                            },
-                            leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) }
-                        )
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Chat options", tint = OpenFieldNavyText)
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            modifier = Modifier.background(OpenFieldCardBackground)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Regenerate response", color = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
+                                onClick = {
+                                    showMenu = false
+                                    repository.chatController.regenerateLastResponse(sessionId)
+                                },
+                                leadingIcon = { Icon(Icons.Default.Autorenew, contentDescription = null, tint = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
+                                enabled = messages.any { it.isUser } && !isGenerating
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Clear messages", color = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
+                                onClick = {
+                                    showMenu = false
+                                    showClearDialog = true
+                                },
+                                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
+                                enabled = messages.isNotEmpty()
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete conversation", color = OpenFieldError) },
+                                onClick = {
+                                    showMenu = false
+                                    repository.chatController.stopGeneration()
+                                    repository.deleteSession(sessionId)
+                                    onNavigateBack()
+                                },
+                                leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = OpenFieldError) }
+                            )
+                        }
                     }
                 }
             )
@@ -336,13 +345,18 @@ fun ChatScreen(
                             onEditClick = if (msg.isUser) {
                                 { inputMessage = msg.text }
                             } else null,
+                            onEditPrompt = if (msg.isUser) {
+                                { editedText ->
+                                    repository.editAndBranchMessage(sessionId, msg.id, editedText)
+                                }
+                            } else null,
                             version = msg.currentVersionIndex + 1,
                             totalVersions = maxOf(1, msg.versions.size),
                             onPrevVersion = if (msg.currentVersionIndex > 0) {
-                                { repository.chatController.switchMessageVersion(msg.id, msg.currentVersionIndex - 1) }
+                                { repository.chatController.switchMessageVersion(sessionId, msg.id, msg.currentVersionIndex - 1) }
                             } else null,
                             onNextVersion = if (msg.currentVersionIndex < msg.versions.size - 1) {
-                                { repository.chatController.switchMessageVersion(msg.id, msg.currentVersionIndex + 1) }
+                                { repository.chatController.switchMessageVersion(sessionId, msg.id, msg.currentVersionIndex + 1) }
                             } else null,
                             onFollowUpAction = { actionText -> send(actionText) },
                             onSpeakClick = if (!msg.isUser && msg.text.isNotBlank()) {

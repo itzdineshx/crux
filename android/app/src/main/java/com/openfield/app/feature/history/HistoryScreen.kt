@@ -111,8 +111,8 @@ fun HistoryScreen(
                     val newId = repository.createNewSession("New Chat")
                     onNavigateToChat(newId)
                 },
-                containerColor = OpenFieldPrimaryBlue,
-                contentColor = Color.White
+                containerColor = com.openfield.app.core.theme.LocalCruxPalette.current.primary,
+                contentColor = if (com.openfield.app.core.theme.LocalCruxPalette.current.isDark) com.openfield.app.core.theme.LocalCruxPalette.current.background else Color.White
             ) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = "New Conversation")
             }
@@ -208,7 +208,8 @@ fun HistoryScreen(
     if (sessionToRenameId != null) {
         AlertDialog(
             onDismissRequest = { sessionToRenameId = null },
-            title = { Text("Rename Conversation") },
+            containerColor = OpenFieldBackground,
+            title = { Text("Rename Conversation", color = OpenFieldNavyText) },
             text = {
                 OutlinedTextField(
                     value = renameText,

@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -43,7 +42,7 @@ fun CruxAdaptiveOrb(
     amplitude: Float, // 0.0f to 1.0f (live mic or TTS audio volume)
     modifier: Modifier = Modifier,
     size: Dp = 220.dp,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = com.openfield.app.core.theme.LocalCruxPalette.current.isDark,
     onClick: () -> Unit = {}
 ) {
     // 1. Smooth voice amplitude with spring physics so motion feels fluid

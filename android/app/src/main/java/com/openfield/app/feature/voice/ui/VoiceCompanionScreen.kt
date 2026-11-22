@@ -5,7 +5,6 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -73,7 +72,8 @@ fun VoiceCompanionScreen(
     voiceCallManager: VoiceCallManager,
     onClose: () -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
+    val palette = com.openfield.app.core.theme.LocalCruxPalette.current
+    val isDark = palette.isDark
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
@@ -114,11 +114,11 @@ fun VoiceCompanionScreen(
         }
     }
 
-    // Clean pure white background in light mode (Matching Image 1) and obsidian in dark mode (Matching Image 2)
-    val backgroundColor = if (isDark) Color(0xFF090D16) else Color.White
-    val surfaceColor = if (isDark) Color(0xFF131A26) else Color.White
-    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    // Clean background and surface adapting strictly to in-app CruxPalette
+    val backgroundColor = if (isDark) palette.background else Color.White
+    val surfaceColor = if (isDark) palette.cardBackground else Color.White
+    val textPrimary = if (isDark) palette.navyText else Color(0xFF0F172A)
+    val textSecondary = if (isDark) palette.secondaryText else Color(0xFF64748B)
 
     // Map callState to CruxOrbState
     val orbState = remember(callState) {
@@ -244,7 +244,8 @@ fun VoiceCompanionScreen(
 
                     DropdownMenu(
                         expanded = showTopMenu,
-                        onDismissRequest = { showTopMenu = false }
+                        onDismissRequest = { showTopMenu = false },
+                        modifier = Modifier.background(surfaceColor)
                     ) {
                         DropdownMenuItem(
                             text = { Text("Change Voice (Male / Female)") },

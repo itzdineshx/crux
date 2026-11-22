@@ -47,6 +47,10 @@ fun PrimaryButton(
     height: Dp = 52.dp,
     shape: RoundedCornerShape = ButtonShape
 ) {
+    val palette = com.openfield.app.core.theme.LocalCruxPalette.current
+    val primaryColor = palette.primary
+    val onPrimaryColor = if (palette.isDark) palette.background else Color.White
+
     Button(
         onClick = onClick,
         modifier = modifier
@@ -55,10 +59,10 @@ fun PrimaryButton(
         enabled = enabled,
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = OpenFieldPrimaryBlue,
-            contentColor = Color.White,
-            disabledContainerColor = OpenFieldPrimaryBlue.copy(alpha = 0.4f),
-            disabledContentColor = Color.White.copy(alpha = 0.8f)
+            containerColor = primaryColor,
+            contentColor = onPrimaryColor,
+            disabledContainerColor = primaryColor.copy(alpha = 0.4f),
+            disabledContentColor = onPrimaryColor.copy(alpha = 0.6f)
         ),
         elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 0.dp,
@@ -74,7 +78,7 @@ fun PrimaryButton(
                     imageVector = leadingIcon,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = Color.White
+                    tint = onPrimaryColor
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
@@ -83,7 +87,7 @@ fun PrimaryButton(
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
-                    color = Color.White
+                    color = onPrimaryColor
                 )
             )
             if (trailingIcon != null) {
@@ -92,7 +96,7 @@ fun PrimaryButton(
                     imageVector = trailingIcon,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = Color.White
+                    tint = onPrimaryColor
                 )
             }
         }

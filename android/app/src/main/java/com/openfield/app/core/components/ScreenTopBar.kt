@@ -59,7 +59,8 @@ fun ScreenTopBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = OpenFieldBackground,
             titleContentColor = OpenFieldNavyText,
-            navigationIconContentColor = OpenFieldNavyText
+            navigationIconContentColor = OpenFieldNavyText,
+            actionIconContentColor = OpenFieldNavyText
         )
     )
 }

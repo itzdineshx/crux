@@ -73,6 +73,11 @@ import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
 import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.core.theme.OpenFieldSuccess
+import com.openfield.app.core.theme.OpenFieldError
+import com.openfield.app.core.theme.OpenFieldErrorBg
+import com.openfield.app.core.theme.OpenFieldErrorBorder
+import com.openfield.app.core.theme.OpenFieldErrorText
+import com.openfield.app.core.theme.OpenFieldSuccessBg
 import com.openfield.app.data.repository.OpenFieldRepository
 import com.openfield.app.feature.ai.model.ModelCatalog
 import com.openfield.app.feature.ai.model.ModelInstallationState
@@ -456,7 +461,7 @@ fun ModelSetupScreen(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFFE8F5E9),
+                            color = OpenFieldSuccessBg,
                             modifier = Modifier.size(56.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -502,15 +507,15 @@ fun ModelSetupScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = CardShape,
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
-                        border = BorderStroke(1.dp, Color(0xFFEF9A9A))
+                        colors = CardDefaults.cardColors(containerColor = OpenFieldErrorBg),
+                        border = BorderStroke(1.dp, OpenFieldErrorBorder)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
                                 text = "Download Error",
                                 style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFD32F2F)
+                                    color = OpenFieldErrorText
                                 )
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -524,7 +529,7 @@ fun ModelSetupScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             Button(
                                 onClick = { modelRepository.startDownload(s.model ?: ModelCatalog.GEMMA_4_E2B) },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
+                                colors = ButtonDefaults.buttonColors(containerColor = OpenFieldError),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))

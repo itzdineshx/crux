@@ -146,21 +146,24 @@ fun KnowledgeCenterScreen(
             )
         },
         floatingActionButton = {
+            val palette = com.openfield.app.core.theme.LocalCruxPalette.current
+            val fabBg = palette.primary
+            val fabFg = if (palette.isDark) palette.background else Color.White
             if (selectedTab == 2) {
                 FloatingActionButton(
                     onClick = {
                         documentPickerLauncher.launch(arrayOf("application/pdf", "text/plain"))
                     },
-                    containerColor = OpenFieldPrimaryBlue,
-                    contentColor = Color.White
+                    containerColor = fabBg,
+                    contentColor = fabFg
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = "Import Document")
                 }
             } else if (selectedTab == 3) {
                 FloatingActionButton(
                     onClick = { showCreateCollectionDialog = true },
-                    containerColor = OpenFieldPrimaryBlue,
-                    contentColor = Color.White
+                    containerColor = fabBg,
+                    contentColor = fabFg
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = "Create Collection")
                 }

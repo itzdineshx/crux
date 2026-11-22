@@ -92,6 +92,10 @@ import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
 import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.core.theme.OpenFieldSuccess
+import com.openfield.app.core.theme.OpenFieldWarningBg
+import com.openfield.app.core.theme.OpenFieldWarningBorder
+import com.openfield.app.core.theme.OpenFieldWarningIcon
+import com.openfield.app.core.theme.OpenFieldWarningText
 import com.openfield.app.data.repository.OpenFieldRepository
 import com.openfield.app.feature.ai.mode.ImageAnalysisSections
 import com.openfield.app.feature.ai.mode.VisionAnalysisMode
@@ -710,8 +714,8 @@ private fun AnalysisResult(
         ?: "Note: Some similar plants, objects or components can be hazardous or misleading. Use this for general identification only."
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFFFEF7ED),
-        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+        color = OpenFieldWarningBg,
+        border = BorderStroke(1.dp, OpenFieldWarningBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -721,14 +725,14 @@ private fun AnalysisResult(
             Icon(
                 imageVector = Icons.Default.Info,
                 contentDescription = null,
-                tint = Color(0xFFD97706),
+                tint = OpenFieldWarningIcon,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = Markdown.toPlainText(advisory).replace("\n", " "),
                 style = MaterialTheme.typography.bodySmall.copy(
-                    color = Color(0xFF92400E),
+                    color = OpenFieldWarningText,
                     fontSize = 12.sp,
                     lineHeight = 16.sp
                 )

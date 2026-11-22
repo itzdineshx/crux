@@ -34,6 +34,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -74,7 +76,10 @@ import com.openfield.app.core.components.CruxLogo
 import com.openfield.app.core.components.OpenFieldLogo
 import com.openfield.app.core.components.UnifiedOmnibar
 import com.openfield.app.core.theme.OpenFieldBackground
+import com.openfield.app.core.theme.OpenFieldCardBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
+import com.openfield.app.core.theme.OpenFieldError
+import com.openfield.app.core.theme.OpenFieldMutedText
 import com.openfield.app.core.theme.OpenFieldNavyText
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
 import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
@@ -294,7 +299,7 @@ fun HomeScreen(
                     }
 
                     Box {
-                        IconButton(onClick = { showMenu = !showMenu }) {
+                        IconButton(onClick = { showMenu = true }) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = "Chat options",
@@ -302,34 +307,56 @@ fun HomeScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                         }
-                        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            modifier = Modifier.background(OpenFieldCardBackground)
+                        ) {
                             DropdownMenuItem(
-                                text = { Text("Regenerate response") },
+                                text = { Text("New conversation", color = OpenFieldNavyText) },
+                                onClick = {
+                                    showMenu = false
+                                    repository.chatController.stopGeneration()
+                                    activeSessionId = null
+                                    inputMessage = ""
+                                },
+                                leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null, tint = OpenFieldNavyText) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("All conversations", color = OpenFieldNavyText) },
+                                onClick = {
+                                    showMenu = false
+                                    onOpenDrawer?.invoke() ?: onNavigateToChat("")
+                                },
+                                leadingIcon = { Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = OpenFieldNavyText) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Regenerate response", color = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
                                 onClick = {
                                     showMenu = false
                                     activeSessionId?.let { repository.chatController.regenerateLastResponse(it) }
                                 },
-                                leadingIcon = { Icon(Icons.Default.Autorenew, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.Autorenew, contentDescription = null, tint = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
                                 enabled = messages.any { it.isUser } && !isGenerating
                             )
                             DropdownMenuItem(
-                                text = { Text("Clear messages") },
+                                text = { Text("Clear messages", color = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
                                 onClick = {
                                     showMenu = false
                                     showClearDialog = true
                                 },
-                                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, tint = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
                                 enabled = messages.isNotEmpty()
                             )
                             DropdownMenuItem(
-                                text = { Text("Delete conversation") },
+                                text = { Text("Delete conversation", color = if (activeSessionId != null) OpenFieldError else OpenFieldMutedText) },
                                 onClick = {
                                     showMenu = false
                                     repository.chatController.stopGeneration()
                                     activeSessionId?.let { repository.deleteSession(it) }
                                     activeSessionId = null
                                 },
-                                leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = if (activeSessionId != null) OpenFieldError else OpenFieldMutedText) },
                                 enabled = activeSessionId != null
                             )
                         }
@@ -392,13 +419,20 @@ fun HomeScreen(
                             onEditClick = if (msg.isUser) {
                                 { inputMessage = msg.text }
                             } else null,
+                            onEditPrompt = if (msg.isUser) {
+                                { editedText ->
+                                    activeSessionId?.let { sId ->
+                                        repository.editAndBranchMessage(sId, msg.id, editedText, mode = msg.mode ?: conversationMode)
+                                    } ?: send(editedText, mode = msg.mode ?: conversationMode)
+                                }
+                            } else null,
                             version = msg.currentVersionIndex + 1,
                             totalVersions = maxOf(1, msg.versions.size),
                             onPrevVersion = if (msg.currentVersionIndex > 0) {
-                                { repository.chatController.switchMessageVersion(msg.id, msg.currentVersionIndex - 1) }
+                                { repository.chatController.switchMessageVersion(activeSessionId, msg.id, msg.currentVersionIndex - 1) }
                             } else null,
                             onNextVersion = if (msg.currentVersionIndex < msg.versions.size - 1) {
-                                { repository.chatController.switchMessageVersion(msg.id, msg.currentVersionIndex + 1) }
+                                { repository.chatController.switchMessageVersion(activeSessionId, msg.id, msg.currentVersionIndex + 1) }
                             } else null,
                             onFollowUpAction = { actionText -> send(actionText, mode = msg.mode ?: conversationMode) },
                             onSpeakClick = if (!msg.isUser && msg.text.isNotBlank()) {

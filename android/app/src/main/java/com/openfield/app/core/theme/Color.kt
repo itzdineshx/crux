@@ -132,6 +132,9 @@ val LocalCruxPalette = staticCompositionLocalOf { LightCruxPalette }
 // ============================================================================
 // Dynamic Composable Color Accessors (Seamless Theme Reactivity)
 // ============================================================================
+val OpenFieldPrimary: Color
+    @Composable get() = LocalCruxPalette.current.primary
+
 val OpenFieldPrimaryBlueLight: Color
     @Composable get() = LocalCruxPalette.current.primaryLight
 

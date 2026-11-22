@@ -57,6 +57,7 @@ fun CreateCollectionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = com.openfield.app.core.theme.OpenFieldBackground,
         title = {
             Text(
                 text = "New Collection",

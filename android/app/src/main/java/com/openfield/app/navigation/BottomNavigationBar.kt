@@ -111,8 +111,8 @@ fun OpenFieldBottomBar(
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = OpenFieldPrimaryBlue,
-                        selectedTextColor = OpenFieldPrimaryBlue,
+                        selectedIconColor = com.openfield.app.core.theme.LocalCruxPalette.current.primary,
+                        selectedTextColor = com.openfield.app.core.theme.LocalCruxPalette.current.primary,
                         unselectedIconColor = OpenFieldSecondaryText,
                         unselectedTextColor = OpenFieldSecondaryText,
                         indicatorColor = OpenFieldPrimaryBlueLight

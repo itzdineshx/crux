@@ -69,6 +69,7 @@ import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
 import com.openfield.app.core.theme.OpenFieldNavyText
 import com.openfield.app.core.theme.OpenFieldPrimaryBlue
+import com.openfield.app.core.theme.OpenFieldPrimaryBlueLight
 import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.data.repository.OpenFieldRepository
@@ -400,7 +401,7 @@ private fun ToolResultRow(tool: ToolQuickMatch) {
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFEFF6FF)),
+                    .background(OpenFieldPrimaryBlueLight),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(tool.icon, contentDescription = null, tint = OpenFieldPrimaryBlue, modifier = Modifier.size(20.dp))
