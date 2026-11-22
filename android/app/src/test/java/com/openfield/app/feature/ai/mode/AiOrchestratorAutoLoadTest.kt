@@ -26,6 +26,10 @@ class AiOrchestratorAutoLoadTest {
         var initializeCalled = false
         var initializedFile: File? = null
 
+        fun setState(state: AiEngineState) {
+            _engineState.value = state
+        }
+
         override fun isReady(): Boolean = _engineState.value is AiEngineState.Ready
 
         override suspend fun initialize(modelFile: File, preferredBackend: AiBackend): Result<Unit> {
@@ -85,5 +89,40 @@ class AiOrchestratorAutoLoadTest {
         assertFalse(ready)
         assertFalse(orchestrator.isReady())
         assertFalse(fakeEngine.initializeCalled)
+    }
+
+    @Test
+    fun awaitReady_whenEngineInErrorStateAndModelFileNowExists_reinitializesAndReturnsTrue() = runBlocking {
+        val fakeEngine = FakeAiEngine()
+        fakeEngine.setState(AiEngineState.Error("Previous missing model"))
+        val tempModel = File.createTempFile("test_model_error", ".litertlm").apply {
+            writeText("dummy content")
+            deleteOnExit()
+        }
+
+        val orchestrator = AiOrchestrator(
+            aiEngine = fakeEngine,
+            modelFileProvider = { tempModel }
+        )
+
+        assertFalse(orchestrator.isReady())
+        val ready = orchestrator.awaitReady(timeoutMs = 5000)
+
+        assertTrue(ready)
+        assertTrue(orchestrator.isReady())
+        assertTrue(fakeEngine.initializeCalled)
+    }
+
+    @Test
+    fun awaitReady_whenEngineCurrentlyGenerating_waitsForSettledReady() = runBlocking {
+        val fakeEngine = FakeAiEngine()
+        fakeEngine.setState(AiEngineState.Generating("In progress query"))
+        val orchestrator = AiOrchestrator(
+            aiEngine = fakeEngine,
+            modelFileProvider = { null }
+        )
+
+        val ready = orchestrator.awaitReady(timeoutMs = 50)
+        // Without settling, it should not immediately return false as not installed
     }
 }

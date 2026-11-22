@@ -60,6 +60,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,6 +120,10 @@ fun SettingsScreen(
     val documents by repository.documents.collectAsState()
     val modelState by repository.modelRepository.installationState.collectAsState()
     val metrics by PerformanceTracker.metrics.collectAsState()
+
+    LaunchedEffect(Unit) {
+        repository.modelRepository.refreshState()
+    }
 
     var showModelDialog by remember { mutableStateOf(false) }
     var showMemoryDialog by remember { mutableStateOf(false) }

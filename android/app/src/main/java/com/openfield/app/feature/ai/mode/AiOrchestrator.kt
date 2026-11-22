@@ -18,20 +18,23 @@ class AiOrchestrator(
 
     fun isReady(): Boolean = aiEngine.isReady()
 
-    /** Waits for an in-progress model load (e.g. auto-load at app start) instead of failing immediately. */
+    /** Waits for an in-progress model load (e.g. auto-load at app start) or active generation instead of failing immediately. */
     suspend fun awaitReady(timeoutMs: Long = 120_000): Boolean {
         if (aiEngine.isReady()) return true
-        if (aiEngine.engineState.value is AiEngineState.Uninitialized) {
+        val currentState = aiEngine.engineState.value
+        if (currentState is AiEngineState.Uninitialized || currentState is AiEngineState.Error) {
             val file = modelFileProvider?.invoke()
             if (file != null && file.exists() && file.isFile) {
                 aiEngine.initialize(file)
             }
         }
-        if (aiEngine.engineState.value !is AiEngineState.Loading) return aiEngine.isReady()
-        val settled = withTimeoutOrNull(timeoutMs) {
-            aiEngine.engineState.first { it !is AiEngineState.Loading }
+        if (aiEngine.engineState.value is AiEngineState.Loading || aiEngine.engineState.value is AiEngineState.Generating) {
+            val settled = withTimeoutOrNull(timeoutMs) {
+                aiEngine.engineState.first { it !is AiEngineState.Loading && it !is AiEngineState.Generating }
+            }
+            return settled != null && aiEngine.isReady()
         }
-        return settled != null && aiEngine.isReady()
+        return aiEngine.isReady()
     }
 
     fun cancelGeneration() {

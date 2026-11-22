@@ -131,6 +131,10 @@ fun HomeScreen(
     val modelState by repository.modelRepository.installationState.collectAsState()
     val engineState by repository.aiEngine.engineState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        repository.modelRepository.refreshState()
+    }
+
     val listState = rememberLazyListState()
     var inputMessage by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
