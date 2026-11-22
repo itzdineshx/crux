@@ -22,12 +22,13 @@ CRUX v1.0.1 introduces the **Hands-Free Offline Voice Companion**—a continuous
 - **Immediate Playback:** Plays the first sentence aloud while subsequent sentences continue generating on CPU, dropping perceived voice latency from 8–10s down to ~1.2s–1.8s.
 - **Voice Prompt Contract (`PromptBuilder.buildVoiceCompanionPrompt`):** Directs Gemma 4 to answer conversationally in 1 to 3 short sentences without markdown clutter or conversational filler.
 
-#### 3. Tri-Color Fluid Waveform Visualizer (`FluidVoiceWaveform`)
-- **Harmonic Sine Waves:** Multi-layered, phase-shifted harmonic curves combining subtle **Sky Blue** (`#38BDF8`), **Soft Pink** (`#F472B6`), and **Warm Amber Orange** (`#FB923C`).
-- **Voice-Reactive Amplitude:** Connected directly to Android's `SpeechRecognizer.onRmsChanged(rmsdB)`, scaling wave amplitude with vocal intensity and speech cadence.
-- **Dual-Theme Optimization:**
-  - **Light Mode:** Translucent luminous prism glow with soft pastel gradient blend over porcelain background.
-  - **Dark Mode:** Additive cosmic neon glow (`BlendMode.Screen`) blooming against `#0B0F19` backdrop.
+#### 3. ChatGPT-Style Adaptive Orb Visualizer (`CruxAdaptiveOrb`)
+- **Living Centerpiece Sphere:** Centerpiece living sphere reacting with spring physics to vocal amplitude and agent states (`Idle`, `Listening`, `Thinking`, `Speaking`).
+- **ChatGPT Voice Mode Aesthetic:**
+  - **Light Mode (`drawLightSkyCloudsOrb`):** Sky blue and drifting cloud swells with ice-blue depth and edge specular rim.
+  - **Dark Mode (`drawDarkSapphireWavesOrb`):** Deep obsidian/sapphire glass sphere with glowing cyan internal aura, silk energy ribbons, and specular crescent highlight.
+- **Ergonomic Call Dock with Far-Right End Call:** Controls organized as `[Mute]` `[Speakerphone]` `[Pause]` `[End Call]`, placing the prominent circular red termination button on the far right for safe, intuitive operation.
+- **Barge-in by Touch:** Tap the living Orb or speak to interrupt Gemma 4 at any moment.
 
 #### 4. Verification & Release Artifacts
 - **Automated Test Suite:** **272/272 unit tests passing (100% green)** including `SentenceStreamingBufferTest` and `VoiceCallLifecycleTest`.

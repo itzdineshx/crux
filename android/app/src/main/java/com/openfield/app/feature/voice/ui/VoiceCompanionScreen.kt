@@ -2,6 +2,7 @@ package com.openfield.app.feature.voice.ui
 
 import android.widget.Toast
 import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,6 +13,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -65,10 +68,42 @@ fun VoiceCompanionScreen(
         }
     }
 
-    val backgroundColor = if (isDark) Color(0xFF0B0F19) else Color(0xFFF8FAFC)
-    val surfaceColor = if (isDark) Color(0xFF1E293B) else Color.White
+    val backgroundColor = if (isDark) Color(0xFF0E131B) else Color(0xFFF8FAFC)
+    val surfaceColor = if (isDark) Color(0xFF161F2E) else Color.White
     val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    // Map callState to CruxOrbState
+    val orbState = remember(callState) {
+        when (callState) {
+            is VoiceCallState.Listening -> CruxOrbState.Listening
+            is VoiceCallState.Thinking -> CruxOrbState.Thinking
+            is VoiceCallState.Speaking -> CruxOrbState.Speaking
+            else -> CruxOrbState.Idle
+        }
+    }
+
+    // Dynamic speaking wave modulation
+    val infiniteTransition = rememberInfiniteTransition(label = "VoiceCompanionDynamics")
+    val speakingBreath by infiniteTransition.animateFloat(
+        initialValue = 0.50f,
+        targetValue = 0.88f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "speakingBreath"
+    )
+
+    val orbAmplitude = when (val state = callState) {
+        is VoiceCallState.Listening -> {
+            val normalized = ((state.rmsDb + 2f) / 10f).coerceIn(0f, 1f)
+            if (state.userSpeech.isNotBlank()) (normalized * 1.25f).coerceIn(0.18f, 1f) else normalized * 0.45f
+        }
+        is VoiceCallState.Speaking -> speakingBreath
+        is VoiceCallState.Thinking -> 0.15f
+        else -> 0f
+    }
 
     val formattedDuration = remember(durationSeconds) {
         val minutes = durationSeconds / 60
@@ -165,26 +200,26 @@ fun VoiceCompanionScreen(
             }
         },
         bottomBar = {
-            // Call Action Dock
+            // Call Action Dock - ChatGPT-style controls with End Call on the last right
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
-                    shape = RoundedCornerShape(32.dp),
-                    color = surfaceColor.copy(alpha = if (isDark) 0.92f else 0.96f),
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
+                    shape = RoundedCornerShape(36.dp),
+                    color = surfaceColor.copy(alpha = if (isDark) 0.94f else 0.98f),
+                    shadowElevation = 10.dp,
+                    border = BorderStroke(1.dp, if (isDark) Color(0xFF243247) else Color(0xFFE2E8F0)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // 1. Mute / Unmute
@@ -194,7 +229,7 @@ fun VoiceCompanionScreen(
                                 .size(52.dp)
                                 .background(
                                     if (isMuted) Color(0xFFEF4444).copy(alpha = 0.2f)
-                                    else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
+                                    else if (isDark) Color(0xFF243247) else Color(0xFFF1F5F9),
                                     CircleShape
                                 )
                         ) {
@@ -205,14 +240,32 @@ fun VoiceCompanionScreen(
                             )
                         }
 
-                        // 2. Pause / Resume
+                        // 2. Speakerphone Toggle
+                        IconButton(
+                            onClick = { voiceCallManager.toggleSpeakerphone() },
+                            modifier = Modifier
+                                .size(52.dp)
+                                .background(
+                                    if (isSpeakerphoneOn) Color(0xFF38BDF8).copy(alpha = 0.2f)
+                                    else if (isDark) Color(0xFF243247) else Color(0xFFF1F5F9),
+                                    CircleShape
+                                )
+                        ) {
+                            Icon(
+                                imageVector = if (isSpeakerphoneOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                contentDescription = if (isSpeakerphoneOn) "Speakerphone On" else "Earpiece",
+                                tint = if (isSpeakerphoneOn) Color(0xFF0284C7) else textPrimary
+                            )
+                        }
+
+                        // 3. Pause / Resume
                         IconButton(
                             onClick = { voiceCallManager.togglePause() },
                             modifier = Modifier
                                 .size(52.dp)
                                 .background(
                                     if (callState is VoiceCallState.Paused) Color(0xFFF59E0B).copy(alpha = 0.2f)
-                                    else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
+                                    else if (isDark) Color(0xFF243247) else Color(0xFFF1F5F9),
                                     CircleShape
                                 )
                         ) {
@@ -223,15 +276,15 @@ fun VoiceCompanionScreen(
                             )
                         }
 
-                        // 3. End Call Button (Prominent Red Circular)
+                        // 4. End Call Button (On the LAST RIGHT: Prominent Red Circular Button)
                         IconButton(
                             onClick = {
                                 voiceCallManager.endCall()
                                 onClose()
                             },
                             modifier = Modifier
-                                .size(64.dp)
-                                .shadow(6.dp, CircleShape)
+                                .size(56.dp)
+                                .shadow(8.dp, CircleShape)
                                 .background(Color(0xFFEF4444), CircleShape)
                         ) {
                             Icon(
@@ -239,24 +292,6 @@ fun VoiceCompanionScreen(
                                 contentDescription = "End Call",
                                 tint = Color.White,
                                 modifier = Modifier.size(28.dp)
-                            )
-                        }
-
-                        // 4. Speakerphone Toggle
-                        IconButton(
-                            onClick = { voiceCallManager.toggleSpeakerphone() },
-                            modifier = Modifier
-                                .size(52.dp)
-                                .background(
-                                    if (isSpeakerphoneOn) Color(0xFF38BDF8).copy(alpha = 0.2f)
-                                    else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
-                                    CircleShape
-                                )
-                        ) {
-                            Icon(
-                                imageVector = if (isSpeakerphoneOn) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
-                                contentDescription = if (isSpeakerphoneOn) "Speakerphone On" else "Earpiece",
-                                tint = if (isSpeakerphoneOn) Color(0xFF0284C7) else textPrimary
                             )
                         }
                     }
@@ -307,17 +342,19 @@ fun VoiceCompanionScreen(
                 )
             }
 
-            // Center Stage: Tri-Color Fluid Waveform Visualizer
+            // Center Stage: ChatGPT-Style Adaptive Voice Orb
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                FluidVoiceWaveform(
-                    callState = callState,
-                    modifier = Modifier.fillMaxWidth(),
-                    onTap = {
+                CruxAdaptiveOrb(
+                    state = orbState,
+                    amplitude = orbAmplitude,
+                    size = 230.dp,
+                    darkTheme = isDark,
+                    onClick = {
                         if (callState is VoiceCallState.Speaking) {
                             voiceCallManager.interrupt()
                         }
@@ -347,7 +384,7 @@ fun VoiceCompanionScreen(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = surfaceColor.copy(alpha = if (isDark) 0.85f else 0.90f),
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
+                    border = BorderStroke(1.dp, if (isDark) Color(0xFF243247) else Color(0xFFE2E8F0)),
                     shadowElevation = 4.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -369,7 +406,7 @@ fun VoiceCompanionScreen(
                         if (state is VoiceCallState.Speaking) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Tap waves to interrupt",
+                                text = "Tap orb to interrupt",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = textSecondary.copy(alpha = 0.8f)
                             )
