@@ -15,6 +15,29 @@ import java.lang.reflect.Proxy
 class DatabaseMigrationTest {
 
     @Test
+    fun migration_3_to_4_hasCorrectVersionsAndExecutesDdl() {
+        assertEquals(3, OpenFieldDatabase.MIGRATION_3_4.startVersion)
+        assertEquals(4, OpenFieldDatabase.MIGRATION_3_4.endVersion)
+
+        val executedSql = mutableListOf<String>()
+        val mockDb = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java)
+        ) { _, method, args ->
+            if (method.name == "execSQL" && args != null && args.isNotEmpty()) {
+                executedSql.add(args[0] as String)
+            }
+            null
+        } as SupportSQLiteDatabase
+
+        OpenFieldDatabase.MIGRATION_3_4.migrate(mockDb)
+
+        val allSql = executedSql.joinToString("\n")
+        assertTrue(allSql.contains("CREATE TABLE IF NOT EXISTS `writing_drafts`"))
+        assertTrue(allSql.contains("CREATE INDEX IF NOT EXISTS `index_writing_drafts_updatedAt`"))
+    }
+
+    @Test
     fun migration_4_to_5_hasCorrectVersions() {
         assertEquals(4, OpenFieldDatabase.MIGRATION_4_5.startVersion)
         assertEquals(5, OpenFieldDatabase.MIGRATION_4_5.endVersion)
