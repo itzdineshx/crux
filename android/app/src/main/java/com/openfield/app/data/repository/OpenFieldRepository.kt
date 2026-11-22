@@ -115,7 +115,10 @@ class OpenFieldRepository(
     val problemSolverUseCase = ProblemSolverUseCase(aiEngine)
 
     // Shared AI Orchestration & Mode Controllers
-    val orchestrator = AiOrchestrator(aiEngine)
+    val orchestrator = AiOrchestrator(
+        aiEngine = aiEngine,
+        modelFileProvider = { modelRepository.getActiveModelFile() }
+    )
     val crossSourceRetriever = CrossSourceRetriever(
         database.documentDao(),
         database.knowledgePackDao(),
@@ -437,12 +440,25 @@ class OpenFieldRepository(
         initTools()
         monitorActiveChatSession()
         autoLoadModelIfInstalled()
+        monitorInstalledModel()
         scope.launch(Dispatchers.IO) {
             val savedTheme = database.settingsDao().getSetting("pref_theme_mode")
             if (!savedTheme.isNullOrBlank()) {
                 _settings.update { it.copy(themeMode = savedTheme) }
             }
             knowledgePackManager.seedDefaultPacksIfEmpty()
+        }
+    }
+
+    private fun monitorInstalledModel() {
+        scope.launch {
+            modelRepository.installationState.collect { state ->
+                if (state is com.openfield.app.feature.ai.model.ModelInstallationState.Installed) {
+                    if (!aiEngine.isReady() && aiEngine.engineState.value !is com.openfield.app.feature.ai.engine.AiEngineState.Loading) {
+                        aiEngine.initialize(state.activeFile)
+                    }
+                }
+            }
         }
     }
 

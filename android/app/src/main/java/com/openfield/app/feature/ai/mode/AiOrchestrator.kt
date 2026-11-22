@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 
 class AiOrchestrator(
-    val aiEngine: LocalAiEngine
+    val aiEngine: LocalAiEngine,
+    private val modelFileProvider: (() -> File?)? = null
 ) {
 
     fun isReady(): Boolean = aiEngine.isReady()
@@ -19,7 +21,13 @@ class AiOrchestrator(
     /** Waits for an in-progress model load (e.g. auto-load at app start) instead of failing immediately. */
     suspend fun awaitReady(timeoutMs: Long = 120_000): Boolean {
         if (aiEngine.isReady()) return true
-        if (aiEngine.engineState.value !is AiEngineState.Loading) return false
+        if (aiEngine.engineState.value is AiEngineState.Uninitialized) {
+            val file = modelFileProvider?.invoke()
+            if (file != null && file.exists() && file.isFile) {
+                aiEngine.initialize(file)
+            }
+        }
+        if (aiEngine.engineState.value !is AiEngineState.Loading) return aiEngine.isReady()
         val settled = withTimeoutOrNull(timeoutMs) {
             aiEngine.engineState.first { it !is AiEngineState.Loading }
         }
