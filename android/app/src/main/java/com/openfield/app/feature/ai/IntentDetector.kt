@@ -11,11 +11,11 @@ object IntentDetector {
         val p = prompt.lowercase().trim()
         if (p.length < 6) return null
         return when {
-            matchesLearn(p) -> "EXPLAIN"
-            matchesSolve(p) -> "SOLVE"
-            matchesWrite(p) -> "WRITE"
-            matchesSummarize(p) -> "SUMMARIZE"
             matchesTranslate(p) -> "TRANSLATE"
+            matchesSummarize(p) -> "SUMMARIZE"
+            matchesWrite(p) -> "WRITE"
+            matchesSolve(p) -> "SOLVE"
+            matchesLearn(p) -> "EXPLAIN"
             else -> null
         }
     }
