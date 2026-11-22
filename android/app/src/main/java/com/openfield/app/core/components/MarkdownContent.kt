@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Info
@@ -96,7 +97,8 @@ fun MarkdownContent(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = defaultMarkdownStyle(),
-    accent: Color = OpenFieldPrimaryBlue
+    accent: Color = OpenFieldPrimaryBlue,
+    onOpenInStudio: ((String) -> Unit)? = null
 ) {
     val blocks = remember(text) { Markdown.parse(text) }
     Column(
@@ -110,7 +112,7 @@ fun MarkdownContent(
                 is MdBlock.BulletList -> MdList(block.items, numbered = false, style = style, accent = accent)
                 is MdBlock.NumberedList -> MdList(block.items, numbered = true, style = style, accent = accent)
                 is MdBlock.Quote -> MdQuote(block.text, style, accent)
-                is MdBlock.Code -> MdCode(block.text)
+                is MdBlock.Code -> MdCode(block.text, block.language, onOpenInStudio)
                 is MdBlock.Table -> MdTable(block, style)
                 is MdBlock.Callout -> MdCallout(block, style)
                 MdBlock.Rule -> HorizontalDivider(color = OpenFieldDivider, modifier = Modifier.padding(vertical = 2.dp))
@@ -238,7 +240,11 @@ private fun MdQuote(text: String, style: TextStyle, accent: Color) {
 }
 
 @Composable
-private fun MdCode(code: String) {
+private fun MdCode(
+    code: String,
+    language: String? = null,
+    onOpenInStudio: ((String) -> Unit)? = null
+) {
     if (SvgParser.isSvg(code)) {
         SvgDiagramCard(rawCode = code)
         return
@@ -251,6 +257,7 @@ private fun MdCode(code: String) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
+    var isWrapped by remember { mutableStateOf(false) }
 
     LaunchedEffect(copied) {
         if (copied) {
@@ -260,16 +267,20 @@ private fun MdCode(code: String) {
     }
 
     val lines = remember(code) { code.lines() }
-    val highlightedCode = remember(code) { SyntaxHighlighter.highlight(code) }
-    val detectedLanguage = remember(code) {
-        val trimmed = code.trim().lowercase()
-        when {
-            trimmed.startsWith("{") && trimmed.endsWith("}") -> "JSON"
-            trimmed.contains("fun ") || trimmed.contains("val ") || trimmed.contains("var ") -> "KOTLIN"
-            trimmed.contains("def ") || trimmed.contains("import ") && trimmed.contains(":") -> "PYTHON"
-            trimmed.contains("select ") && trimmed.contains("from ") -> "SQL"
-            trimmed.startsWith("#!/bin/") || trimmed.contains("sudo ") || trimmed.contains("apt ") -> "BASH"
-            else -> "CODE"
+    val highlightedCode = remember(code, language) { SyntaxHighlighter.highlight(code, language) }
+    val detectedLanguage = remember(code, language) {
+        if (!language.isNullOrBlank()) {
+            language.uppercase()
+        } else {
+            val trimmed = code.trim().lowercase()
+            when {
+                trimmed.startsWith("{") && trimmed.endsWith("}") -> "JSON"
+                trimmed.contains("fun ") || trimmed.contains("val ") || trimmed.contains("var ") -> "KOTLIN"
+                trimmed.contains("def ") || (trimmed.contains("import ") && trimmed.contains(":")) -> "PYTHON"
+                trimmed.contains("select ") && trimmed.contains("from ") -> "SQL"
+                trimmed.startsWith("#!/bin/") || trimmed.contains("sudo ") || trimmed.contains("apt ") -> "BASH"
+                else -> "CODE"
+            }
         }
     }
 
@@ -325,62 +336,131 @@ private fun MdCode(code: String) {
                 }
 
                 Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable {
-                            clipboard.setText(AnnotatedString(code))
-                            copied = true
-                            Toast.makeText(context, "Code copied to clipboard", Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                        contentDescription = "Copy code",
-                        tint = if (copied) Color(0xFF10B981) else Color(0xFF94A3B8),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (copied) "Copied" else "Copy",
-                        style = TextStyle(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (copied) Color(0xFF10B981) else Color(0xFF94A3B8)
-                        )
-                    )
-                }
-            }
-
-            // Code Content with Line Numbers
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(12.dp)
-            ) {
-                Row {
-                    // Line numbers
-                    Column(modifier = Modifier.padding(end = 12.dp)) {
-                        lines.indices.forEach { idx ->
+                    // Open in Studio / Canvas Button
+                    if (onOpenInStudio != null) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFF334155).copy(alpha = 0.5f))
+                                .clickable { onOpenInStudio(code) }
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EditNote,
+                                contentDescription = "Open in Studio Canvas",
+                                tint = Color(0xFF38BDF8),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = "${idx + 1}",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.5.sp,
-                                lineHeight = 19.sp,
-                                color = Color(0xFF475569)
+                                text = "Studio",
+                                style = TextStyle(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFF38BDF8)
+                                )
                             )
                         }
                     }
-                    // Highlighted Code text
-                    Text(
-                        text = highlightedCode,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.5.sp,
-                        lineHeight = 19.sp
-                    )
+
+                    // Word Wrap Toggle Pill
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (isWrapped) Color(0xFF334155) else Color.Transparent)
+                            .clickable { isWrapped = !isWrapped }
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isWrapped) "Wrap" else "Scroll",
+                            style = TextStyle(
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isWrapped) Color(0xFF38BDF8) else Color(0xFF94A3B8)
+                            )
+                        )
+                    }
+
+                    // Copy Button
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                clipboard.setText(AnnotatedString(code))
+                                copied = true
+                                Toast.makeText(context, "Code copied to clipboard", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                            contentDescription = "Copy code",
+                            tint = if (copied) Color(0xFF10B981) else Color(0xFF94A3B8),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = if (copied) "Copied" else "Copy",
+                            style = TextStyle(
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (copied) Color(0xFF10B981) else Color(0xFF94A3B8)
+                            )
+                        )
+                    }
                 }
+            }
+
+            // Code Content with Line Numbers and Vertical Divider
+            val scrollModifier = if (isWrapped) Modifier else Modifier.horizontalScroll(rememberScrollState())
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(scrollModifier)
+                    .padding(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                // Line numbers
+                Column(
+                    modifier = Modifier.padding(end = 10.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    lines.indices.forEach { idx ->
+                        Text(
+                            text = "${idx + 1}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            lineHeight = 19.sp,
+                            color = Color(0xFF475569)
+                        )
+                    }
+                }
+
+                // Vertical Divider
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(IntrinsicSize.Min)
+                        .background(Color(0xFF334155))
+                )
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                // Highlighted Code text
+                Text(
+                    text = highlightedCode,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    lineHeight = 19.sp,
+                    softWrap = isWrapped,
+                    modifier = if (isWrapped) Modifier.weight(1f) else Modifier
+                )
             }
         }
     }

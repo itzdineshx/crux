@@ -13,7 +13,9 @@ data class ChatMessage(
     val sourcePage: String? = null,
     val isComplete: Boolean = true,
     val mode: String? = null,
-    val citationValidation: com.openfield.app.feature.document.rag.CitationValidationResult? = null
+    val citationValidation: com.openfield.app.feature.document.rag.CitationValidationResult? = null,
+    val versions: List<String> = emptyList(),
+    val currentVersionIndex: Int = 0
 )
 
 data class ChatSession(

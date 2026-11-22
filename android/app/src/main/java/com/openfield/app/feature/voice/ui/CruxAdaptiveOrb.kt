@@ -127,7 +127,8 @@ fun CruxAdaptiveOrb(
 }
 
 /**
- * LIGHT MODE: Clean ChatGPT-style Sky Blue & White Clouds Orb
+ * LIGHT MODE: Clean ChatGPT-style Sky Blue & White Clouds Orb (Exact match to Image 1).
+ * Features deep azure base, soft daylight cyan upper sky, and billowy volumetric cumulus clouds.
  */
 private fun DrawScope.drawLightSkyCloudsOrb(
     phase: Float,
@@ -138,97 +139,159 @@ private fun DrawScope.drawLightSkyCloudsOrb(
     val center = Offset(w / 2f, h / 2f)
     val radius = w / 2f
 
-    val deepSkyBlue = Color(0xFF0284FF)
-    val midSkyBlue = Color(0xFF38B6FF)
-    val paleIceBlue = Color(0xFFBCE6FF)
+    // 1. Base vibrant sky gradient (Deep azure at bottom, crisp daylight sky at top)
+    val deepCobalt = Color(0xFF0066FF)
+    val vibrantAzure = Color(0xFF0A7AFF)
+    val daylightBlue = Color(0xFF38A3FF)
+    val paleSkyCyan = Color(0xFFA0D7FF)
     val cloudWhite = Color(0xFFFFFFFF)
+    val cloudMist = Color(0xFFE0F2FE)
+    val cloudShadow = Color(0xFF1E88E5)
 
-    // Base vertical daytime sky gradient
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(paleIceBlue, midSkyBlue, deepSkyBlue),
+            colors = listOf(paleSkyCyan, daylightBlue, vibrantAzure, deepCobalt),
             startY = 0f,
             endY = h
         )
     )
 
-    // Drifting deep sky swell in the lower half
-    val deepSwellOffset = Offset(
-        x = center.x + cos(phase) * (radius * 0.28f),
-        y = center.y + (radius * 0.30f) + sin(phase) * (radius * 0.14f)
+    // 2. Lower sky deep atmospheric swell
+    val swellOffset = Offset(
+        x = center.x + cos(phase * 0.7f) * (radius * 0.22f),
+        y = center.y + (radius * 0.32f) + sin(phase * 0.8f) * (radius * 0.10f)
     )
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                deepSkyBlue.copy(alpha = 0.85f),
-                midSkyBlue.copy(alpha = 0.35f),
+                deepCobalt.copy(alpha = 0.90f),
+                vibrantAzure.copy(alpha = 0.40f),
                 Color.Transparent
             ),
-            center = deepSwellOffset,
-            radius = radius * 0.95f
-        ),
-        radius = radius * 1.2f,
-        center = deepSwellOffset
-    )
-
-    // Primary soft white cloud drifting across upper-middle
-    val cloud1Offset = Offset(
-        x = center.x + sin(phase * 0.9f) * (radius * 0.32f),
-        y = center.y - (radius * 0.18f) + cos(phase) * (radius * 0.14f)
-    )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                cloudWhite.copy(alpha = 0.94f),
-                cloudWhite.copy(alpha = 0.45f),
-                Color.Transparent
-            ),
-            center = cloud1Offset,
-            radius = radius * (0.80f + amplitude * 0.14f)
+            center = swellOffset,
+            radius = radius * 1.05f
         ),
         radius = radius * 1.15f,
-        center = cloud1Offset
+        center = swellOffset
     )
 
-    // Secondary soft cloud mist layer
-    val cloud2Offset = Offset(
-        x = center.x - cos(phase * 1.2f) * (radius * 0.35f),
-        y = center.y - (radius * 0.28f) - sin(phase * 0.8f) * (radius * 0.12f)
+    // 3. Volumetric cumulus cloudbank across the upper-center (Matching Image 1)
+    // Cloud underside shading (gives 3D volume underneath the puffs)
+    val shadowOffset = Offset(
+        x = center.x + sin(phase * 0.85f) * (radius * 0.25f),
+        y = center.y + (radius * 0.05f) + cos(phase * 0.75f) * (radius * 0.08f)
     )
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                cloudWhite.copy(alpha = 0.78f),
-                paleIceBlue.copy(alpha = 0.30f),
+                cloudShadow.copy(alpha = 0.32f),
                 Color.Transparent
             ),
-            center = cloud2Offset,
-            radius = radius * 0.65f
+            center = shadowOffset,
+            radius = radius * 0.85f
         ),
-        radius = radius,
-        center = cloud2Offset
+        radius = radius * 0.95f,
+        center = shadowOffset
     )
 
-    // Subtle edge specular rim
+    // Primary billowy cumulus puff (Left-Center)
+    val puff1Offset = Offset(
+        x = center.x - (radius * 0.18f) + cos(phase * 0.9f) * (radius * 0.22f),
+        y = center.y - (radius * 0.14f) + sin(phase * 0.7f) * (radius * 0.12f)
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                cloudWhite.copy(alpha = 0.98f),
+                cloudMist.copy(alpha = 0.75f),
+                cloudMist.copy(alpha = 0.25f),
+                Color.Transparent
+            ),
+            center = puff1Offset,
+            radius = radius * (0.75f + amplitude * 0.16f)
+        ),
+        radius = radius * 1.05f,
+        center = puff1Offset
+    )
+
+    // Secondary billowing cumulus puff (Upper-Right)
+    val puff2Offset = Offset(
+        x = center.x + (radius * 0.20f) - sin(phase * 1.1f) * (radius * 0.24f),
+        y = center.y - (radius * 0.24f) - cos(phase * 0.85f) * (radius * 0.10f)
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                cloudWhite.copy(alpha = 0.96f),
+                cloudMist.copy(alpha = 0.60f),
+                Color.Transparent
+            ),
+            center = puff2Offset,
+            radius = radius * (0.65f + amplitude * 0.14f)
+        ),
+        radius = radius * 0.90f,
+        center = puff2Offset
+    )
+
+    // Tertiary soft vapor veil drifting across middle (connects the puffs into a rolling cloudbank)
+    val veilOffset = Offset(
+        x = center.x + sin(phase * 0.65f) * (radius * 0.30f),
+        y = center.y - (radius * 0.04f) + cos(phase * 0.95f) * (radius * 0.10f)
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                cloudWhite.copy(alpha = 0.92f),
+                cloudMist.copy(alpha = 0.45f),
+                Color.Transparent
+            ),
+            center = veilOffset,
+            radius = radius * (0.80f + amplitude * 0.20f)
+        ),
+        radius = radius * 1.10f,
+        center = veilOffset
+    )
+
+    // Additional subtle cloud wisp curling towards upper edge
+    val wispOffset = Offset(
+        x = center.x - (radius * 0.30f) + cos(phase * 1.25f) * (radius * 0.18f),
+        y = center.y - (radius * 0.35f) + sin(phase * 1.15f) * (radius * 0.08f)
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                cloudWhite.copy(alpha = 0.85f),
+                cloudMist.copy(alpha = 0.35f),
+                Color.Transparent
+            ),
+            center = wispOffset,
+            radius = radius * 0.50f
+        ),
+        radius = radius * 0.70f,
+        center = wispOffset
+    )
+
+    // 4. Razor-sharp clean outer rim with subtle specular highlight against white background
     drawCircle(
         brush = Brush.linearGradient(
             colors = listOf(
-                cloudWhite.copy(alpha = 0.60f),
-                paleIceBlue.copy(alpha = 0.25f),
+                cloudWhite.copy(alpha = 0.70f),
+                paleSkyCyan.copy(alpha = 0.30f),
                 Color.Transparent,
-                deepSkyBlue.copy(alpha = 0.30f)
+                vibrantAzure.copy(alpha = 0.35f)
             ),
             start = Offset(0f, 0f),
             end = Offset(w, h)
         ),
-        radius = radius - 1.dp.toPx(),
+        radius = radius - 0.75.dp.toPx(),
         center = center,
-        style = Stroke(width = 2.dp.toPx())
+        style = Stroke(width = 1.5.dp.toPx())
     )
 }
 
 /**
- * DARK MODE: Dark Sapphire Glass Sphere with Luminous Cyan/White Energy Waves
+ * DARK MODE: Dark Sapphire Glass Sphere with Luminous Cyan/White Energy Waves (Exact match to Image 2).
+ * Features 3D glass spherical lens, specular crescent reflection, and flowing silk energy ribbons.
  */
 private fun DrawScope.drawDarkSapphireWavesOrb(
     phase: Float,
@@ -240,31 +303,49 @@ private fun DrawScope.drawDarkSapphireWavesOrb(
     val center = Offset(w / 2f, h / 2f)
     val radius = w / 2f
 
-    val obsidianCenter = Color(0xFF060E1F)
-    val deepSapphire = Color(0xFF0D2854)
+    val obsidianBase = Color(0xFF030914)
+    val deepSapphireCenter = Color(0xFF0B254E)
+    val midNavy = Color(0xFF06142B)
     val electricCyan = Color(0xFF38BDF8)
     val brightIce = Color(0xFFE0F2FE)
+    val deepRoyalCyan = Color(0xFF0284C7)
 
-    // 1. Deep sapphire glass sphere base
+    // 1. Ambient outer aura behind the glass sphere
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                deepSapphire.copy(alpha = 0.75f),
-                obsidianCenter,
-                Color(0xFF0A1D3D)
+                deepRoyalCyan.copy(alpha = 0.22f + amplitude * 0.16f),
+                deepRoyalCyan.copy(alpha = 0.08f),
+                Color.Transparent
             ),
-            center = Offset(center.x, center.y - radius * 0.15f),
+            center = center,
+            radius = radius * 1.30f
+        ),
+        radius = radius * 1.30f,
+        center = center
+    )
+
+    // 2. 3D Sapphire glass sphere body
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                deepSapphireCenter,
+                midNavy,
+                obsidianBase
+            ),
+            center = Offset(center.x, center.y - radius * 0.12f),
             radius = radius
         ),
         radius = radius,
         center = center
     )
 
-    // 2. Soft internal cyan aura behind the waves
+    // 3. Soft internal cyan core nebula behind ribbons
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                electricCyan.copy(alpha = 0.22f + amplitude * 0.18f),
+                electricCyan.copy(alpha = 0.26f + amplitude * 0.24f),
+                deepRoyalCyan.copy(alpha = 0.12f),
                 Color.Transparent
             ),
             center = center,
@@ -274,47 +355,94 @@ private fun DrawScope.drawDarkSapphireWavesOrb(
         center = center
     )
 
-    // 3. Flowing silk energy waves (3 layered sine ribbons)
-    val waveAmplitude = radius * (0.10f + amplitude * 0.22f + if (isThinking) 0.06f else 0f)
+    // 4. Flowing silk energy ribbons (Matching Image 2's luminous translucent wave ribbons)
+    val baseWaveHeight = radius * (0.12f + amplitude * 0.25f + if (isThinking) 0.08f else 0f)
 
+    // 4a. Broad, glowing cyan outer ribbon halo
     drawEnergyRibbon(
         phase = phase,
-        frequency = 2.0f,
-        waveHeight = waveAmplitude,
+        frequency = 1.9f,
+        waveHeight = baseWaveHeight * 1.1f,
         verticalOffset = 0f,
-        strokeWidth = radius * 0.08f,
-        color = electricCyan.copy(alpha = 0.35f)
-    )
-    drawEnergyRibbon(
-        phase = phase * 1.35f + 1.1f,
-        frequency = 2.5f,
-        waveHeight = waveAmplitude * 0.85f,
-        verticalOffset = radius * 0.04f,
-        strokeWidth = radius * 0.035f,
-        color = electricCyan.copy(alpha = 0.75f)
-    )
-    drawEnergyRibbon(
-        phase = -phase * 1.15f + 2.4f,
-        frequency = 3.0f,
-        waveHeight = waveAmplitude * 0.70f,
-        verticalOffset = -radius * 0.03f,
-        strokeWidth = radius * 0.016f,
-        color = brightIce.copy(alpha = 0.92f)
+        strokeWidth = radius * 0.16f,
+        color = deepRoyalCyan.copy(alpha = 0.40f + amplitude * 0.20f)
     )
 
-    // 4. Subtle glass sphere rim & top-left specular crescent highlight
+    // 4b. Secondary counter-weaving silk ribbon
+    drawEnergyRibbon(
+        phase = -phase * 1.25f + 1.8f,
+        frequency = 2.4f,
+        waveHeight = baseWaveHeight * 0.90f,
+        verticalOffset = -radius * 0.03f,
+        strokeWidth = radius * 0.08f,
+        color = electricCyan.copy(alpha = 0.70f + amplitude * 0.20f)
+    )
+
+    // 4c. Primary vibrant cyan energy ribbon
+    drawEnergyRibbon(
+        phase = phase * 1.15f + 0.6f,
+        frequency = 2.1f,
+        waveHeight = baseWaveHeight,
+        verticalOffset = radius * 0.02f,
+        strokeWidth = radius * 0.045f,
+        color = electricCyan.copy(alpha = 0.92f)
+    )
+
+    // 4d. Brilliant white-cyan incandescent core ribbon
+    drawEnergyRibbon(
+        phase = phase * 1.15f + 0.6f,
+        frequency = 2.1f,
+        waveHeight = baseWaveHeight,
+        verticalOffset = radius * 0.02f,
+        strokeWidth = radius * 0.018f,
+        color = Color.White.copy(alpha = 0.96f)
+    )
+
+    // 5. 3D Glass refraction: Inner dark perimeter vignette
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.Transparent,
+                obsidianBase.copy(alpha = 0.35f),
+                obsidianBase.copy(alpha = 0.75f)
+            ),
+            center = center,
+            radius = radius
+        ),
+        radius = radius,
+        center = center
+    )
+
+    // 6. 3D Glass specular lens sheen across top rim (Matching Image 2's glass bubble highlight)
+    drawCircle(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.42f),
+                brightIce.copy(alpha = 0.18f),
+                Color.Transparent
+            ),
+            startY = center.y - radius,
+            endY = center.y - radius * 0.35f
+        ),
+        radius = radius - 1.5.dp.toPx(),
+        center = center,
+        style = Stroke(width = 3.dp.toPx())
+    )
+
+    // 7. Outer luminous glass rim stroke (cyan/ice specular edge)
     drawCircle(
         brush = Brush.linearGradient(
             colors = listOf(
-                brightIce.copy(alpha = 0.42f),
-                electricCyan.copy(alpha = 0.14f),
+                brightIce.copy(alpha = 0.75f),
+                electricCyan.copy(alpha = 0.50f),
                 Color.Transparent,
-                electricCyan.copy(alpha = 0.22f)
+                electricCyan.copy(alpha = 0.35f),
+                brightIce.copy(alpha = 0.60f)
             ),
             start = Offset(0f, 0f),
             end = Offset(w, h)
         ),
-        radius = radius - 1.5.dp.toPx(),
+        radius = radius - 1.dp.toPx(),
         center = center,
         style = Stroke(width = 2.5.dp.toPx())
     )

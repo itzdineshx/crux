@@ -180,7 +180,8 @@ object ConversationContextPipeline {
         history: List<ChatMessageEntity>,
         level: LearningLevel = LearningLevel.BEGINNER,
         responseLength: String? = null,
-        language: String? = null
+        language: String? = null,
+        customMemory: String? = null
     ): String {
         val resolved = resolveIntent(userPrompt, mode, history)
         val subject = resolved.primarySubject
@@ -213,16 +214,23 @@ DEPTH DIRECTIVE (BALANCED):
 """.trimIndent()
         }
 
-        val contextPrefix = if (resolved.isFollowUp && resolved.followUpTarget != null) {
-            val priorSummary = extractRecentContextSummary(history)
+        val memoryBlock = if (!customMemory.isNullOrBlank()) {
             """
-[CONVERSATION CONTEXT]
-Active Subject: "${resolved.followUpTarget}"
-Recent Context:
-$priorSummary
+[USER MEMORY & PREFERENCES]
+$customMemory
 ---
 """.trimIndent() + "\n\n"
         } else ""
+
+        val contextPrefix = if (history.isNotEmpty()) {
+            val compactedContext = buildCompactedContextCapsule(history)
+            val subjectLine = if (resolved.followUpTarget != null) "Active Subject: \"${resolved.followUpTarget}\"\n" else ""
+            """
+${memoryBlock}[CONVERSATION CONTEXT]
+$subjectLine$compactedContext
+---
+""".trimIndent() + "\n\n"
+        } else memoryBlock
 
         return when (resolved.intent) {
             UserIntent.CODE_ONLY -> {
@@ -401,6 +409,33 @@ Include an illustrative Mermaid diagram (```mermaid ... ```) or tagged DIAGRAM s
         // Remove trailing punctuation
         s = s.trimEnd('?', '.', '!', ':', ';').trim()
         return if (s.isNotBlank()) s else prompt
+    }
+
+    fun buildCompactedContextCapsule(history: List<ChatMessageEntity>): String {
+        if (history.size <= 4) return extractRecentContextSummary(history)
+
+        val olderMessages = history.dropLast(4)
+        val recentMessages = history.takeLast(4)
+
+        // Compact older turns into distinct key topics
+        val topics = olderMessages
+            .filter { it.isUser }
+            .map { cleanSubjectFromPrompt(it.text) }
+            .filter { it.isNotBlank() && it.length > 2 }
+            .distinct()
+            .take(4)
+
+        val summaryCapsule = if (topics.isNotEmpty()) {
+            "Topics previously discussed: " + topics.joinToString(", ") + "\n"
+        } else ""
+
+        val recentTranscript = recentMessages.joinToString("\n") { msg ->
+            val speaker = if (msg.isUser) "User" else "Assistant"
+            val text = msg.text.take(250).replace("\n", " ")
+            "$speaker: $text"
+        }
+
+        return "$summaryCapsule$recentTranscript"
     }
 
     private fun extractRecentContextSummary(history: List<ChatMessageEntity>): String {

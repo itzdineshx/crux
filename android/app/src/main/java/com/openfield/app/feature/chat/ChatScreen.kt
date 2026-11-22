@@ -332,6 +332,19 @@ fun ChatScreen(
                             sourcePage = msg.sourcePage,
                             citationValidation = msg.citationValidation,
                             isComplete = msg.isComplete,
+                            mode = msg.mode,
+                            onEditClick = if (msg.isUser) {
+                                { inputMessage = msg.text }
+                            } else null,
+                            version = msg.currentVersionIndex + 1,
+                            totalVersions = maxOf(1, msg.versions.size),
+                            onPrevVersion = if (msg.currentVersionIndex > 0) {
+                                { repository.chatController.switchMessageVersion(msg.id, msg.currentVersionIndex - 1) }
+                            } else null,
+                            onNextVersion = if (msg.currentVersionIndex < msg.versions.size - 1) {
+                                { repository.chatController.switchMessageVersion(msg.id, msg.currentVersionIndex + 1) }
+                            } else null,
+                            onFollowUpAction = { actionText -> send(actionText) },
                             onSpeakClick = if (!msg.isUser && msg.text.isNotBlank()) {
                                 {
                                     if (isSpeaking && currentUtteranceId == msg.id) speechManager.stop()

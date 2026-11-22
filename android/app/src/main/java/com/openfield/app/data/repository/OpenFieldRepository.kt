@@ -120,7 +120,7 @@ class OpenFieldRepository(
         database.modeSessionDao(),
         database.chatDao()
     )
-    val chatController = ChatController(database.chatDao(), orchestrator, scope, crossSourceRetriever)
+    val chatController = ChatController(database.chatDao(), orchestrator, scope, crossSourceRetriever, database.settingsDao())
     val imageAnalysisController = ImageAnalysisController(orchestrator, scope)
     val documentQaController = DocumentQaController(
         database.documentDao(),

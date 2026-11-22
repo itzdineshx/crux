@@ -22,12 +22,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +42,30 @@ import com.openfield.app.feature.voice.call.VoiceCallState
 import com.openfield.app.feature.voice.call.VoiceCallTurn
 import java.text.SimpleDateFormat
 import java.util.*
+
+/**
+ * Subtle hardware haptic tick for turn transitions and button presses.
+ * Eliminates continuous or heavy motor buzzing.
+ */
+private fun performSubtleHapticTick(context: Context) {
+    try {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            vibratorManager?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (vibrator?.hasVibrator() == true) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(12)
+            }
+        }
+    } catch (_: Exception) {}
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +82,6 @@ fun VoiceCompanionScreen(
     val durationSeconds by voiceCallManager.durationSeconds.collectAsState()
     val isMuted by voiceCallManager.isMuted.collectAsState()
     val isSpeakerphoneOn by voiceCallManager.isSpeakerphoneOn.collectAsState()
-    val haptics = LocalHapticFeedback.current
 
     var showTranscriptSheet by remember { mutableStateOf(false) }
     var showTopMenu by remember { mutableStateOf(false) }
@@ -66,15 +92,6 @@ fun VoiceCompanionScreen(
     // Start call automatically on entering screen
     LaunchedEffect(Unit) {
         voiceCallManager.startCall()
-    }
-
-    // Light haptic feedback on turn transition
-    LaunchedEffect(callState) {
-        if (callState is VoiceCallState.Speaking || callState is VoiceCallState.Listening) {
-            try {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            } catch (ignored: Exception) {}
-        }
     }
 
     // Single-guarded safe close to prevent double-pop blank screen
@@ -97,8 +114,9 @@ fun VoiceCompanionScreen(
         }
     }
 
-    val backgroundColor = if (isDark) Color(0xFF0E131B) else Color(0xFFF8FAFC)
-    val surfaceColor = if (isDark) Color(0xFF161F2E) else Color.White
+    // Clean pure white background in light mode (Matching Image 1) and obsidian in dark mode (Matching Image 2)
+    val backgroundColor = if (isDark) Color(0xFF090D16) else Color.White
+    val surfaceColor = if (isDark) Color(0xFF131A26) else Color.White
     val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
@@ -110,6 +128,18 @@ fun VoiceCompanionScreen(
             is VoiceCallState.Speaking -> CruxOrbState.Speaking
             else -> CruxOrbState.Idle
         }
+    }
+
+    // Subtle discrete haptic feedback only on major phase transitions (e.g. Listening -> Thinking -> Speaking)
+    // NEVER vibrates continuously during listening or speaking
+    var previousOrbState by remember { mutableStateOf<CruxOrbState?>(null) }
+    LaunchedEffect(orbState) {
+        if (previousOrbState != null && previousOrbState != orbState) {
+            if (orbState == CruxOrbState.Thinking || orbState == CruxOrbState.Speaking) {
+                performSubtleHapticTick(context)
+            }
+        }
+        previousOrbState = orbState
     }
 
     // Dynamic speaking wave modulation
@@ -286,7 +316,10 @@ fun VoiceCompanionScreen(
                     ) {
                         // 1. Mute / Unmute
                         IconButton(
-                            onClick = { voiceCallManager.toggleMute() },
+                            onClick = {
+                                performSubtleHapticTick(context)
+                                voiceCallManager.toggleMute()
+                            },
                             modifier = Modifier
                                 .size(52.dp)
                                 .background(
@@ -304,7 +337,10 @@ fun VoiceCompanionScreen(
 
                         // 2. Speakerphone Toggle
                         IconButton(
-                            onClick = { voiceCallManager.toggleSpeakerphone() },
+                            onClick = {
+                                performSubtleHapticTick(context)
+                                voiceCallManager.toggleSpeakerphone()
+                            },
                             modifier = Modifier
                                 .size(52.dp)
                                 .background(
@@ -322,7 +358,10 @@ fun VoiceCompanionScreen(
 
                         // 3. Transcript Drawer Button with Badge
                         IconButton(
-                            onClick = { showTranscriptSheet = true },
+                            onClick = {
+                                performSubtleHapticTick(context)
+                                showTranscriptSheet = true
+                            },
                             modifier = Modifier
                                 .size(52.dp)
                                 .background(
@@ -353,6 +392,7 @@ fun VoiceCompanionScreen(
                         // 4. End Call Button (On the LAST RIGHT: Prominent Red Circular Button with Close "X" Icon)
                         IconButton(
                             onClick = {
+                                performSubtleHapticTick(context)
                                 voiceCallManager.endCall()
                             },
                             modifier = Modifier
@@ -425,13 +465,11 @@ fun VoiceCompanionScreen(
                 CruxAdaptiveOrb(
                     state = orbState,
                     amplitude = orbAmplitude,
-                    size = 230.dp,
+                    size = 250.dp,
                     darkTheme = isDark,
                     onClick = {
                         if (callState is VoiceCallState.Speaking) {
-                            try {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            } catch (ignored: Exception) {}
+                            performSubtleHapticTick(context)
                             voiceCallManager.interrupt()
                         }
                     }

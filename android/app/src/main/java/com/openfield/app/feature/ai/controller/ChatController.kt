@@ -3,6 +3,7 @@ package com.openfield.app.feature.ai.controller
 import com.openfield.app.core.model.ChatMessage
 import com.openfield.app.core.text.Markdown
 import com.openfield.app.data.local.dao.ChatDao
+import com.openfield.app.data.local.dao.SettingsDao
 import com.openfield.app.data.local.entity.ChatMessageEntity
 import com.openfield.app.feature.ai.mode.AiOrchestrator
 import com.openfield.app.feature.ai.mode.LearningLevel
@@ -40,7 +41,8 @@ class ChatController(
     private val chatDao: ChatDao,
     private val orchestrator: AiOrchestrator,
     private val scope: CoroutineScope,
-    private val crossSourceRetriever: CrossSourceRetriever? = null
+    private val crossSourceRetriever: CrossSourceRetriever? = null,
+    private val settingsDao: SettingsDao? = null
 ) {
     private val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
     private val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
@@ -53,8 +55,18 @@ class ChatController(
     private val _streamingMessage = MutableStateFlow<StreamingAssistantState?>(null)
     val streamingMessage: StateFlow<StreamingAssistantState?> = _streamingMessage.asStateFlow()
 
+    private val messageVersions = mutableMapOf<String, MutableList<String>>()
+    private val activeVersionIndices = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    fun switchMessageVersion(messageId: String, newIndex: Int) {
+        val versions = messageVersions[messageId] ?: return
+        if (newIndex in versions.indices) {
+            activeVersionIndices.value = activeVersionIndices.value + (messageId to newIndex)
+        }
+    }
+
     fun getMessagesFlow(sessionId: String): Flow<List<ChatMessage>> {
-        return combine(chatDao.getMessagesFlow(sessionId), _streamingMessage) { entities, streaming ->
+        return combine(chatDao.getMessagesFlow(sessionId), _streamingMessage, activeVersionIndices) { entities, streaming, versionIndices ->
             val hasStreaming = streaming != null && streaming.sessionId == sessionId
             val list = ArrayList<ChatMessage>(entities.size + (if (hasStreaming && entities.none { it.id == streaming?.messageId }) 1 else 0))
             var matchedStreaming = false
@@ -64,17 +76,26 @@ class ChatController(
                 val isThisStreaming = hasStreaming && streaming?.messageId == entity.id
                 if (isThisStreaming) matchedStreaming = true
 
+                val storedVersions = messageVersions.getOrPut(entity.id) { mutableListOf(entity.text) }
+                if (entity.text.isNotBlank() && !storedVersions.contains(entity.text)) {
+                    storedVersions.add(entity.text)
+                }
+                val activeIdx = (versionIndices[entity.id] ?: (storedVersions.size - 1)).coerceIn(0, maxOf(0, storedVersions.size - 1))
+                val displayText = if (isThisStreaming && streaming != null) streaming.text else storedVersions.getOrElse(activeIdx) { entity.text }
+
                 list.add(
                     ChatMessage(
                         id = entity.id,
                         isUser = entity.isUser,
-                        text = if (isThisStreaming && streaming != null) streaming.text else entity.text,
+                        text = displayText,
                         timestamp = formatTimestamp(entity.timestamp),
                         steps = emptyList(),
                         imageUri = entity.imageUri,
                         sourcePage = cleanSourcePage,
                         citationValidation = validation,
-                        isComplete = if (isThisStreaming && streaming != null) streaming.isComplete else entity.isComplete
+                        isComplete = if (isThisStreaming && streaming != null) streaming.isComplete else entity.isComplete,
+                        versions = storedVersions.toList(),
+                        currentVersionIndex = activeIdx
                     )
                 )
             }
@@ -90,7 +111,9 @@ class ChatController(
                         imageUri = null,
                         sourcePage = null,
                         citationValidation = null,
-                        isComplete = streaming.isComplete
+                        isComplete = streaming.isComplete,
+                        versions = listOf(streaming.text),
+                        currentVersionIndex = 0
                     )
                 )
             }
@@ -163,6 +186,12 @@ class ChatController(
                         isComplete = true
                     )
                 )
+                if (userPrompt.isNotBlank() && settingsDao != null) {
+                    val facts = com.openfield.app.feature.ai.context.LocalMemoryExtractor.extractDurableFacts(userPrompt)
+                    if (facts.isNotEmpty()) {
+                        com.openfield.app.feature.ai.context.LocalMemoryExtractor.saveFacts(settingsDao, facts)
+                    }
+                }
             }
 
             val history = chatDao.getMessages(sessionId).filter { it.id != assistantMsgId && it.id != userMsgId }
@@ -296,7 +325,8 @@ class ChatController(
                             history = history,
                             level = level,
                             responseLength = responseLength,
-                            language = language
+                            language = language,
+                            customMemory = customMemory
                         )
                         val baseGenConfig = when (resolvedIntent.intent) {
                             com.openfield.app.feature.ai.context.UserIntent.DIAGNOSTIC_TROUBLESHOOT ->
@@ -344,6 +374,9 @@ class ChatController(
                 withContext(NonCancellable) {
                     val finalText = accumulated.toString().trim().ifEmpty { "_Response stopped._" }
                     chatDao.updateMessageContent(assistantMsgId, finalText, isComplete = true)
+                    val versions = messageVersions.getOrPut(assistantMsgId) { mutableListOf() }
+                    if (!versions.contains(finalText)) versions.add(finalText)
+                    activeVersionIndices.value = activeVersionIndices.value + (assistantMsgId to (versions.size - 1))
                     _streamingMessage.value = null
 
                     val evidenceList = activeEvidence
@@ -367,8 +400,14 @@ class ChatController(
         scope.launch(Dispatchers.IO) {
             val messages = chatDao.getMessages(sessionId)
             val lastUserMsg = messages.lastOrNull { it.isUser } ?: return@launch
-            messages.filter { !it.isUser && it.timestamp > lastUserMsg.timestamp }
-                .forEach { chatDao.deleteMessage(it.id) }
+            val assistantMessages = messages.filter { !it.isUser && it.timestamp > lastUserMsg.timestamp }
+            for (msg in assistantMessages) {
+                if (msg.text.isNotBlank()) {
+                    val versions = messageVersions.getOrPut(msg.id) { mutableListOf() }
+                    if (!versions.contains(msg.text)) versions.add(msg.text)
+                }
+                chatDao.deleteMessage(msg.id)
+            }
             startGeneration(sessionId, lastUserMsg.text, insertUserMessage = false)
         }
     }

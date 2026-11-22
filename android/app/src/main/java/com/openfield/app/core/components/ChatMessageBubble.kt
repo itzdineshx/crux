@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -134,10 +136,15 @@ fun ChatMessageBubble(
     onCreateChecklist: ((String) -> Unit)? = null,
     onAskQuiz: ((String) -> Unit)? = null,
     onTranslate: ((String) -> Unit)? = null,
-    onFollowUpAction: ((String) -> Unit)? = null
+    onFollowUpAction: ((String) -> Unit)? = null,
+    onEditClick: (() -> Unit)? = null,
+    version: Int = 1,
+    totalVersions: Int = 1,
+    onPrevVersion: (() -> Unit)? = null,
+    onNextVersion: (() -> Unit)? = null
 ) {
     if (isUser) {
-        UserMessage(message, imageUri, timestamp, modifier)
+        UserMessage(message, imageUri, timestamp, modifier, onEditClick)
     } else {
         AssistantMessage(
             message = message,
@@ -160,13 +167,23 @@ fun ChatMessageBubble(
             onCreateChecklist = onCreateChecklist,
             onAskQuiz = onAskQuiz,
             onTranslate = onTranslate,
-            onFollowUpAction = onFollowUpAction
+            onFollowUpAction = onFollowUpAction,
+            version = version,
+            totalVersions = totalVersions,
+            onPrevVersion = onPrevVersion,
+            onNextVersion = onNextVersion
         )
     }
 }
 
 @Composable
-private fun UserMessage(message: String, imageUri: Any?, timestamp: String?, modifier: Modifier) {
+private fun UserMessage(
+    message: String,
+    imageUri: Any?,
+    timestamp: String?,
+    modifier: Modifier,
+    onEditClick: (() -> Unit)? = null
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -196,12 +213,29 @@ private fun UserMessage(message: String, imageUri: Any?, timestamp: String?, mod
                 }
             }
         }
-        if (!timestamp.isNullOrBlank()) {
-            Text(
-                text = timestamp,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = OpenFieldMutedText),
-                modifier = Modifier.padding(top = 3.dp, end = 4.dp)
-            )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
+            modifier = Modifier.padding(top = 3.dp, end = 4.dp)
+        ) {
+            if (onEditClick != null) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edit prompt",
+                    tint = OpenFieldMutedText,
+                    modifier = Modifier
+                        .size(13.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onEditClick() }
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            if (!timestamp.isNullOrBlank()) {
+                Text(
+                    text = timestamp,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = OpenFieldMutedText)
+                )
+            }
         }
     }
 }
@@ -228,7 +262,11 @@ private fun AssistantMessage(
     onCreateChecklist: ((String) -> Unit)? = null,
     onAskQuiz: ((String) -> Unit)? = null,
     onTranslate: ((String) -> Unit)? = null,
-    onFollowUpAction: ((String) -> Unit)? = null
+    onFollowUpAction: ((String) -> Unit)? = null,
+    version: Int = 1,
+    totalVersions: Int = 1,
+    onPrevVersion: (() -> Unit)? = null,
+    onNextVersion: (() -> Unit)? = null
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -297,7 +335,8 @@ private fun AssistantMessage(
                                 text = message,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 3.dp)
+                                    .padding(top = 3.dp),
+                                onOpenInStudio = onOpenInStudio
                             )
                             if (!isComplete) {
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -322,7 +361,8 @@ private fun AssistantMessage(
             if (steps.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 MarkdownContent(
-                    text = "**Try these steps:**\n\n" + steps.joinToString("\n") { "${it.number}. ${it.text}" }
+                    text = "**Try these steps:**\n\n" + steps.joinToString("\n") { "${it.number}. ${it.text}" },
+                    onOpenInStudio = onOpenInStudio
                 )
             }
 
@@ -338,6 +378,28 @@ private fun AssistantMessage(
 
             if (isComplete && message.isNotBlank()) {
                 if (effectiveMode == null || effectiveMode.equals("ASK_AI", ignoreCase = true)) {
+                    // Proactive Contextual Follow-Up Suggestions
+                    if (onFollowUpAction != null) {
+                        val suggestions = remember(message) { deriveChatFollowUpSuggestions(message) }
+                        if (suggestions.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(top = 8.dp, bottom = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                suggestions.forEach { suggestion ->
+                                    HandoffChip(
+                                        icon = Icons.Default.AutoAwesome,
+                                        label = suggestion,
+                                        onClick = { onFollowUpAction(suggestion) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     InStreamHandoffChips(
                         message = message,
                         onOpenInStudio = onOpenInStudio,
@@ -354,7 +416,11 @@ private fun AssistantMessage(
                     isSpeaking = isSpeaking,
                     onSaveClick = onSaveClick,
                     isSaved = isSaved,
-                    onShareClick = onShareClick
+                    onShareClick = onShareClick,
+                    version = version,
+                    totalVersions = totalVersions,
+                    onPrevVersion = onPrevVersion,
+                    onNextVersion = onNextVersion
                 )
             }
         }
@@ -444,6 +510,17 @@ private fun HandoffChip(
     }
 }
 
+fun deriveChatFollowUpSuggestions(message: String): List<String> {
+    val lower = message.lowercase()
+    return when {
+        lower.contains("```") -> listOf("Explain step-by-step", "Show another example", "Give only the code")
+        lower.contains("steps") || lower.contains("1.") -> listOf("Show practical code", "What are common pitfalls?", "Summarize in 3 points")
+        lower.contains("error") || lower.contains("fail") || lower.contains("exception") -> listOf("How do I fix this?", "Show safe implementation", "Why did this happen?")
+        lower.contains("vs") || lower.contains("compare") || lower.contains("difference") -> listOf("Which one is faster?", "Show practical example", "Give recommendation")
+        else -> listOf("Explain more simply", "Show practical example", "Summarize in 3 points")
+    }
+}
+
 @Composable
 private fun MessageActions(
     message: String,
@@ -452,7 +529,11 @@ private fun MessageActions(
     isSpeaking: Boolean,
     onSaveClick: (() -> Unit)?,
     isSaved: Boolean,
-    onShareClick: (() -> Unit)?
+    onShareClick: (() -> Unit)?,
+    version: Int = 1,
+    totalVersions: Int = 1,
+    onPrevVersion: (() -> Unit)? = null,
+    onNextVersion: (() -> Unit)? = null
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -461,6 +542,51 @@ private fun MessageActions(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
+        if (totalVersions > 1) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(OpenFieldSecondaryBackground)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                IconButton(
+                    onClick = { onPrevVersion?.invoke() },
+                    enabled = version > 1,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Previous version",
+                        tint = if (version > 1) OpenFieldNavyText else OpenFieldMutedText.copy(alpha = 0.4f),
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+                Text(
+                    text = "$version/$totalVersions",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OpenFieldNavyText
+                    ),
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
+                IconButton(
+                    onClick = { onNextVersion?.invoke() },
+                    enabled = version < totalVersions,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Next version",
+                        tint = if (version < totalVersions) OpenFieldNavyText else OpenFieldMutedText.copy(alpha = 0.4f),
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+
         ActionIcon(
             icon = Icons.Default.ContentCopy,
             description = "Copy response",
@@ -580,10 +706,10 @@ fun MarkdownText(
 fun StreamingCursor(modifier: Modifier = Modifier) {
     val infiniteTransition = rememberInfiniteTransition(label = "cursor")
     val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.2f,
+        initialValue = 0.25f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(500),
+            animation = tween(450),
             repeatMode = RepeatMode.Reverse
         ),
         label = "cursorAlpha"
@@ -591,9 +717,9 @@ fun StreamingCursor(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(width = 8.dp, height = 15.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(3.dp))
             .alpha(alpha)
-            .background(OpenFieldPrimaryBlue)
+            .background(if (LocalCruxPalette.current.isDark) Color(0xFF38BDF8) else OpenFieldPrimaryBlue)
     )
 }
 

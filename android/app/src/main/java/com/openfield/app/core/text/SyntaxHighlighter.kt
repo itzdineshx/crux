@@ -19,24 +19,32 @@ object SyntaxHighlighter {
     private val COMMENT_COLOR = Color(0xFF64748B)   // Slate gray
     private val TYPE_COLOR = Color(0xFFC084FC)      // Purple
     private val OPERATOR_COLOR = Color(0xFFF472B6)  // Pink
+    private val ANNOTATION_COLOR = Color(0xFFA78BFA)// Violet
     private val DEFAULT_TEXT_COLOR = Color(0xFFE2E8F0) // Light slate
 
     private val COMMON_KEYWORDS = setOf(
+        // Kotlin & Java
         "fun", "val", "var", "class", "object", "interface", "package", "import",
         "return", "if", "else", "when", "for", "while", "do", "break", "continue",
         "try", "catch", "finally", "throw", "null", "true", "false", "this", "super",
         "public", "private", "protected", "internal", "override", "open", "abstract",
-        "sealed", "data", "enum", "suspend", "inline", "const", "companion",
+        "sealed", "data", "enum", "suspend", "inline", "const", "companion", "lateinit",
+        "by", "get", "set", "vararg", "tailrec", "operator", "infix", "typealias",
+        "reified", "actual", "expect", "static", "void", "int", "boolean", "float",
+        "double", "char", "long", "short", "byte", "new", "instanceof", "assert",
         // Python
         "def", "from", "as", "elif", "except", "lambda", "with", "yield", "pass",
-        "async", "await", "self", "None", "True", "False",
+        "async", "await", "self", "None", "True", "False", "raise", "del", "global",
         // SQL
         "select", "from", "where", "insert", "into", "values", "update", "set",
         "delete", "join", "inner", "left", "right", "outer", "group", "by",
         "order", "having", "limit", "create", "table", "drop", "alter", "primary",
         "key", "foreign", "references", "not", "and", "or", "in", "like", "distinct",
+        "count", "sum", "avg", "min", "max", "desc", "asc",
         // JS / TS
-        "const", "let", "function", "export", "default", "new", "typeof", "instanceof"
+        "const", "let", "function", "export", "default", "typeof", "undefined",
+        // Shell / Bash
+        "echo", "grep", "cat", "chmod", "curl", "sudo", "apt", "mkdir", "cd", "rm"
     )
 
     fun highlight(code: String, language: String? = null): AnnotatedString {
@@ -102,7 +110,20 @@ object SyntaxHighlighter {
                 continue
             }
 
-            // 3. Numbers
+            // 3. Annotations (@Composable, @Entity, @OptIn, etc.)
+            if (ch == '@') {
+                val start = idx
+                idx++
+                while (idx < len && (line[idx].isLetterOrDigit() || line[idx] == '_')) {
+                    idx++
+                }
+                pushStyle(SpanStyle(color = ANNOTATION_COLOR, fontWeight = FontWeight.Medium))
+                append(line.substring(start, idx))
+                pop()
+                continue
+            }
+
+            // 4. Numbers
             if (ch.isDigit()) {
                 val start = idx
                 while (idx < len && (line[idx].isDigit() || line[idx] == '.' || line[idx] == 'f' || line[idx] == 'L' || line[idx] == 'x' || (line[idx] in 'a'..'f') || (line[idx] in 'A'..'F'))) {
