@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.InputStream
 import java.util.Locale
 
@@ -46,16 +47,40 @@ class PdfTextExtractor(private val context: Context) {
     ): Result<DocumentExtractionResult> = withContext(Dispatchers.IO) {
         val startTime = System.currentTimeMillis()
         try {
-            var fileName = "Document_${System.currentTimeMillis()}"
+            var fileName = uri.lastPathSegment?.takeIf { it.isNotBlank() } ?: "Document_${System.currentTimeMillis()}"
             var sizeBytes = 0L
 
-            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                if (cursor.moveToFirst()) {
-                    if (nameIndex != -1) cursor.getString(nameIndex)?.let { fileName = it }
-                    if (sizeIndex != -1) sizeBytes = cursor.getLong(sizeIndex)
+            try {
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (cursor.moveToFirst()) {
+                        if (nameIndex != -1) cursor.getString(nameIndex)?.let { if (it.isNotBlank()) fileName = it }
+                        if (sizeIndex != -1) sizeBytes = cursor.getLong(sizeIndex)
+                    }
                 }
+            } catch (ignored: Exception) {}
+
+            if (sizeBytes <= 0L && uri.path != null) {
+                try {
+                    val f = File(uri.path!!)
+                    if (f.exists()) sizeBytes = f.length()
+                } catch (ignored: Exception) {}
+            }
+
+            // Reject 0-byte or completely empty files gracefully
+            val isEmpty = if (sizeBytes == 0L) {
+                try {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        stream.read() == -1
+                    } ?: true
+                } catch (e: Exception) { true }
+            } else false
+
+            if (isEmpty) {
+                val elapsed = System.currentTimeMillis() - startTime
+                PerformanceTracker.recordDocumentExtraction(elapsed)
+                return@withContext Result.failure(IllegalArgumentException("Document is empty (0 bytes)."))
             }
 
             val formattedSize = if (sizeBytes > 1024 * 1024) {
@@ -94,7 +119,15 @@ class PdfTextExtractor(private val context: Context) {
 
         return inputStream.use { stream ->
             PDDocument.load(stream).use { pdDocument ->
+                if (pdDocument.isEncrypted) {
+                    return Result.failure(IllegalStateException("Password-protected PDFs are not supported."))
+                }
+
                 val pageCount = pdDocument.numberOfPages
+                if (pageCount == 0) {
+                    return Result.failure(IllegalArgumentException("PDF has 0 pages."))
+                }
+
                 val pages = mutableListOf<ExtractedPage>()
                 val stripper = PDFTextStripper()
                 var totalChars = 0
@@ -108,23 +141,27 @@ class PdfTextExtractor(private val context: Context) {
                     stripper.endPage = pageIndex
                     var pageText = stripper.getText(pdDocument).trim()
 
-                    // If page has insufficient digital text, run memory-bounded on-device OCR
-                    if (pageText.length < 30) {
-                        val ocrText = ocrEngine.extractTextFromPdfPage(uri, pageIndex - 1)
-                        if (!ocrText.isNullOrBlank()) {
-                            pageText = ocrText.trim()
-                        }
+                    // If page has virtually no text (e.g. scanned image page), run OCR
+                    val wordsOnPage = pageText.split(Regex("\\s+")).count { it.isNotBlank() }
+                    if (wordsOnPage < 5) {
+                        try {
+                            val ocrText = ocrEngine.extractTextFromPdfPage(uri, pageIndex - 1)
+                            if (!ocrText.isNullOrBlank()) {
+                                pageText = ocrText
+                            }
+                        } catch (ignored: Exception) {}
                     }
 
-                    totalChars += pageText.length
-                    val words = pageText.split(Regex("\\s+")).count { it.isNotBlank() }
-                    totalWords += words
-
-                    pages.add(ExtractedPage(pageNumber = pageIndex, text = pageText))
+                    if (pageText.isNotBlank()) {
+                        val wordCount = pageText.split(Regex("\\s+")).count { it.isNotBlank() }
+                        totalWords += wordCount
+                        totalChars += pageText.length
+                        pages.add(ExtractedPage(pageNumber = pageIndex, text = pageText))
+                    }
                 }
 
-                // If total characters extracted across all pages is under 30, it is likely an image-only / scanned PDF
-                val isScanned = (totalChars < 30 && pageCount > 0)
+                val avgCharsPerPage = if (pageCount > 0) totalChars / pageCount else 0
+                val isScanned = avgCharsPerPage < 50 && pages.size < pageCount
 
                 Result.success(
                     DocumentExtractionResult(
@@ -151,8 +188,11 @@ class PdfTextExtractor(private val context: Context) {
             ?: return Result.failure(IllegalStateException("Unable to open stream for $uri"))
 
         return inputStream.use { stream ->
-            val text = stream.bufferedReader().readText()
+            val text = stream.bufferedReader().readText().trim()
             val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
+            if (text.isBlank() || words == 0) {
+                return Result.failure(IllegalArgumentException("Document contains no readable text."))
+            }
             Result.success(
                 DocumentExtractionResult(
                     fileName = fileName,
