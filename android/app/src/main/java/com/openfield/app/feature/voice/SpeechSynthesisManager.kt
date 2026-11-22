@@ -24,6 +24,11 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
     private val _currentUtteranceId = MutableStateFlow<String?>(null)
     val currentUtteranceId: StateFlow<String?> = _currentUtteranceId.asStateFlow()
 
+    private val pendingUtteranceIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    var onSpeakingFinished: (() -> Unit)? = null
+    var onUtteranceStarted: ((String) -> Unit)? = null
+
     init {
         tts = TextToSpeech(context.applicationContext, this)
     }
@@ -38,17 +43,27 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         _isSpeaking.value = true
+                        _currentUtteranceId.value = utteranceId
+                        utteranceId?.let { onUtteranceStarted?.invoke(it) }
                     }
 
                     override fun onDone(utteranceId: String?) {
-                        _isSpeaking.value = false
-                        _currentUtteranceId.value = null
+                        utteranceId?.let { pendingUtteranceIds.remove(it) }
+                        if (pendingUtteranceIds.isEmpty()) {
+                            _isSpeaking.value = false
+                            _currentUtteranceId.value = null
+                            onSpeakingFinished?.invoke()
+                        }
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
-                        _isSpeaking.value = false
-                        _currentUtteranceId.value = null
+                        utteranceId?.let { pendingUtteranceIds.remove(it) }
+                        if (pendingUtteranceIds.isEmpty()) {
+                            _isSpeaking.value = false
+                            _currentUtteranceId.value = null
+                            onSpeakingFinished?.invoke()
+                        }
                     }
                 })
             }
@@ -66,13 +81,36 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
             .replace(Regex("[ \\t]+"), " ")
             .trim()
 
-        tts?.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        if (cleanText.isNotBlank()) {
+            pendingUtteranceIds.add(utteranceId)
+            tts?.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        }
+    }
+
+    fun speakSentence(sentence: String, isFirst: Boolean, utteranceId: String = UUID.randomUUID().toString()) {
+        if (!isInitialized || tts == null) return
+
+        if (isFirst) {
+            stop()
+        }
+
+        val cleanText = com.openfield.app.core.text.Markdown.toPlainText(sentence)
+            .replace("•", "")
+            .replace(Regex("[ \\t]+"), " ")
+            .trim()
+
+        if (cleanText.isNotBlank()) {
+            pendingUtteranceIds.add(utteranceId)
+            val queueMode = if (isFirst) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            tts?.speak(cleanText, queueMode, null, utteranceId)
+        }
     }
 
     fun stop() {
         try {
             tts?.stop()
         } catch (ignored: Exception) {}
+        pendingUtteranceIds.clear()
         _isSpeaking.value = false
         _currentUtteranceId.value = null
     }

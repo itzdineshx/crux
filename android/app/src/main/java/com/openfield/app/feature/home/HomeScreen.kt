@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -103,6 +104,7 @@ fun HomeScreen(
     onOpenProfileMenu: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
     onNavigateToModelSetup: () -> Unit = {},
+    onNavigateToVoiceCompanion: () -> Unit = {},
     onOpenDrawer: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
@@ -253,8 +255,17 @@ fun HomeScreen(
                     }
                 }
 
-                // Right: New Chat [✏️] & Overflow [⋮]
+                // Right: Voice Call, New Chat [✏️] & Overflow [⋮]
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onNavigateToVoiceCompanion) {
+                        Icon(
+                            imageVector = Icons.Default.Call,
+                            contentDescription = "Start hands-free voice call",
+                            tint = OpenFieldNavyText,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
                     IconButton(onClick = {
                         repository.chatController.stopGeneration()
                         activeSessionId = null

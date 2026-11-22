@@ -1,0 +1,501 @@
+package com.openfield.app.feature.voice.ui
+
+import android.widget.Toast
+import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.openfield.app.feature.voice.call.VoiceCallManager
+import com.openfield.app.feature.voice.call.VoiceCallState
+import com.openfield.app.feature.voice.call.VoiceCallTurn
+import java.text.SimpleDateFormat
+import java.util.*
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VoiceCompanionScreen(
+    voiceCallManager: VoiceCallManager,
+    onClose: () -> Unit
+) {
+    val isDark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+
+    val callState by voiceCallManager.callState.collectAsState()
+    val turns by voiceCallManager.turns.collectAsState()
+    val durationSeconds by voiceCallManager.durationSeconds.collectAsState()
+    val isMuted by voiceCallManager.isMuted.collectAsState()
+    val isSpeakerphoneOn by voiceCallManager.isSpeakerphoneOn.collectAsState()
+
+    var showTranscriptSheet by remember { mutableStateOf(false) }
+
+    // Start call automatically on entering screen
+    LaunchedEffect(Unit) {
+        voiceCallManager.startCall()
+    }
+
+    // When call ends, automatically trigger close
+    LaunchedEffect(callState) {
+        if (callState is VoiceCallState.Ended) {
+            onClose()
+        }
+    }
+
+    val backgroundColor = if (isDark) Color(0xFF0B0F19) else Color(0xFFF8FAFC)
+    val surfaceColor = if (isDark) Color(0xFF1E293B) else Color.White
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    val formattedDuration = remember(durationSeconds) {
+        val minutes = durationSeconds / 60
+        val seconds = durationSeconds % 60
+        String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
+    }
+
+    Scaffold(
+        containerColor = backgroundColor,
+        topBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        voiceCallManager.endCall()
+                        onClose()
+                    },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(surfaceColor.copy(alpha = 0.8f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Minimize or End Call",
+                        tint = textPrimary
+                    )
+                }
+
+                // Call status header
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when (callState) {
+                                        is VoiceCallState.Paused -> Color(0xFFF59E0B)
+                                        is VoiceCallState.Speaking -> Color(0xFF38BDF8)
+                                        is VoiceCallState.Listening -> Color(0xFF10B981)
+                                        else -> Color(0xFF94A3B8)
+                                    }
+                                )
+                        )
+                        Text(
+                            text = "CRUX AI Voice",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = textPrimary
+                        )
+                    }
+                    Text(
+                        text = if (callState is VoiceCallState.Paused) "Paused • $formattedDuration" else "Offline • $formattedDuration",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = textSecondary
+                    )
+                }
+
+                // Transcript Sheet button
+                IconButton(
+                    onClick = { showTranscriptSheet = true },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(surfaceColor.copy(alpha = 0.8f), CircleShape)
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (turns.isNotEmpty()) {
+                                Badge(
+                                    containerColor = Color(0xFF38BDF8),
+                                    contentColor = Color.White
+                                ) {
+                                    Text(turns.size.toString())
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Chat,
+                            contentDescription = "View Transcript",
+                            tint = textPrimary
+                        )
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            // Call Action Dock
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(32.dp),
+                    color = surfaceColor.copy(alpha = if (isDark) 0.92f else 0.96f),
+                    shadowElevation = 8.dp,
+                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // 1. Mute / Unmute
+                        IconButton(
+                            onClick = { voiceCallManager.toggleMute() },
+                            modifier = Modifier
+                                .size(52.dp)
+                                .background(
+                                    if (isMuted) Color(0xFFEF4444).copy(alpha = 0.2f)
+                                    else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
+                                    CircleShape
+                                )
+                        ) {
+                            Icon(
+                                imageVector = if (isMuted) Icons.Default.MicOff else Icons.Default.Mic,
+                                contentDescription = if (isMuted) "Unmute" else "Mute",
+                                tint = if (isMuted) Color(0xFFEF4444) else textPrimary
+                            )
+                        }
+
+                        // 2. Pause / Resume
+                        IconButton(
+                            onClick = { voiceCallManager.togglePause() },
+                            modifier = Modifier
+                                .size(52.dp)
+                                .background(
+                                    if (callState is VoiceCallState.Paused) Color(0xFFF59E0B).copy(alpha = 0.2f)
+                                    else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
+                                    CircleShape
+                                )
+                        ) {
+                            Icon(
+                                imageVector = if (callState is VoiceCallState.Paused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                                contentDescription = if (callState is VoiceCallState.Paused) "Resume Call" else "Pause Call",
+                                tint = if (callState is VoiceCallState.Paused) Color(0xFFF59E0B) else textPrimary
+                            )
+                        }
+
+                        // 3. End Call Button (Prominent Red Circular)
+                        IconButton(
+                            onClick = {
+                                voiceCallManager.endCall()
+                                onClose()
+                            },
+                            modifier = Modifier
+                                .size(64.dp)
+                                .shadow(6.dp, CircleShape)
+                                .background(Color(0xFFEF4444), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CallEnd,
+                                contentDescription = "End Call",
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+
+                        // 4. Speakerphone Toggle
+                        IconButton(
+                            onClick = { voiceCallManager.toggleSpeakerphone() },
+                            modifier = Modifier
+                                .size(52.dp)
+                                .background(
+                                    if (isSpeakerphoneOn) Color(0xFF38BDF8).copy(alpha = 0.2f)
+                                    else if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
+                                    CircleShape
+                                )
+                        ) {
+                            Icon(
+                                imageVector = if (isSpeakerphoneOn) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
+                                contentDescription = if (isSpeakerphoneOn) "Speakerphone On" else "Earpiece",
+                                tint = if (isSpeakerphoneOn) Color(0xFF0284C7) else textPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // State Pill Indicator
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = when (callState) {
+                    is VoiceCallState.Listening -> Color(0xFF10B981).copy(alpha = if (isDark) 0.25f else 0.15f)
+                    is VoiceCallState.Thinking -> Color(0xFFF59E0B).copy(alpha = if (isDark) 0.25f else 0.15f)
+                    is VoiceCallState.Speaking -> Color(0xFF38BDF8).copy(alpha = if (isDark) 0.25f else 0.15f)
+                    is VoiceCallState.Paused -> Color(0xFF64748B).copy(alpha = if (isDark) 0.25f else 0.15f)
+                    else -> Color(0xFF64748B).copy(alpha = if (isDark) 0.25f else 0.15f)
+                },
+                modifier = Modifier.padding(bottom = 12.dp)
+            ) {
+                Text(
+                    text = when (callState) {
+                        is VoiceCallState.Connecting -> "Connecting Voice Engine..."
+                        is VoiceCallState.Listening -> "Listening to you..."
+                        is VoiceCallState.Thinking -> "CRUX is thinking..."
+                        is VoiceCallState.Speaking -> "CRUX is speaking"
+                        is VoiceCallState.Paused -> "Call on hold"
+                        is VoiceCallState.Ended -> "Call Ended"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when (callState) {
+                        is VoiceCallState.Listening -> if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+                        is VoiceCallState.Thinking -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+                        is VoiceCallState.Speaking -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+                        else -> textSecondary
+                    },
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+
+            // Center Stage: Tri-Color Fluid Waveform Visualizer
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                FluidVoiceWaveform(
+                    callState = callState,
+                    modifier = Modifier.fillMaxWidth(),
+                    onTap = {
+                        if (callState is VoiceCallState.Speaking) {
+                            voiceCallManager.interrupt()
+                        }
+                    }
+                )
+            }
+
+            // Live Floating Subtitle / Transcript Bubble
+            AnimatedContent(
+                targetState = callState,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "SubtitleAnimation"
+            ) { state ->
+                val subtitleText = when (state) {
+                    is VoiceCallState.Listening -> {
+                        if (state.userSpeech.isNotBlank()) state.userSpeech else "Speak naturally. CRUX is listening..."
+                    }
+                    is VoiceCallState.Thinking -> "Thinking about: \"${state.query}\""
+                    is VoiceCallState.Speaking -> {
+                        if (state.spokenSentence.isNotBlank()) state.spokenSentence else state.fullResponse
+                    }
+                    is VoiceCallState.Paused -> "Conversation paused. Tap play to resume."
+                    is VoiceCallState.Connecting -> "Warming up on-device speech & language models..."
+                    is VoiceCallState.Ended -> "Call concluded."
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = surfaceColor.copy(alpha = if (isDark) 0.85f else 0.90f),
+                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = textPrimary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        if (state is VoiceCallState.Speaking) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Tap waves to interrupt",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = textSecondary.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    // Modal Transcript Sheet
+    if (showTranscriptSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showTranscriptSheet = false },
+            containerColor = surfaceColor,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 32.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Call Transcript (${turns.size} turns)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary
+                    )
+
+                    if (turns.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                val transcript = turns.joinToString("\n\n") { turn ->
+                                    val speaker = if (turn.role == "user") "You" else "CRUX"
+                                    "[$speaker]: ${turn.text}"
+                                }
+                                clipboard.setText(AnnotatedString(transcript))
+                                Toast.makeText(context, "Transcript copied to clipboard", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = "Copy Transcript",
+                                tint = textSecondary
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0)
+                )
+
+                if (turns.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No speech turns recorded yet in this call.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = textSecondary
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(turns, key = { it.id }) { turn ->
+                            val isUser = turn.role == "user"
+                            val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(turn.timestamp))
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (isUser) {
+                                            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.35f) else Color(0xFFE0F2FE)
+                                        } else {
+                                            if (isDark) Color(0xFF334155).copy(alpha = 0.35f) else Color(0xFFF1F5F9)
+                                        }
+                                    )
+                                    .padding(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (isUser) "You" else "CRUX",
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isUser) Color(0xFF38BDF8) else Color(0xFFF472B6)
+                                    )
+                                    Text(
+                                        text = timeStr,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = textSecondary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = turn.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = textPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -71,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChatMessageBubble
 import com.openfield.app.core.components.InlineErrorCard
 import com.openfield.app.core.components.MarkdownContent
@@ -215,27 +216,6 @@ fun ImageAnalysisScreen(
         topBar = {
             ScreenTopBar(title = "Analyze Image", canNavigateBack = true, onNavigateBack = onNavigateBack)
         },
-        bottomBar = {
-            if (hasResult) {
-                ChatBottomComposer(
-                    value = followUpInput,
-                    onValueChange = { followUpInput = it },
-                    onSend = { text ->
-                        controller.askFollowUp(text)
-                        followUpInput = ""
-                    },
-                    onAttach = pickImage,
-                    onVoiceClick = voice.toggle,
-                    isListening = voice.isListening,
-                    onStopListening = voice.stop,
-                    onCancelListening = voice.cancel,
-                    isGenerating = isAnswering,
-                    onStopGenerating = { controller.stopAnalysis() },
-                    placeholder = "Ask about this image…",
-                    modifier = Modifier.imePadding()
-                )
-            }
-        },
         modifier = modifier
             .fillMaxSize()
             .navigationBarsPadding()
@@ -247,6 +227,7 @@ fun ImageAnalysisScreen(
                 .background(OpenFieldBackground)
                 .verticalScroll(scrollState)
                 .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -451,16 +432,37 @@ fun ImageAnalysisScreen(
                 }
             }
 
-            if (followUps.isNotEmpty()) {
-                SectionTitle("Visual Conversation (${(followUps.size + 1) / 2} exchanges)")
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    followUps.forEach { msg ->
-                        ChatMessageBubble(isUser = msg.isUser, message = msg.text, isComplete = msg.isComplete)
+            if (hasResult) {
+                if (followUps.isNotEmpty()) {
+                    SectionTitle("Conversation")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        followUps.forEach { msg ->
+                            ChatMessageBubble(
+                                isUser = msg.isUser,
+                                message = msg.text,
+                                isComplete = msg.isComplete
+                            )
+                        }
+                        if (isAnswering) {
+                            TypingIndicator(label = "Thinking about your question…")
+                        }
                     }
                 }
+                FollowUpRow(
+                    value = followUpInput,
+                    onValueChange = { followUpInput = it },
+                    onSend = {
+                        controller.askFollowUp(followUpInput)
+                        followUpInput = ""
+                    },
+                    onVoice = voice.toggle,
+                    isListening = voice.isListening,
+                    isGenerating = isAnswering,
+                    onStop = { controller.stopAnalysis() }
+                )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -743,6 +745,80 @@ private fun ResultSection(title: String, body: String) {
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldSecondaryText, fontSize = 13.sp)
         )
         MarkdownContent(text = body)
+    }
+}
+
+@Composable
+private fun FollowUpRow(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onVoice: () -> Unit,
+    isListening: Boolean,
+    isGenerating: Boolean,
+    onStop: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = OpenFieldSecondaryBackground,
+        border = BorderStroke(1.dp, OpenFieldCardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = {
+                    Text(
+                        "Ask a follow-up question…",
+                        color = OpenFieldSecondaryText.copy(alpha = 0.6f),
+                        fontSize = 13.sp
+                    )
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp),
+                maxLines = 4,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = OpenFieldPrimaryBlue,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = OpenFieldBackground,
+                    unfocusedContainerColor = OpenFieldBackground
+                )
+            )
+            IconButton(onClick = onVoice) {
+                Icon(
+                    imageVector = Icons.Default.Mic,
+                    contentDescription = if (isListening) "Stop listening" else "Voice input",
+                    tint = if (isListening) OpenFieldPrimaryBlue else OpenFieldSecondaryText,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .padding(bottom = 6.dp)
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (isGenerating || value.isNotBlank()) OpenFieldPrimaryBlue
+                        else OpenFieldCardBorder
+                    )
+                    .clickable(enabled = isGenerating || value.isNotBlank()) {
+                        if (isGenerating) onStop() else onSend()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isGenerating) Icons.Default.Stop else Icons.AutoMirrored.Filled.Send,
+                    contentDescription = if (isGenerating) "Stop" else "Send",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
     }
 }
 

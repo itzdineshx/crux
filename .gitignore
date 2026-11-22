@@ -47,6 +47,7 @@ android/local.properties
 
 # IDE / Android Studio
 android/.idea/
+android/.kotlin/
 android/**/*.iml
 android/captures/
 android/.externalNativeBuild/
@@ -91,3 +92,4 @@ yarn-error.log*
 logs/
 tmp/
 temp/
+scratch/

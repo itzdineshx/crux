@@ -79,7 +79,6 @@ import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.ConfirmationDialog
 import com.openfield.app.core.components.EmptyState
-import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.ScreenTopBar
 import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
@@ -173,14 +172,6 @@ fun TaskAutomationScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                FeatureHeaderCard(
-                    icon = Icons.AutoMirrored.Filled.PlaylistAddCheck,
-                    title = "Workflows & Checklists",
-                    subtitle = "Turn goals into action-oriented checklists and guided workflows. Plan manually or generate structured action steps using Gemma."
-                )
-            }
-
             activeHandoff?.let { handoff ->
                 item {
                     ActiveContextBanner(

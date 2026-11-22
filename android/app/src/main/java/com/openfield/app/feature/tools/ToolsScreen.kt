@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -82,6 +83,7 @@ fun ToolsScreen(
     onNavigateToCreateWrite: () -> Unit = {},
     onNavigateToCalculator: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
+    onOpenDrawer: () -> Unit = {},
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
@@ -103,8 +105,17 @@ fun ToolsScreen(
         ScreenTopBar(
             title = "AI Tools",
             canNavigateBack = false,
+            navigationIcon = {
+                IconButton(onClick = onOpenDrawer) {
+                    Icon(
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = "Open menu",
+                        tint = OpenFieldNavyText
+                    )
+                }
+            },
             actions = {
-                IconButton(onClick = { /* Menu */ }) {
+                IconButton(onClick = { /* Filter */ }) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "Options"

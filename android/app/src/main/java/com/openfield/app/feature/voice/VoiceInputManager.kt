@@ -39,6 +39,8 @@ class VoiceInputManager(
     }
 
     val state: StateFlow<VoiceInputState> = engine.state
+    val rmsDb: StateFlow<Float> = engine.rmsDb
+    val partialText: StateFlow<String> = engine.partialText
 
     companion object {
         fun isVoiceRecognitionAvailable(context: Context): Boolean {

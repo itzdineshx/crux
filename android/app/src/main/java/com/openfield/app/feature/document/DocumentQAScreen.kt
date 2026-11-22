@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChatMessageBubble
 import com.openfield.app.core.components.DocumentCard
-import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.InlineErrorCard
 import com.openfield.app.core.components.PrimaryButton
 import com.openfield.app.core.components.ScreenTopBar
@@ -396,12 +395,11 @@ fun DocumentQAScreen(
 
 @Composable
 private fun NoDocumentsState(onImport: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        FeatureHeaderCard(
-            icon = Icons.Default.Description,
-            title = "Ask your documents",
-            subtitle = "Import a PDF or text file. It's indexed on your device and answers cite the pages they come from."
-        )
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)
+    ) {
         PrimaryButton(text = "Import a document", onClick = onImport, leadingIcon = Icons.Default.UploadFile)
     }
 }

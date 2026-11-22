@@ -23,6 +23,8 @@ import java.util.Locale
  */
 interface SpeechToTextEngine {
     val state: StateFlow<VoiceInputState>
+    val rmsDb: StateFlow<Float>
+    val partialText: StateFlow<String>
     fun isAvailable(): Boolean
     fun startListening(locale: Locale = Locale.getDefault(), onResult: (String) -> Unit)
     fun stopListening()
@@ -43,6 +45,12 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
     private var speechRecognizer: SpeechRecognizer? = null
     private val _state = MutableStateFlow<VoiceInputState>(VoiceInputState.Idle)
     override val state: StateFlow<VoiceInputState> = _state.asStateFlow()
+
+    private val _rmsDb = MutableStateFlow(0f)
+    override val rmsDb: StateFlow<Float> = _rmsDb.asStateFlow()
+
+    private val _partialText = MutableStateFlow("")
+    override val partialText: StateFlow<String> = _partialText.asStateFlow()
 
     private var onTextCallback: ((String) -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -80,21 +88,29 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
                 recognizer.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
                         _state.value = VoiceInputState.Listening
+                        _partialText.value = ""
+                        _rmsDb.value = 0f
                     }
 
                     override fun onBeginningOfSpeech() {
                         _state.value = VoiceInputState.Listening
+                        _partialText.value = ""
                     }
 
-                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onRmsChanged(rmsdB: Float) {
+                        _rmsDb.value = rmsdB
+                    }
                     override fun onBufferReceived(buffer: ByteArray?) {}
 
                     override fun onEndOfSpeech() {
                         _state.value = VoiceInputState.Processing
+                        _rmsDb.value = 0f
                     }
 
                     override fun onError(error: Int) {
                         Log.w(tag, "SpeechRecognizer onError: code=$error (preferOffline=$preferOffline, locale=$locale)")
+                        _rmsDb.value = 0f
+                        _partialText.value = ""
 
                         // Error 13 = ERROR_LANGUAGE_NOT_SUPPORTED, Error 14 = ERROR_LANGUAGE_UNAVAILABLE
                         // If offline model is missing for requested locale, retry with standard recognizer seamlessly
@@ -122,6 +138,8 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
                         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         val bestMatch = matches?.firstOrNull() ?: ""
                         _state.value = VoiceInputState.Idle
+                        _partialText.value = ""
+                        _rmsDb.value = 0f
                         if (bestMatch.isNotBlank()) {
                             onTextCallback?.invoke(bestMatch)
                         }
@@ -131,6 +149,7 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
                         val partialMatches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         val partial = partialMatches?.firstOrNull()
                         if (!partial.isNullOrBlank()) {
+                            _partialText.value = partial
                             onTextCallback?.invoke(partial)
                         }
                     }
@@ -213,6 +232,9 @@ class LocalModelSpeechToTextEngine(
 
     private val _state = MutableStateFlow<VoiceInputState>(VoiceInputState.Idle)
     override val state: StateFlow<VoiceInputState> = _state.asStateFlow()
+
+    override val rmsDb: StateFlow<Float> = MutableStateFlow(0f).asStateFlow()
+    override val partialText: StateFlow<String> = MutableStateFlow("").asStateFlow()
 
     override fun isAvailable(): Boolean {
         return modelDirectory.exists() && modelDirectory.isDirectory && (modelDirectory.list()?.isNotEmpty() == true)

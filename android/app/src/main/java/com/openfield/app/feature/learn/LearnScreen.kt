@@ -70,7 +70,6 @@ import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.AnswerOptionRow
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChoicePill
-import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.GeneratingCard
 import com.openfield.app.core.components.InlineErrorCard
 import com.openfield.app.core.components.InlineMarkdown
@@ -256,11 +255,6 @@ fun LearnScreen(
                 )
 
                 is LearningUiState.Generating -> {
-                    FeatureHeaderCard(
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
-                        title = "Preparing your lesson",
-                        subtitle = "Key ideas, diagrams, examples and knowledge checks."
-                    )
                     GeneratingCard(
                         message = state.message,
                         detail = "The on-device model is reading your topic. The lesson appears here block by block as it is written.",
@@ -440,90 +434,8 @@ private fun LessonContent(
     )
     if (lesson.overview.isNotBlank()) MarkdownContent(text = lesson.overview)
 
-    var viewMode by remember { mutableStateOf("outline") }
-    val flashcards = remember(lesson) {
-        val list = mutableListOf<Pair<String, String>>()
-        lesson.terms.forEach { list.add(it.term to it.meaning) }
-        lesson.keyPoints.forEachIndexed { i, pt -> list.add("Key Point ${i + 1}" to pt) }
-        if (list.isEmpty()) {
-            lesson.sections.forEach { s -> list.add(s.heading to s.content) }
-        }
-        list
-    }
-
-    if (flashcards.isNotEmpty()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(OpenFieldSecondaryBackground)
-                .padding(4.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (viewMode == "outline") OpenFieldBackground else Color.Transparent)
-                    .clickable { viewMode = "outline" }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Lesson Outline",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = if (viewMode == "outline") FontWeight.Bold else FontWeight.Medium,
-                        color = if (viewMode == "outline") OpenFieldPrimaryBlue else OpenFieldSecondaryText
-                    )
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (viewMode == "flashcards") OpenFieldBackground else Color.Transparent)
-                    .clickable { viewMode = "flashcards" }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Flashcards (${flashcards.size})",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = if (viewMode == "flashcards") FontWeight.Bold else FontWeight.Medium,
-                        color = if (viewMode == "flashcards") OpenFieldPrimaryBlue else OpenFieldSecondaryText
-                    )
-                )
-            }
-        }
-    }
-
-    if (viewMode == "flashcards" && flashcards.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            flashcards.forEachIndexed { index, card ->
-                InteractiveFlipCard(
-                    frontText = card.first,
-                    backText = card.second,
-                    category = "Card ${index + 1} of ${flashcards.size}"
-                )
-            }
-        }
-    } else {
-        // Dynamic Generative UI: renders the exact presentation plan and section order produced by Gemma 4 E2B IT.
-        DynamicLessonRenderer(lesson = lesson)
-    }
-
-    if (isComplete) {
-        SectionTitle("Go deeper")
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ChoicePill("Explain simpler", selected = false, onClick = controller::explainMoreSimply, enabled = !state.isBusy)
-            ChoicePill("Another example", selected = false, onClick = controller::showAnotherExample, enabled = !state.isBusy)
-            ChoicePill("Summarize", selected = false, onClick = controller::summarizeTopic, enabled = !state.isBusy)
-        }
-    }
+    // Dynamic Generative UI: renders the exact presentation plan and section order produced by Gemma 4 E2B IT.
+    DynamicLessonRenderer(lesson = lesson)
 
     KnowledgeChecks(state, controller, onNavigateToWriter)
 

@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChatMessageBubble
 import com.openfield.app.core.components.EmptyState
-import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.ScreenTopBar
 import com.openfield.app.core.components.SuggestionChips
 import com.openfield.app.core.model.KnowledgeSourceType
@@ -296,12 +295,6 @@ fun CrossSourceQaScreen(
                     }
 
                     if (messages.isEmpty() && selectedSources.isNotEmpty()) {
-                        FeatureHeaderCard(
-                            icon = Icons.Default.AutoAwesome,
-                            title = "Cross-Source Synthesis",
-                            subtitle = "Ask questions that compare, synthesize, or contrast information across your selected documents and knowledge packs. Grounded citations cite exact titles and pages."
-                        )
-
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Suggested queries:",

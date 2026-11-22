@@ -394,68 +394,28 @@ fun BatteryConceptSchematic(
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 18.dp)
+                .padding(horizontal = 20.dp, vertical = 20.dp)
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (diagram.title.isNotBlank() && diagram.title != "Concept Diagram") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = OpenFieldPrimaryBlue,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = diagram.title,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = OpenFieldNavyText
-                        )
-                    )
-                }
-            }
-
             // Polarity labels for left side:
             val topPole = diagram.leftLabels.firstOrNull { it.first.contains("positive", true) || it.first.contains("+") }
-                ?: diagram.leftLabels.getOrNull(0)
                 ?: ("Positive (+)" to null)
 
             val bottomPole = diagram.leftLabels.firstOrNull { it.first.contains("negative", true) || it.first.contains("-") }
-                ?: (if (diagram.leftLabels.size > 1) diagram.leftLabels[1] else null)
                 ?: ("Negative (-)" to null)
 
             // Right side labels:
-            val rightItems = if (diagram.rightLabels.size >= 2) {
-                diagram.rightLabels
-            } else if (diagram.rightLabels.size == 1) {
-                listOf(
-                    diagram.rightLabels[0],
-                    ("Electrical energy output" to "powers your device")
-                )
-            } else {
-                listOf(
-                    ("Chemical reaction" to "creates electrons"),
-                    ("Electrical energy output" to "powers your device")
-                )
-            }
+            val topReaction = diagram.rightLabels.firstOrNull {
+                it.first.contains("chemical", true) || it.first.contains("react", true) || it.first.contains("electron", true)
+            } ?: diagram.rightLabels.getOrNull(0) ?: ("Chemical reaction" to "creates electrons")
 
-            // Segments for battery cylinder: guaranteed two-tone polarity/reaction
-            val segments = if (diagram.centerSegments.size >= 2) {
-                diagram.centerSegments
-            } else if (diagram.centerSegments.size == 1) {
-                listOf(
-                    diagram.centerSegments[0].copy(color = "orange"),
-                    DiagramSegment("Electrical Output", "blue", "powers your device")
-                )
-            } else {
-                listOf(
-                    DiagramSegment("Chemical Reaction", "orange", "creates electrons"),
-                    DiagramSegment("Electrical Output", "blue", "powers your device")
-                )
-            }
-            val bodyHeight = if (segments.size > 2) (50 * segments.size).coerceAtMost(160).dp else 120.dp
+            val bottomOutput = diagram.rightLabels.firstOrNull {
+                it.first.contains("output", true) || it.first.contains("electric", true) || it.first.contains("power", true)
+            } ?: (if (diagram.rightLabels.size > 1) diagram.rightLabels[1] else null) ?: ("Electrical energy output" to "powers your device")
+
+            val bodyHeight = 124.dp
+            val halfHeight = 62.dp
 
             // Main Diagram Row
             Row(
@@ -463,69 +423,88 @@ fun BatteryConceptSchematic(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left Column: Polarity / Origin Labels (aligned with battery top/bottom)
+                // Left Column: Polarity / Origin Labels (aligned with battery top/bottom halves)
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .weight(1f)
                         .height(bodyHeight)
-                        .padding(vertical = 12.dp)
                 ) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = topPole.first,
-                            textAlign = TextAlign.End,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = OpenFieldNavyText
-                            )
-                        )
-                        if (!topPole.second.isNullOrBlank()) {
+                    // Top Pole (Positive (+)) centered with top half
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(halfHeight),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = topPole.second!!,
+                                text = topPole.first,
                                 textAlign = TextAlign.End,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 10.sp,
-                                    color = OpenFieldSecondaryText
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = OpenFieldNavyText
                                 )
                             )
+                            if (!topPole.second.isNullOrBlank()) {
+                                Text(
+                                    text = topPole.second!!,
+                                    textAlign = TextAlign.End,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 10.5.sp,
+                                        color = OpenFieldSecondaryText
+                                    )
+                                )
+                            }
                         }
                     }
 
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = bottomPole.first,
-                            textAlign = TextAlign.End,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = OpenFieldNavyText
-                            )
-                        )
-                        if (!bottomPole.second.isNullOrBlank()) {
+                    // Bottom Pole (Negative (-)) centered with bottom half
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(halfHeight),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = bottomPole.second!!,
+                                text = bottomPole.first,
                                 textAlign = TextAlign.End,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 10.sp,
-                                    color = OpenFieldSecondaryText
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = OpenFieldNavyText
                                 )
                             )
+                            if (!bottomPole.second.isNullOrBlank()) {
+                                Text(
+                                    text = bottomPole.second!!,
+                                    textAlign = TextAlign.End,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 10.5.sp,
+                                        color = OpenFieldSecondaryText
+                                    )
+                                )
+                            }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
-                // Center Column: Interactive Visual Battery Cylinder
+                // Center Column: Visual Battery Cylinder
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Terminal Knob on top
                     Box(
                         modifier = Modifier
                             .width(22.dp)
-                            .height(7.dp)
+                            .height(6.dp)
                             .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                            .background(if (isDark) Color(0xFF475569) else Color(0xFF90A4AE))
+                            .background(if (isDark) Color(0xFF64748B) else Color(0xFF90A4AE))
                     )
+                    // Battery Body
                     Box(
                         modifier = Modifier
                             .width(66.dp)
@@ -534,48 +513,90 @@ fun BatteryConceptSchematic(
                             .border(2.dp, if (isDark) Color(0xFF64748B) else OpenFieldNavyText, RoundedCornerShape(8.dp))
                     ) {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            segments.forEachIndexed { index, seg ->
-                                val color = parseDiagramColor(seg.color, index, isDark)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f)
-                                        .background(color)
-                                )
-                                if (index < segments.lastIndex) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(1.dp)
-                                            .background(if (isDark) Color(0xFF0F172A) else OpenFieldNavyText.copy(alpha = 0.35f))
-                                    )
-                                }
-                            }
+                            // Top half: warm orange/gold
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .background(if (isDark) Color(0xFFF97316) else Color(0xFFFFA533))
+                            )
+                            // Divider line
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(if (isDark) Color(0xFF0F172A) else OpenFieldNavyText.copy(alpha = 0.35f))
+                            )
+                            // Bottom half: sky blue
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .background(if (isDark) Color(0xFF38BDF8) else Color(0xFF56A9F7))
+                            )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
-                // Right Column: Reaction / Function Labels (aligned with battery top/bottom)
+                // Right Column: Reaction / Function Labels (aligned with battery top/bottom halves)
                 Column(
                     horizontalAlignment = Alignment.Start,
                     verticalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
-                        .weight(1.3f)
+                        .weight(1.35f)
                         .height(bodyHeight)
-                        .padding(vertical = 10.dp)
                 ) {
-                    rightItems.take(2).forEach { (label, desc) ->
+                    // Top Reaction centered with top half
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(halfHeight),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
                         Column(horizontalAlignment = Alignment.Start) {
                             Text(
-                                text = label,
+                                text = topReaction.first,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
                                     color = OpenFieldNavyText,
-                                    lineHeight = 15.sp
+                                    lineHeight = 16.sp
                                 )
                             )
+                            val desc = topReaction.second
+                            if (!desc.isNullOrBlank()) {
+                                Text(
+                                    text = if (desc.startsWith("(") && desc.endsWith(")")) desc else "($desc)",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 10.5.sp,
+                                        color = OpenFieldSecondaryText,
+                                        lineHeight = 14.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    // Bottom Output centered with bottom half
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(halfHeight),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text(
+                                text = bottomOutput.first,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = OpenFieldNavyText,
+                                    lineHeight = 16.sp
+                                )
+                            )
+                            val desc = bottomOutput.second
                             if (!desc.isNullOrBlank()) {
                                 Text(
                                     text = if (desc.startsWith("(") && desc.endsWith(")")) desc else "($desc)",
@@ -1301,10 +1322,10 @@ fun DynamicLessonRenderer(
             lesson.diagram?.let { add(DynamicLessonSection.Diagram(it)) }
             if (lesson.keyPoints.isNotEmpty()) add(DynamicLessonSection.KeyPoints(points = lesson.keyPoints))
             if (lesson.timelineEvents.isNotEmpty()) add(DynamicLessonSection.Timeline(events = lesson.timelineEvents))
-            lesson.equation?.let { add(DynamicLessonSection.Equation(it)) }
-            lesson.algorithmTrace?.let { add(DynamicLessonSection.AlgorithmTrace(it)) }
-            if (lesson.workflowSteps.size >= 2) add(DynamicLessonSection.WorkflowSteps(steps = lesson.workflowSteps))
-            else if (lesson.flowSteps.size >= 2) add(DynamicLessonSection.Flow(steps = lesson.flowSteps))
+            if (lesson.equation?.formula?.isNotBlank() == true) add(DynamicLessonSection.Equation(lesson.equation!!))
+            if (lesson.algorithmTrace != null) add(DynamicLessonSection.AlgorithmTrace(lesson.algorithmTrace!!))
+            if (lesson.workflowSteps.isNotEmpty()) add(DynamicLessonSection.WorkflowSteps(steps = lesson.workflowSteps))
+            else if (lesson.flowSteps.isNotEmpty()) add(DynamicLessonSection.Flow(steps = lesson.flowSteps))
             if (lesson.parts.isNotEmpty() && lesson.diagram == null) add(DynamicLessonSection.Parts(parts = lesson.parts))
             lesson.sections.forEachIndexed { i, s -> add(DynamicLessonSection.ConceptCard(i, s.heading, s.content, s.callout)) }
             if (lesson.practicalExample.isNotBlank()) add(DynamicLessonSection.Example(text = lesson.practicalExample))
@@ -1339,25 +1360,52 @@ fun DynamicLessonRenderer(
     }
 }
 
-/** "In short" — the model's key facts as a scannable checklist. */
+/** "In short" — the model's key facts as a clean scannable card matching the reference design. */
 @Composable
 fun KeyPointsBlock(points: List<String>) {
-    LessonBlockCard(title = "In short", icon = Icons.Default.AutoAwesome, container = OpenFieldSecondaryBackground) {
-        points.forEach { point ->
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    tint = OpenFieldPrimaryBlue,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(16.dp)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = OpenFieldBackground,
+        border = BorderStroke(1.dp, OpenFieldCardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 18.dp, vertical = 18.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "In short:",
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = OpenFieldNavyText
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                InlineMarkdown(
-                    text = point,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp, lineHeight = 21.sp, color = OpenFieldNavyText)
-                )
+            )
+            points.forEach { point ->
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = OpenFieldNavyText
+                        ),
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    InlineMarkdown(
+                        text = point,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = OpenFieldNavyText
+                        )
+                    )
+                }
             }
         }
     }

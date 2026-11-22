@@ -59,6 +59,19 @@ class AiOrchestrator(
         return aiEngine.generateConversationStream(sessionId, prompt, config)
     }
 
+    fun streamVoiceCompanion(
+        sessionId: String,
+        userMessage: String,
+        recentTurns: List<Pair<String, String>> = emptyList()
+    ): Flow<String> {
+        val prompt = PromptBuilder.buildVoiceCompanionPrompt(userMessage, recentTurns)
+        val config = ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig.copy(
+            maxTokens = 150,
+            temperature = 0.6
+        )
+        return aiEngine.generateConversationStream(sessionId, prompt, config)
+    }
+
     // -------------------------------------------------------------
     // Mode B: Analyze Image
     // -------------------------------------------------------------

@@ -564,14 +564,26 @@ HINT: a clue that does not reveal the answer
         if (lessonContext.isNullOrBlank()) "" else "\nLesson content so far:\n${lessonContext.take(1500)}\n"
 
     fun buildLearningFollowUpPrompt(topic: String, lessonTitle: String, userQuestion: String, lessonContext: String? = null): String {
+        val lower = userQuestion.lowercase()
+        val specificDirective = when {
+            lower.contains("architecture") -> "Provide a comprehensive system architecture for \"$topic\". Include layers, components, connections, and data flow."
+            lower.contains("only code") || lower.contains("give me only the code") || lower.contains("code only") -> "Provide ONLY the clean code implementation for \"$topic\" in a standard code block, followed by concise notes on logic and complexity."
+            lower.contains("workflow") || lower.contains("step by step") || lower.contains("process") -> "Provide a clear step-by-step sequential workflow for \"$topic\" using numbered stages."
+            lower.contains("diagram") || lower.contains("schematic") || lower.contains("flowchart") -> "Provide an illustrative Mermaid diagram (```mermaid ... ```) or visual breakdown for \"$topic\"."
+            lower.contains("simpler") || lower.contains("more simply") -> "Explain \"$topic\" in plain, simple everyday words with an analogy and an \"In short:\" bullet summary."
+            lower.contains("compare") || lower.contains(" vs ") -> "Provide a structured comparison table or key tradeoffs for \"$topic\"."
+            else -> "Explain clearly and concisely in the context of this lesson. Use short paragraphs and bullet points where helpful."
+        }
+
         return """
 Topic: "$topic"
 Lesson: "$lessonTitle"
 ${lessonContextBlock(lessonContext)}
-User's follow-up question:
+User's follow-up request:
 "$userQuestion"
 
-Explain clearly and concisely in the context of this lesson. Use short paragraphs and bullet points where helpful.
+INSTRUCTION:
+$specificDirective
 """.trimIndent()
     }
 
@@ -717,4 +729,35 @@ Rules:
 - Use accurate, well-known facts only.
 - Never add commentary outside this structure.
 """.trimIndent()
+
+    fun buildVoiceCompanionPrompt(
+        userMessage: String,
+        recentTurns: List<Pair<String, String>> = emptyList()
+    ): String {
+        val historyBuilder = StringBuilder()
+        if (recentTurns.isNotEmpty()) {
+            historyBuilder.append("PREVIOUS CONVERSATION CONTEXT:\n")
+            recentTurns.takeLast(3).forEach { (speaker, text) ->
+                val role = if (speaker.equals("user", ignoreCase = true)) "User" else "CRUX"
+                historyBuilder.append("$role: ${text.trim()}\n")
+            }
+            historyBuilder.append("\n")
+        }
+
+        return """
+You are CRUX, an offline-first on-device AI voice companion engaged in an active, hands-free spoken phone call.
+
+VOICE RESPONSE RULES:
+1. Speak naturally, warmly, and concisely in 1 to 3 short sentences.
+2. NEVER use markdown formatting (no asterisks, bold, italics, headers, bullets, or numbering).
+3. NEVER produce tables, code snippets, formulas, or URLs.
+4. Answer the user's question directly without unnecessary conversational preamble or meta-commentary.
+5. Speak as if talking to a friend over the phone.
+
+${historyBuilder.toString().trim()}
+
+User: ${userMessage.trim()}
+CRUX:
+""".trimIndent()
+    }
 }

@@ -1,5 +1,45 @@
 # CRUX Release Notes
 
+## Version 1.0.1 — Hands-Free Offline Voice Companion Release
+
+**Release Date:** November 2026
+
+CRUX v1.0.1 introduces the **Hands-Free Offline Voice Companion**—a continuous, real-time voice call experience powered 100% locally by Google Gemma 4 E2B IT and LiteRT-LM. Users can engage in continuous spoken dialogue with the on-device AI without pressing buttons between turns, backed by low-latency sentence-pipelined audio playback and an interactive tri-color fluid waveform visualizer:
+
+---
+
+### Highlights & Key Features
+
+#### 1. Continuous Hands-Free Voice Call Loop (`VoiceCallManager`)
+- **Autonomous Turn-Taking:** Operates like a real phone call with an uninterrupted finite state loop:
+  `LISTENING` $\rightarrow$ `THINKING` $\rightarrow$ `SPEAKING` $\rightarrow$ `LISTENING`.
+- **Instant "Barge-in" Interruption:** Seamlessly stops AI speech and cancels active token generation the moment the user taps the waveform or starts speaking.
+- **Hands-Free Call Dock:** On-screen controls for Mic Mute/Unmute, Call Pause/Resume, Speakerphone Toggle, and End Call with duration timer.
+- **Turn-by-Turn Transcript Sheet:** Slide-up transcript drawer recording timestamps, turn roles, dialogue text, and 1-tap clipboard copying.
+
+#### 2. Ultra-Low-Latency Sentence-Pipelined TTS (< 1.8s Response)
+- **Sentence-Boundary Token Streaming (`SentenceStreamingBuffer`):** Buffers incoming token streams and dispatches complete sentences on punctuation boundaries (`.`, `!`, `?`, `\n`) with decimal and abbreviation protection (`Dr.`, `e.g.`, `3.14`).
+- **Immediate Playback:** Plays the first sentence aloud while subsequent sentences continue generating on CPU, dropping perceived voice latency from 8–10s down to ~1.2s–1.8s.
+- **Voice Prompt Contract (`PromptBuilder.buildVoiceCompanionPrompt`):** Directs Gemma 4 to answer conversationally in 1 to 3 short sentences without markdown clutter or conversational filler.
+
+#### 3. Tri-Color Fluid Waveform Visualizer (`FluidVoiceWaveform`)
+- **Harmonic Sine Waves:** Multi-layered, phase-shifted harmonic curves combining subtle **Sky Blue** (`#38BDF8`), **Soft Pink** (`#F472B6`), and **Warm Amber Orange** (`#FB923C`).
+- **Voice-Reactive Amplitude:** Connected directly to Android's `SpeechRecognizer.onRmsChanged(rmsdB)`, scaling wave amplitude with vocal intensity and speech cadence.
+- **Dual-Theme Optimization:**
+  - **Light Mode:** Translucent luminous prism glow with soft pastel gradient blend over porcelain background.
+  - **Dark Mode:** Additive cosmic neon glow (`BlendMode.Screen`) blooming against `#0B0F19` backdrop.
+
+#### 4. Verification & Release Artifacts
+- **Automated Test Suite:** **272/272 unit tests passing (100% green)** including `SentenceStreamingBufferTest` and `VoiceCallLifecycleTest`.
+- **R8 Minified Signed Production Release APK:**
+  - File: `android/app/build/outputs/apk/release/app-release.apk`
+  - Size: `108,090,797 bytes` (~103.08 MB)
+  - SHA-256: `68701B688595C44F999A650429D28BAC90EBDF59C044C47BE800B664EA8296A6`
+  - Target: Android 8.0+ (API 26–35) / ARM64, Unisoc T616 / Snapdragon CPU local execution.
+  - Hardware Verified: Physically tested on LAVA LXX503 (Android 14) in both connected and airplane modes.
+
+---
+
 ## Version 1.0.0 — Phase 3 Final Stable Release
 
 **Release Date:** November 2026

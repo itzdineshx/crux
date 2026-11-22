@@ -2,6 +2,8 @@ package com.openfield.app.navigation
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -105,6 +109,10 @@ import com.openfield.app.feature.tasks.TaskAutomationScreen
 import com.openfield.app.feature.tools.ToolDetailScreen
 import com.openfield.app.feature.tools.ToolsScreen
 import com.openfield.app.feature.tools.math.CalculatorConverterScreen
+import com.openfield.app.feature.voice.SpeechSynthesisManager
+import com.openfield.app.feature.voice.VoiceInputManager
+import com.openfield.app.feature.voice.call.VoiceCallManager
+import com.openfield.app.feature.voice.ui.VoiceCompanionScreen
 import com.openfield.app.feature.write.CreateWriteScreen
 import kotlinx.coroutines.launch
 
@@ -177,6 +185,13 @@ fun AppNavigation(
                         navController.navigate(AppRoutes.chatSessionRoute(newId))
                     }
                 },
+                onLogoClick = {
+                    scope.launch {
+                        drawerState.close()
+                        val newId = repository.createNewSessionNow("New Chat")
+                        navController.navigate(AppRoutes.chatSessionRoute(newId))
+                    }
+                },
                 onCloseDrawer = { scope.launch { drawerState.close() } },
                 repository = repository
             )
@@ -187,6 +202,29 @@ fun AppNavigation(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .pointerInput(Unit) {
+                    var startY = 0f
+                    var totalDy = 0f
+                    var tracking = false
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            startY = offset.y
+                            totalDy = 0f
+                            tracking = startY > size.height * 0.78f
+                        },
+                        onDrag = { change, dragAmount ->
+                            if (tracking) {
+                                totalDy += dragAmount.y
+                                if (totalDy < -60f) {
+                                    tracking = false
+                                    showProfileSheet = true
+                                }
+                            }
+                        },
+                        onDragEnd = { tracking = false },
+                        onDragCancel = { tracking = false }
+                    )
+                }
         ) {
             NavHost(
                 navController = navController,
@@ -269,9 +307,33 @@ fun AppNavigation(
                         onNavigateToModelSetup = {
                             navController.navigate(AppRoutes.MODEL_SETUP)
                         },
+                        onNavigateToVoiceCompanion = {
+                            navController.navigate(AppRoutes.VOICE_COMPANION)
+                        },
                         onOpenDrawer = {
                             scope.launch { drawerState.open() }
                         }
+                    )
+                }
+
+                // 3b. Hands-Free Voice Companion Call
+                composable(AppRoutes.VOICE_COMPANION) {
+                    val voiceCallManager = remember {
+                        VoiceCallManager(
+                            context = context,
+                            orchestrator = repository.orchestrator,
+                            voiceInputManager = VoiceInputManager(context),
+                            speechSynthesisManager = SpeechSynthesisManager(context)
+                        )
+                    }
+                    androidx.compose.runtime.DisposableEffect(Unit) {
+                        onDispose {
+                            voiceCallManager.release()
+                        }
+                    }
+                    VoiceCompanionScreen(
+                        voiceCallManager = voiceCallManager,
+                        onClose = { navController.popBackStack() }
                     )
                 }
 
@@ -280,7 +342,8 @@ fun AppNavigation(
                     HistoryScreen(
                         onNavigateToChat = { sessionId ->
                             navController.navigate(AppRoutes.chatSessionRoute(sessionId))
-                        }
+                        },
+                        onOpenDrawer = { scope.launch { drawerState.open() } }
                     )
                 }
 
@@ -375,7 +438,8 @@ fun AppNavigation(
                         },
                         onNavigateToTasks = {
                             navController.navigate(AppRoutes.TASKS)
-                        }
+                        },
+                        onOpenDrawer = { scope.launch { drawerState.open() } }
                     )
                 }
 
@@ -434,7 +498,7 @@ fun AppNavigation(
                             }
                         },
                         onOpenDrawerOrMenu = {
-                            showProfileSheet = true
+                            scope.launch { drawerState.open() }
                         }
                     )
                 }
@@ -510,6 +574,7 @@ private fun AppDrawerContent(
     onNavigateToRoute: (String) -> Unit,
     onNavigateToChat: (String) -> Unit,
     onNewChat: () -> Unit,
+    onLogoClick: () -> Unit = {},
     onCloseDrawer: () -> Unit,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
@@ -528,6 +593,7 @@ private fun AppDrawerContent(
     val workspaceItems = remember {
         listOf(
             DrawerFeatureItem("Ask AI", AppRoutes.HOME, Icons.Default.AutoAwesome),
+            DrawerFeatureItem("Voice Companion", AppRoutes.VOICE_COMPANION, Icons.Default.Call),
             DrawerFeatureItem("Analyze Image", AppRoutes.IMAGE_ANALYSIS, Icons.Default.Image),
             DrawerFeatureItem("Ask Document", AppRoutes.DOCUMENT_QA, Icons.Default.Description),
             DrawerFeatureItem("Solve a Problem", AppRoutes.PROBLEM_SOLVER, Icons.Default.Build),
@@ -566,7 +632,15 @@ private fun AppDrawerContent(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    CruxLogo(size = 30.dp, showText = true, textFontSize = 17)
+                    CruxLogo(
+                        size = 30.dp,
+                        showText = true,
+                        textFontSize = 17,
+                        modifier = Modifier.clickable {
+                            focusManager.clearFocus()
+                            onLogoClick()
+                        }
+                    )
                     Spacer(modifier = Modifier.weight(1f))
                     IconButton(
                         onClick = {

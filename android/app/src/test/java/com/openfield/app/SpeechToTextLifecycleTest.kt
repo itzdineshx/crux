@@ -17,6 +17,9 @@ class SpeechToTextLifecycleTest {
         private val _state = MutableStateFlow<VoiceInputState>(VoiceInputState.Idle)
         override val state: StateFlow<VoiceInputState> = _state.asStateFlow()
 
+        override val rmsDb: StateFlow<Float> = MutableStateFlow(0f).asStateFlow()
+        override val partialText: StateFlow<String> = MutableStateFlow("").asStateFlow()
+
         var isStarted = false
         var isStopped = false
         var isCancelled = false

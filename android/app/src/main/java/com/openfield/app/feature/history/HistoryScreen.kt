@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
@@ -70,6 +71,7 @@ import com.openfield.app.data.repository.OpenFieldRepository
 @Composable
 fun HistoryScreen(
     onNavigateToChat: (String) -> Unit,
+    onOpenDrawer: () -> Unit = {},
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
@@ -91,7 +93,16 @@ fun HistoryScreen(
         topBar = {
             ScreenTopBar(
                 title = "Chats",
-                canNavigateBack = false
+                canNavigateBack = false,
+                navigationIcon = {
+                    IconButton(onClick = onOpenDrawer) {
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Open menu",
+                            tint = OpenFieldNavyText
+                        )
+                    }
+                }
             )
         },
         floatingActionButton = {

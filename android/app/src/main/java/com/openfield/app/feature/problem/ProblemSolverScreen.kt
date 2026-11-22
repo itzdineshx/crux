@@ -79,7 +79,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.AnswerOptionRow
-import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.GeneratingCard
 import com.openfield.app.core.components.InlineErrorCard
 import com.openfield.app.core.components.InlineMarkdown
@@ -263,12 +262,6 @@ fun ProblemSolverScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            FeatureHeaderCard(
-                icon = Icons.Default.Build,
-                title = "Guided Troubleshooting",
-                subtitle = "Let me help you solve this step by step."
-            )
-
             activeHandoff?.let { handoff ->
                 ActiveContextBanner(
                     handoff = handoff,

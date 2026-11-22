@@ -112,10 +112,11 @@ class ChatController(
         _isGenerating.value = true
         activeGenerationJob = scope.launch(Dispatchers.IO) {
             val thisJob = coroutineContext.job
+            val userMsgId = UUID.randomUUID().toString()
             if (insertUserMessage) {
                 chatDao.insertMessage(
                     ChatMessageEntity(
-                        id = UUID.randomUUID().toString(),
+                        id = userMsgId,
                         sessionId = sessionId,
                         isUser = true,
                         text = userPrompt,
@@ -126,7 +127,21 @@ class ChatController(
                 )
             }
 
-            val resolvedMode = mode ?: if (!imageUri.isNullOrBlank()) "IMAGE" else if (!knowledgeScopeId.isNullOrBlank()) "DOCUMENT" else null
+            val history = chatDao.getMessages(sessionId).filter { it.id != assistantMsgId && it.id != userMsgId }
+            val resolvedIntent = com.openfield.app.feature.ai.context.ConversationContextPipeline.resolveIntent(userPrompt, mode, history)
+            val resolvedMode = when {
+                !imageUri.isNullOrBlank() -> "IMAGE"
+                !knowledgeScopeId.isNullOrBlank() -> "DOCUMENT"
+                mode != null -> mode
+                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.DIAGNOSTIC_TROUBLESHOOT -> "SOLVE"
+                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.STRUCTURED_LESSON ||
+                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.WORKFLOW_PROCESS ||
+                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.SYSTEM_ARCHITECTURE ||
+                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.CONCEPT_COMPARISON ||
+                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.DIAGRAM_SCHEMATIC -> "EXPLAIN"
+                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.CODE_ONLY -> "CODE"
+                else -> null
+            }
 
             chatDao.insertMessage(
                 ChatMessageEntity(
@@ -177,7 +192,7 @@ class ChatController(
                             userQuestion = userPrompt.ifBlank { "Describe and analyze this image in detail." }
                         )
                     }
-                    mode.equals("IMAGE", ignoreCase = true) -> {
+                    resolvedMode.equals("IMAGE", ignoreCase = true) -> {
                         val prompt = "You are an expert visual diagnosis assistant. The user is asking about visual diagnosis, image details, or camera observations:\n\n$userPrompt"
                         orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.ANALYZE_IMAGE).defaultGenConfig)
                     }
@@ -211,53 +226,46 @@ class ChatController(
                             )
                         }
                     }
-                    mode.equals("EXPLAIN", ignoreCase = true) || mode.equals("LEARN", ignoreCase = true) || (mode == null && userPrompt.trim().let { p ->
-                        p.startsWith("explain", ignoreCase = true) ||
-                        p.startsWith("how does", ignoreCase = true) ||
-                        p.startsWith("how do", ignoreCase = true) ||
-                        p.startsWith("teach me", ignoreCase = true) ||
-                        p.contains("architecture of", ignoreCase = true) ||
-                        p.contains("step-by-step workflow", ignoreCase = true)
-                    }) -> {
-                        val level = when {
-                            explanationLevel?.contains("adv", true) == true -> LearningLevel.ADVANCED
-                            explanationLevel?.contains("inter", true) == true -> LearningLevel.INTERMEDIATE
-                            else -> LearningLevel.BEGINNER
-                        }
-                        val lessonPrompt = PromptBuilder.buildLearningLessonPrompt(userPrompt, level)
-                        orchestrator.aiEngine.generateConversationStream(
-                            sessionId,
-                            lessonPrompt,
-                            ModeConfigRegistry.get(OpenFieldMode.LEARN_EXPLAIN).defaultGenConfig
-                        )
-                    }
-                    mode.equals("SOLVE", ignoreCase = true) || mode.equals("TROUBLESHOOT", ignoreCase = true) -> {
-                        val prompt = "You are a stateful diagnostic assistant. Analyze the user's issue and propose the first safe diagnostic step. Include Step Action, Rationale, Expected Observation, and Hazard Warning:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.SOLVE_PROBLEM).defaultGenConfig)
-                    }
-                    mode.equals("WRITE", ignoreCase = true) -> {
+                    resolvedMode.equals("WRITE", ignoreCase = true) -> {
                         val prompt = "You are a professional writing assistant in Create & Write studio. Produce a clear, polished, well-structured draft for the following request. Include an engaging title and clear sections:\n\n$userPrompt"
                         orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.CREATE_WRITE).defaultGenConfig)
                     }
-                    mode.equals("SUMMARIZE", ignoreCase = true) -> {
+                    resolvedMode.equals("SUMMARIZE", ignoreCase = true) -> {
                         val prompt = "Provide a structured executive summary and key takeaways of the following content:\n\n$userPrompt"
                         orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig)
                     }
-                    mode.equals("TRANSLATE", ignoreCase = true) -> {
+                    resolvedMode.equals("TRANSLATE", ignoreCase = true) -> {
                         val targetLang = language ?: "Spanish"
                         val prompt = "Translate the following text accurately into $targetLang. Output only the clear translation without chat filler:\n\n$userPrompt"
                         orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig)
                     }
                     else -> {
-                        orchestrator.streamAskAi(
-                            sessionId = sessionId,
+                        val level = when {
+                            explanationLevel?.contains("adv", true) == true -> LearningLevel.ADVANCED
+                            explanationLevel?.contains("inter", true) == true -> LearningLevel.INTERMEDIATE
+                            else -> LearningLevel.BEGINNER
+                        }
+                        val prompt = com.openfield.app.feature.ai.context.ConversationContextPipeline.buildContextAwarePrompt(
                             userPrompt = userPrompt,
-                            language = language,
-                            responseLength = responseLength,
-                            explanationLevel = explanationLevel,
-                            measurementUnits = measurementUnits,
-                            customMemory = customMemory
+                            mode = resolvedMode,
+                            history = history,
+                            level = level,
+                            language = language
                         )
+                        val genConfig = when (resolvedIntent.intent) {
+                            com.openfield.app.feature.ai.context.UserIntent.DIAGNOSTIC_TROUBLESHOOT ->
+                                ModeConfigRegistry.get(OpenFieldMode.SOLVE_PROBLEM).defaultGenConfig
+                            com.openfield.app.feature.ai.context.UserIntent.STRUCTURED_LESSON,
+                            com.openfield.app.feature.ai.context.UserIntent.WORKFLOW_PROCESS,
+                            com.openfield.app.feature.ai.context.UserIntent.SYSTEM_ARCHITECTURE,
+                            com.openfield.app.feature.ai.context.UserIntent.CONCEPT_COMPARISON,
+                            com.openfield.app.feature.ai.context.UserIntent.DIAGRAM_SCHEMATIC,
+                            com.openfield.app.feature.ai.context.UserIntent.SIMPLIFIED_EXPLANATION ->
+                                ModeConfigRegistry.get(OpenFieldMode.LEARN_EXPLAIN).defaultGenConfig
+                            else ->
+                                ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig
+                        }
+                        orchestrator.aiEngine.generateConversationStream(sessionId, prompt, genConfig)
                     }
                 }
 

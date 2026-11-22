@@ -19,6 +19,7 @@ object AppRoutes {
     const val IMAGE_ANALYSIS = "image_analysis"
     const val DOCUMENT_QA = "document_qa"
     const val CROSS_SOURCE_QA = "cross_source_qa"
+    const val VOICE_COMPANION = "voice_companion"
     const val DOCUMENT_DETAIL = "document_detail"
     const val PROBLEM_SOLVER = "problem_solver"
     const val LEARN_EXPLAIN = "learn_explain"

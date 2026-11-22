@@ -85,6 +85,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.openfield.app.core.text.Markdown
 import com.openfield.app.core.theme.BubbleShapeUser
+import com.openfield.app.feature.ai.mode.StructuredOutputParser
+import com.openfield.app.feature.ai.mode.LenientJson
 import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
 import com.openfield.app.core.theme.OpenFieldError
@@ -268,14 +270,14 @@ private fun AssistantMessage(
                             onFollowUpAction = onFollowUpAction
                         )
                     }
-                    effectiveMode.equals("SOLVE", ignoreCase = true) || effectiveMode.equals("TROUBLESHOOT", ignoreCase = true) -> {
+                    effectiveMode.equals("SOLVE", ignoreCase = true) || effectiveMode.equals("TROUBLESHOOT", ignoreCase = true) || (parseTroubleshootStep(message) != null) -> {
                         TroubleshootResultCard(
                             text = message,
                             isComplete = isComplete,
                             onFollowUpAction = onFollowUpAction
                         )
                     }
-                    effectiveMode.equals("EXPLAIN", ignoreCase = true) || effectiveMode.equals("LEARN", ignoreCase = true) || (message.contains("TITLE:") && (message.contains("DIAGRAM:") || message.contains("FLOW:") || message.contains("STEP:") || message.contains("KEY:"))) -> {
+                    effectiveMode.equals("EXPLAIN", ignoreCase = true) || effectiveMode.equals("LEARN", ignoreCase = true) || (message.contains("TITLE:") && (message.contains("DIAGRAM:") || message.contains("FLOW:") || message.contains("STEP:") || message.contains("KEY:") || message.contains("VS:"))) || LessonMarkupParser.parse(message, "Lesson", LearningLevel.BEGINNER, isFinal = isComplete).let { it.hasMarkup && it.lesson.hasContent } -> {
                         TutorLessonResultCard(
                             text = message,
                             isComplete = isComplete,
@@ -667,59 +669,71 @@ private fun TroubleshootResultCard(
         if (step != null) {
             // Structured diagnostic step view
             Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = Color(0xFF0D9488).copy(alpha = 0.1f)
+                shape = RoundedCornerShape(8.dp),
+                color = Color(0xFF0D9488).copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.3f))
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(Icons.Default.Build, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(13.dp))
                     Text(
-                        text = "DIAGNOSTIC STEP",
+                        text = if (step.stepNumber != null) "DIAGNOSTIC STEP ${step.stepNumber}" else "DIAGNOSTIC STEP",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold, fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold, fontSize = 11.sp,
                             color = Color(0xFF0D9488), letterSpacing = 0.5.sp
                         )
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = step.action,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText, fontSize = 14.sp
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold, color = OpenFieldNavyText, fontSize = 16.sp, lineHeight = 22.sp
                 )
             )
             if (step.rationale != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Info, contentDescription = null, tint = OpenFieldPrimaryBlue,
-                        modifier = Modifier.size(14.dp).padding(top = 1.dp))
-                    Text(text = step.rationale, style = MaterialTheme.typography.bodySmall.copy(
-                        color = OpenFieldSecondaryText, fontSize = 12.5.sp))
+                        modifier = Modifier.size(16.dp).padding(top = 2.dp))
+                    Text(text = step.rationale, style = MaterialTheme.typography.bodyMedium.copy(
+                        color = OpenFieldSecondaryText, fontSize = 13.5.sp, lineHeight = 19.sp))
                 }
             }
             if (step.expectedObservation != null) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = OpenFieldPrimaryBlue.copy(alpha = 0.06f),
-                    border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.15f)),
+                    shape = RoundedCornerShape(10.dp),
+                    color = OpenFieldPrimaryBlue.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.2f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Visibility, contentDescription = null, tint = OpenFieldPrimaryBlue,
-                            modifier = Modifier.size(14.dp).padding(top = 1.dp))
-                        Text(text = "Expected: ${step.expectedObservation}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldNavyText, fontSize = 12.sp))
+                            modifier = Modifier.size(16.dp).padding(top = 1.dp))
+                        Column {
+                            Text(
+                                text = "Expected Observation",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = OpenFieldPrimaryBlue,
+                                    fontSize = 11.sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(text = step.expectedObservation,
+                                style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldNavyText, fontSize = 12.5.sp, lineHeight = 18.sp))
+                        }
                     }
                 }
             }
-            if (step.hazardWarning != null) {
-                Spacer(modifier = Modifier.height(8.dp))
+            if (step.hazardWarning != null && !step.hazardWarning.equals("null", ignoreCase = true) && !step.hazardWarning.equals("none", ignoreCase = true)) {
+                Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = OpenFieldWarningBg,
@@ -730,9 +744,39 @@ private fun TroubleshootResultCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Warning, contentDescription = null, tint = OpenFieldWarning, modifier = Modifier.size(18.dp))
                         Text(text = step.hazardWarning, style = MaterialTheme.typography.bodySmall.copy(
-                            color = OpenFieldNavyText, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp))
+                            color = OpenFieldNavyText, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 17.sp))
                     }
                 }
+            }
+            if (step.options.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "OBSERVATION OPTIONS:",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        color = OpenFieldSecondaryText, letterSpacing = 0.5.sp
+                    )
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                step.options.forEach { opt ->
+                    Surface(
+                        onClick = { onFollowUpAction?.invoke(opt) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = OpenFieldSecondaryBackground,
+                        border = BorderStroke(1.dp, OpenFieldCardBorder),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = opt,
+                            style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldNavyText, fontSize = 12.5.sp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+            if (step.remainingText.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                MarkdownContent(text = step.remainingText, modifier = Modifier.fillMaxWidth())
             }
         } else {
             // Fallback: plain markdown with hazard banner
@@ -752,7 +796,13 @@ private fun TroubleshootResultCard(
                     }
                 }
             }
-            MarkdownContent(text = text, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+            val cleanText = text
+                .replace(Regex("""(?s)```(?:json)?\s*\{[\s\S]*?\}\s*```"""), "")
+                .replace(Regex("""(?s)\{[\s\S]*?"(?:step_action|diagnostic_step)"[\s\S]*?\}"""), "")
+                .trim()
+            if (cleanText.isNotBlank()) {
+                MarkdownContent(text = cleanText, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+            }
         }
 
         if (!isComplete) {
@@ -840,7 +890,17 @@ private fun TutorLessonResultCard(
 ) {
     var selectedOption by remember { mutableStateOf<String?>(null) }
     val parsedResult = remember(text, isComplete) {
-        LessonMarkupParser.parse(text, "Lesson", LearningLevel.BEGINNER, isFinal = isComplete)
+        val markup = LessonMarkupParser.parse(text, "Lesson", LearningLevel.BEGINNER, isFinal = isComplete)
+        if (markup.hasMarkup && markup.lesson.hasContent) {
+            markup
+        } else {
+            val jsonLesson = com.openfield.app.feature.ai.mode.StructuredOutputParser.parseStructuredLesson(text, "Lesson", LearningLevel.BEGINNER)
+            if (jsonLesson != null && jsonLesson.hasContent) {
+                LessonMarkupParser.Result(jsonLesson, activeBlock = null, hasMarkup = true, quizzesStarted = jsonLesson.quizzes.size)
+            } else {
+                markup
+            }
+        }
     }
     val lesson = parsedResult.lesson
     val quizBlock = remember(text, lesson) {
@@ -1399,33 +1459,177 @@ private data class TroubleshootStep(
     val action: String,
     val rationale: String?,
     val expectedObservation: String?,
-    val hazardWarning: String?
+    val hazardWarning: String?,
+    val stepNumber: Int? = null,
+    val options: List<String> = emptyList(),
+    val remainingText: String = ""
 )
 
 private fun parseTroubleshootStep(text: String): TroubleshootStep? {
+    if (text.isBlank()) return null
+
+    // 1. Try JSON extraction (handles both raw JSON and ```json ... ``` code fences)
+    try {
+        val jsonCandidate = StructuredOutputParser.extractJsonString(text)
+            ?: run {
+                val start = text.indexOf('{')
+                val end = text.lastIndexOf('}')
+                if (start in 0 until end) text.substring(start, end + 1) else null
+            }
+
+        if (jsonCandidate != null) {
+            val map = LenientJson.parseObject(jsonCandidate)
+            val obj = try { org.json.JSONObject(jsonCandidate) } catch (_: Exception) { null }
+
+            val action = obj?.optString("step_action")?.ifBlank { null }
+                ?: obj?.optString("action")?.ifBlank { null }
+                ?: obj?.optString("question")?.ifBlank { null }
+                ?: obj?.optString("title")?.ifBlank { null }
+                ?: (map?.get("step_action") as? String)
+                ?: (map?.get("action") as? String)
+                ?: (map?.get("question") as? String)
+                ?: (map?.get("title") as? String)
+
+            if (action != null) {
+                val stepNum = when {
+                    obj != null && obj.has("diagnostic_step") -> obj.optInt("diagnostic_step")
+                    obj != null && obj.has("currentStepNumber") -> obj.optInt("currentStepNumber")
+                    obj != null && obj.has("step") -> obj.optInt("step")
+                    obj != null && obj.has("step_number") -> obj.optInt("step_number")
+                    map?.get("diagnostic_step") is Number -> (map["diagnostic_step"] as Number).toInt()
+                    map?.get("currentStepNumber") is Number -> (map["currentStepNumber"] as Number).toInt()
+                    map?.get("step") is Number -> (map["step"] as Number).toInt()
+                    map?.get("step_number") is Number -> (map["step_number"] as Number).toInt()
+                    else -> 1
+                }
+                val rationale = obj?.optString("rationale")?.ifBlank { null }
+                    ?: obj?.optString("explanation")?.ifBlank { null }
+                    ?: obj?.optString("reason")?.ifBlank { null }
+                    ?: (map?.get("rationale") as? String)
+                    ?: (map?.get("explanation") as? String)
+                    ?: (map?.get("reason") as? String)
+
+                val observation = obj?.optString("expected_observation")?.ifBlank { null }
+                    ?: obj?.optString("expectedObservation")?.ifBlank { null }
+                    ?: obj?.optString("observation")?.ifBlank { null }
+                    ?: obj?.optString("expected")?.ifBlank { null }
+                    ?: (map?.get("expected_observation") as? String)
+                    ?: (map?.get("expectedObservation") as? String)
+                    ?: (map?.get("observation") as? String)
+                    ?: (map?.get("expected") as? String)
+
+                val rawHazard = obj?.optString("hazard_warning")?.ifBlank { null }
+                    ?: obj?.optString("hazardWarning")?.ifBlank { null }
+                    ?: obj?.optString("safetyNotice")?.ifBlank { null }
+                    ?: obj?.optString("warning")?.ifBlank { null }
+                    ?: obj?.optString("caution")?.ifBlank { null }
+                    ?: (map?.get("hazard_warning") as? String)
+                    ?: (map?.get("hazardWarning") as? String)
+                    ?: (map?.get("safetyNotice") as? String)
+                    ?: (map?.get("warning") as? String)
+                    ?: (map?.get("caution") as? String)
+
+                val hazard = if (rawHazard.equals("null", ignoreCase = true) || rawHazard.equals("none", ignoreCase = true)) null else rawHazard
+
+                val options = mutableListOf<String>()
+                val optArray = obj?.optJSONArray("options")
+                if (optArray != null) {
+                    for (i in 0 until optArray.length()) {
+                        val item = optArray.opt(i)
+                        if (item is org.json.JSONObject) {
+                            val t = item.optString("text").ifBlank { item.optString("action") }
+                            if (t.isNotBlank()) options.add(t)
+                        } else if (item is String && item.isNotBlank()) {
+                            options.add(item)
+                        }
+                    }
+                } else if (map?.get("options") is List<*>) {
+                    (map["options"] as List<*>).forEach { opt ->
+                        if (opt is String && opt.isNotBlank()) options.add(opt)
+                        else if (opt is Map<*, *>) {
+                            val t = (opt["text"] ?: opt["action"])?.toString()
+                            if (!t.isNullOrBlank()) options.add(t)
+                        }
+                    }
+                }
+
+                // Strip the matched JSON code block so it doesn't get rendered as raw code
+                val remaining = text
+                    .replace(Regex("""(?s)```(?:json)?\s*\{[\s\S]*?\}\s*```"""), "")
+                    .replace(jsonCandidate, "")
+                    .trim()
+
+                return TroubleshootStep(
+                    action = action,
+                    rationale = rationale,
+                    expectedObservation = observation,
+                    hazardWarning = hazard,
+                    stepNumber = stepNum,
+                    options = options,
+                    remainingText = remaining
+                )
+            }
+        }
+    } catch (_: Exception) {
+        // Fall back to direct regex and line-based parsing
+    }
+
+    // 2. Direct regex extraction for JSON fields if braces or formatting was imperfect
+    val actionMatch = Regex("""(?i)["']?(?:step_action|action|question)["']?\s*:\s*["']([^"'\r\n]+)["']""").find(text)
+    if (actionMatch != null) {
+        val action = actionMatch.groupValues[1].trim()
+        val stepNum = Regex("""(?i)["']?(?:diagnostic_step|step_number|stepNumber|step)["']?\s*:\s*(\d+)""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+        val rationale = Regex("""(?i)["']?(?:rationale|explanation|reason)["']?\s*:\s*["']([^"'\r\n]+)["']""").find(text)?.groupValues?.get(1)?.trim()
+        val observation = Regex("""(?i)["']?(?:expected_observation|expectedObservation|observation|expected)["']?\s*:\s*["']([^"'\r\n]+)["']""").find(text)?.groupValues?.get(1)?.trim()
+        val rawHazard = Regex("""(?i)["']?(?:hazard_warning|hazardWarning|safetyNotice|warning|hazard|caution)["']?\s*:\s*["']([^"'\r\n]+)["']""").find(text)?.groupValues?.get(1)?.trim()
+        val hazard = if (rawHazard.equals("null", ignoreCase = true) || rawHazard.equals("none", ignoreCase = true)) null else rawHazard
+
+        val remaining = text
+            .replace(Regex("""(?s)```(?:json)?\s*\{[\s\S]*?\}\s*```"""), "")
+            .replace(Regex("""(?s)\{[\s\S]*?"(?:step_action|diagnostic_step)"[\s\S]*?\}"""), "")
+            .trim()
+
+        return TroubleshootStep(
+            action = action,
+            rationale = rationale,
+            expectedObservation = observation,
+            hazardWarning = hazard,
+            stepNumber = stepNum,
+            options = emptyList(),
+            remainingText = remaining
+        )
+    }
+
+    // 3. Line-based tagged parsing
     val lines = text.lines()
     var action: String? = null
     var rationale: String? = null
     var observation: String? = null
     var hazard: String? = null
+    var stepNum: Int? = null
     for (line in lines) {
         val t = line.trim()
         when {
+            t.startsWith("DIAGNOSTIC_STEP:", ignoreCase = true) || t.startsWith("STEP_NUMBER:", ignoreCase = true) -> {
+                stepNum = t.substringAfter(":").trim().filter { it.isDigit() }.toIntOrNull()
+            }
             t.startsWith("Step Action:", ignoreCase = true) ->
                 action = t.removePrefix("Step Action:").trim().ifBlank { null }
+            t.startsWith("ACTION:", ignoreCase = true) ->
+                action = t.removePrefix("ACTION:").trim().ifBlank { null }
             t.startsWith("Action:", ignoreCase = true) && action == null ->
                 action = t.removePrefix("Action:").trim().ifBlank { null }
-            t.startsWith("Rationale:", ignoreCase = true) ->
-                rationale = t.removePrefix("Rationale:").trim().ifBlank { null }
-            t.startsWith("Expected Observation:", ignoreCase = true) ->
-                observation = t.removePrefix("Expected Observation:").trim().ifBlank { null }
-            t.startsWith("Hazard Warning:", ignoreCase = true) ->
-                hazard = t.removePrefix("Hazard Warning:").trim().ifBlank { null }
+            t.startsWith("Rationale:", ignoreCase = true) || t.startsWith("RATIONALE:", ignoreCase = true) ->
+                rationale = t.substringAfter(":").trim().ifBlank { null }
+            t.startsWith("Expected Observation:", ignoreCase = true) || t.startsWith("EXPECTED:", ignoreCase = true) ->
+                observation = t.substringAfter(":").trim().ifBlank { null }
+            t.startsWith("Hazard Warning:", ignoreCase = true) || t.startsWith("HAZARD:", ignoreCase = true) ->
+                hazard = t.substringAfter(":").trim().ifBlank { null }
             t.startsWith("⚠️") ->
                 if (hazard == null) hazard = t.removePrefix("⚠️").trim().ifBlank { null }
         }
     }
-    return if (action != null) TroubleshootStep(action, rationale, observation, hazard) else null
+    return if (action != null) TroubleshootStep(action, rationale, observation, hazard, stepNumber = stepNum) else null
 }
 
 private fun detectModeFromContent(text: String, imageUri: Any?, sourcePage: String?): String? {

@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.ChoicePill
-import com.openfield.app.core.components.FeatureHeaderCard
 import com.openfield.app.core.components.InlineErrorCard
 import com.openfield.app.core.components.MarkdownContent
 import com.openfield.app.core.components.PrimaryButton
@@ -171,12 +170,6 @@ fun CreateWriteScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            FeatureHeaderCard(
-                icon = Icons.Default.AutoAwesome,
-                title = "Create & Write",
-                subtitle = "Draft emails, reports and messages — or polish text you already have."
-            )
-
             activeHandoff?.let { handoff ->
                 ActiveContextBanner(
                     handoff = handoff,

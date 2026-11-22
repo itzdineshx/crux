@@ -16,15 +16,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.CruxLogo
 import com.openfield.app.core.components.PrimaryButton
 import com.openfield.app.core.theme.OpenFieldMutedText
-import com.openfield.app.core.theme.OpenFieldNavyText
-import com.openfield.app.core.theme.OpenFieldSecondaryText
 
 /**
  * Launch screen — pure white canvas, light logo centred, no colour overlays.
@@ -53,30 +49,6 @@ fun SplashScreen(
                 size = 200.dp,
                 showText = false,
                 forceLightMode = true
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Text(
-                text = "CRUX",
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 34.sp,
-                    letterSpacing = 4.sp,
-                    color = OpenFieldNavyText
-                )
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "Personal Intelligence.\nOn-Device & Private.",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 15.sp,
-                    lineHeight = 23.sp,
-                    color = OpenFieldSecondaryText
-                ),
-                textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.weight(1.4f))
