@@ -1,0 +1,22 @@
+================================================================================
+PHYSICAL TEST DEVICE HARDWARE & OS SPECIFICATIONS
+================================================================================
+Timestamp: 2026-11-23T01:11:55+05:30
+Device Identifier: BL1XBV23EB028863
+
+HARDWARE SPECIFICATIONS:
+- Device Model: LAVA LXX503 (LAVA_LXX503)
+- Product: LXX503
+- Architecture / ABI: arm64-v8a
+- Android OS Version: Android 14 (API 34)
+- Total System RAM: 5,738,700 kB (~6 GB physical RAM)
+- Available RAM: 2,578,740 kB (~2.58 GB free memory)
+- Available Storage (/data): 17,600,100 kB (~17.6 GB free storage)
+- Display Resolution: 720 x 1600 pixels
+- Display Density: 320 dpi (override: 315)
+
+COMPATIBILITY ASSESSMENT:
+- CPU ABI matches arm64-v8a exclusive packaging: PASS
+- Storage exceeds 8 GB local model download requirement: PASS (17.6 GB free)
+- RAM meets Gemma 4 E2B IT LiteRT-LM requirements: PASS (6 GB system)
+================================================================================

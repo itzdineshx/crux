@@ -106,3 +106,25 @@ The schema consists of **15 standard tables** and **1 FTS4 virtual table**:
    Deleting a collection automatically cascades via SQLite Foreign Key to remove all referencing rows in `collection_source_cross_ref`, while preserving the underlying documents, notes, and chats intact.
 4. **Full Factory Reset (`clearAllUserData()`):**
    Atomically purges all 15 user tables, wipes `LocalMemoryManager`, and resets preferences without touching the 2.588 GB on-device model file.
+
+---
+
+## 5. Backup & Restore Scope Specification (DECISION-01 & P6)
+
+To maintain instantaneous, portable, zero-memory-spike JSON exports on 6 GB mobile devices, `BackupManager` strictly bounds its scope to lightweight, structured textual user state:
+
+### Tables Included in Backup (`crux_backup` v1):
+1. `chat_sessions`
+2. `chat_messages`
+3. `writing_drafts`
+4. `troubleshoot_sessions`
+5. `learning_sessions`
+
+### Tables Excluded from Backup (Documented Architectural Boundaries):
+1. `documents` & `document_chunks` / `document_chunks_fts`: Heavy binary PDF files and tokenized FTS chunks. Original files remain in the user's Android storage; re-indexing on restore avoids multi-gigabyte JSON export crashes.
+2. `knowledge_packs` & `knowledge_pack_articles`: Distributed as verified, deterministic ZIP archives; can be re-installed on demand from the offline catalog.
+3. `collections` & `collection_source_cross_ref`: Cross-reference structures pointing to document/pack IDs.
+4. `tasks`: Ephemeral task and background orchestration queues.
+5. `saved_answers`: Chunk-grounded QA references.
+6. `local_memories`: On-device preferences extracted by `LocalMemoryManager`; device-specific context.
+7. `settings`: Hardware and display preferences (e.g. font scale, theme mode).

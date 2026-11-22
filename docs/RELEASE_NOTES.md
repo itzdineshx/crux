@@ -1,5 +1,36 @@
 # CRUX Release Notes
 
+## Version 1.1.0 — Production Hardening & Black-Box Quality Release
+
+**Release Date:** November 2026
+
+CRUX v1.1.0 is a comprehensive stabilization, security hardening, and performance optimization release following extensive black-box audit and real-device testing.
+
+> **Important Upgrade Notice (Signing Key Transition):**  
+> Starting in v1.1.0, official release builds are signed with a dedicated production release key (`CN=CRUX Release`). Devices with prior development builds signed with the Android debug certificate cannot be upgraded in-place due to signature mismatch (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Please uninstall the previous debug version before installing this production build (or back up chats and drafts via Settings → Export Backup prior to upgrade). Subsequent production releases will maintain uninterrupted in-place upgrades using this release key.
+
+### Highlights & Key Improvements
+
+1. **Native Architecture & Size Optimization (55% Size Drop):**
+   - Release APK stripped down to pure `arm64-v8a` ABI, eliminating unused 32-bit and x86 libraries.
+   - APK size dropped from 108.1 MB to **48.84 MB**.
+2. **Security & Data Integrity Hardening:**
+   - **Atomic Backup Transactions (BUG-012):** Wrapped database restore operations in Room transactions to prevent orphaned data on interruption.
+   - **Zip Bomb & Path Traversal Protection (BUG-009):** Enforced 50 MB archive limits, 100 MB decompressed limits, and path normalization on knowledge pack installations.
+   - **Complete Data Deletion (BUG-008):** "Clear All Data" in Settings now cleanly purges structured local memory facts alongside conversations and document indices.
+3. **Performance & Stability Fixes:**
+   - **Catastrophic Regex Backtracking Elimination (BUG-013):** Eliminated a 55.8-second UI freeze in Mermaid diagram rendering by implementing fast-path arrow matching.
+   - **Intent Detector Routing (BUG-011):** Corrected intent detection precedence so specific workflows (Translate, Summarize, Write, Solve) are not misrouted by general question prefixes.
+   - **Multilingual Search (BUG-010):** Updated search sanitization to preserve Unicode Combining Marks (`\p{M}`) for full fidelity in Hindi matras and Tamil scripts.
+4. **Offline Knowledge Pack Infrastructure:**
+   - Synchronized offline catalog metadata with physical archive digests.
+   - Deterministic knowledge pack zip creation for reproducible builds.
+5. **Quality Verification:**
+   - 311 Android JVM unit tests across 50 test suites (100% green across 3 consecutive runs).
+   - 9 FastAPI backend integration tests.
+
+---
+
 ## Version 1.0.1 — Hands-Free Offline Voice Companion Release
 
 **Release Date:** November 2026
