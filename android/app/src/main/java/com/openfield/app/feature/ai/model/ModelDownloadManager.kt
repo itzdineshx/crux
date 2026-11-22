@@ -59,7 +59,7 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
                 readTimeout = 120_000
                 requestMethod = "GET"
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "OpenField-Android/1.0")
+                setRequestProperty("User-Agent", "CRUX-Android/1.1.0")
                 setRequestProperty("Accept", "application/octet-stream, */*")
                 if (existingBytes > 0) {
                     setRequestProperty("Range", "bytes=$existingBytes-")
@@ -200,7 +200,7 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
                 connectTimeout = 30_000
                 readTimeout = 30_000
                 requestMethod = "HEAD"
-                setRequestProperty("User-Agent", "OpenField-Android/1.0")
+                setRequestProperty("User-Agent", "CRUX-Android/1.1.0")
             }
             val code = try { conn.responseCode } catch (t: Throwable) { -1 }
             val location = conn.getHeaderField("Location")

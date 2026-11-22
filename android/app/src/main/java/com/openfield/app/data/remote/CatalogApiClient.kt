@@ -112,7 +112,7 @@ class CatalogApiClient(
                             val downloadUrl = obj.optString("download_url").ifBlank { null }
                             manifests.add(
                                 KnowledgePackManifest(
-                                    packId = obj.getString("pack_id"),
+                                    packId = obj.optString("pack_id").ifBlank { obj.optString("id") },
                                     title = packTitle,
                                     description = packDesc,
                                     category = packCategory,
@@ -170,7 +170,7 @@ class CatalogApiClient(
                     connectTimeout = 8000
                     readTimeout = 15000
                     instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "OpenField-Android")
+                    setRequestProperty("User-Agent", "CRUX-Android/1.1.0")
                 }
 
                 val responseCode = connection.responseCode
