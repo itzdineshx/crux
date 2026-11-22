@@ -1,0 +1,43 @@
+﻿=== CRUX v1.1.0 Release Cold Start Benchmark (LAVA LXX503) ===
+Date: 2026-11-23 01:25:58
+--- Run 1 ---
+Starting: Intent { cmp=com.openfield.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.openfield.app/.MainActivity
+TotalTime: 329
+WaitTime: 333
+Complete
+--- Run 2 ---
+Starting: Intent { cmp=com.openfield.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.openfield.app/.MainActivity
+TotalTime: 337
+WaitTime: 341
+Complete
+--- Run 3 ---
+Starting: Intent { cmp=com.openfield.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.openfield.app/.MainActivity
+TotalTime: 341
+WaitTime: 344
+Complete
+--- Run 4 ---
+Starting: Intent { cmp=com.openfield.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.openfield.app/.MainActivity
+TotalTime: 327
+WaitTime: 330
+Complete
+--- Run 5 ---
+Starting: Intent { cmp=com.openfield.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.openfield.app/.MainActivity
+TotalTime: 319
+WaitTime: 324
+Complete
+Summary: Min=319ms, Max=341ms, Avg=330.6ms

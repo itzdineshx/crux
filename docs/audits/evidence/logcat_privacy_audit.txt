@@ -1,0 +1,165 @@
+﻿
+11-23 01:26:01.595  1461  2795 W WindowManager: Changing focus from Window{6a25407 u0 
+com.openfield.app/com.openfield.app.MainActivity} to null displayId=0 
+Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:455 
+com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6247 
+com.android.server.wm.ActivityRecord.onRemovedFromDisplay:4415 
+com.android.server.wm.DisplayContent.removeAppToken:1531 
+11-23 01:26:01.938  1461  2795 W WindowManager: 	at 
+com.android.server.wm.WindowToken.setClientVisible(WindowToken.java:409)
+11-23 01:26:02.621  1461  2795 W WindowManager: Changing focus from Window{8bd5287 u0 
+com.openfield.app/com.openfield.app.MainActivity} to null displayId=0 
+Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:455 
+com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6247 
+com.android.server.wm.ActivityRecord.onRemovedFromDisplay:4415 
+com.android.server.wm.DisplayContent.removeAppToken:1531 
+11-23 01:26:02.938  1461 23264 W WindowManager: 	at 
+com.android.server.wm.WindowToken.setClientVisible(WindowToken.java:409)
+11-23 01:26:03.611  1461  1818 W WindowManager: Changing focus from Window{b120aed u0 
+com.openfield.app/com.openfield.app.MainActivity} to null displayId=0 
+Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:455 
+com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6247 
+com.android.server.wm.ActivityRecord.onRemovedFromDisplay:4415 
+com.android.server.wm.DisplayContent.removeAppToken:1531 
+11-23 01:26:03.950  1461 23262 W WindowManager: 	at 
+com.android.server.wm.WindowToken.setClientVisible(WindowToken.java:409)
+11-23 01:26:04.641  1461  2809 W WindowManager: Changing focus from Window{e4e8dc0 u0 
+com.openfield.app/com.openfield.app.MainActivity} to null displayId=0 
+Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:455 
+com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6247 
+com.android.server.wm.ActivityRecord.onRemovedFromDisplay:4415 
+com.android.server.wm.DisplayContent.removeAppToken:1531 
+11-23 01:26:04.958  1461 23265 W WindowManager: 	at 
+com.android.server.wm.WindowToken.setClientVisible(WindowToken.java:409)
+11-23 01:26:05.626  1461  1910 W WindowManager: Changing focus from Window{19ac73c u0 
+com.openfield.app/com.openfield.app.MainActivity} to null displayId=0 
+Callers=com.android.server.wm.RootWindowContainer.updateFocusedWindowLocked:455 
+com.android.server.wm.WindowManagerService.updateFocusedWindowLocked:6247 
+com.android.server.wm.ActivityRecord.onRemovedFromDisplay:4415 
+com.android.server.wm.DisplayContent.removeAppToken:1531 
+11-23 01:26:05.948  1461  1818 W WindowManager: 	at 
+com.android.server.wm.WindowToken.setClientVisible(WindowToken.java:409)
+11-23 01:30:21.088  1461  1557 W NotificationService: Toast already killed. pkg=com.android.settings 
+token=android.os.BinderProxy@2e9fc10
+11-23 01:36:57.943  1461 23262 W NotificationService: Toast already killed. pkg=com.openfield.app 
+token=android.os.BinderProxy@ba0dfd8
+11-23 01:41:22.665   858  1274 E BufferQueueDebug: [WindowToken{b5d93ca type=2005 
+android.os.Binder@8076335}#4293](this:0xb400007090ca1028,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'WindowToken{b5d93ca type=2005 android.os.Binder@8076335}#4293'
+11-23 01:41:22.665   858  1274 I BufferQueueDebug: [WindowToken{b5d93ca type=2005 
+android.os.Binder@8076335}#4293](this:0xb400007090ca1028,id:-1,api:0,p:-1,c:-1) BufferQueue 
+core=(858:/system/bin/surfaceflinger)
+11-23 01:41:24.159 11523 11550 I native  : I0000 00:00:1795378284.159726   11550 android_resource_loader.cc:100] Built 
+resource token_resolver_algo
+11-23 01:41:24.159 11523 11550 I native  : I0000 00:00:1795378284.159785   11550 android_resource_loader.cc:116] 
+Loaded resource:token_resolver_algo
+11-23 01:41:26.791  1461  2000 W NotificationService: Toast already killed. pkg=com.android.settings 
+token=android.os.BinderProxy@7455a7f
+11-23 01:41:37.542   858   858 I BufferQueueDebug: [WindowToken{b5d93ca type=2005 
+android.os.Binder@8076335}#4293](this:0xb400007090ca1028,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:44.862   858  1274 E BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4308](this:0xb400007090ca98d8,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'Surface(name=WindowToken{67642a2 type=2019 android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4308'
+11-23 01:43:44.863   858  1274 I BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4308](this:0xb400007090ca98d8,id:-1,api:0,p:-1,c:-1) BufferQueue core=(858:/system/bin/surfaceflinger)
+11-23 01:43:44.864   858  2342 E BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4309](this:0xb400007090c81af8,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'Surface(name=WindowToken{1ca87f0 type=2000 android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4309'
+11-23 01:43:44.864   858  2342 I BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4309](this:0xb400007090c81af8,id:-1,api:0,p:-1,c:-1) BufferQueue core=(858:/system/bin/surfaceflinger)
+11-23 01:43:45.100   858  1764 E BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4319](this:0xb400007090c6ae78,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'Surface(name=WindowToken{67642a2 type=2019 android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4319'
+11-23 01:43:45.100   858  1764 I BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4319](this:0xb400007090c6ae78,id:-1,api:0,p:-1,c:-1) BufferQueue core=(858:/system/bin/surfaceflinger)
+11-23 01:43:45.103   858  1764 E BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4320](this:0xb400007090c84888,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'Surface(name=WindowToken{1ca87f0 type=2000 android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4320'
+11-23 01:43:45.103   858  1764 I BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4320](this:0xb400007090c84888,id:-1,api:0,p:-1,c:-1) BufferQueue core=(858:/system/bin/surfaceflinger)
+11-23 01:43:45.339   858   858 I BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4319](this:0xb400007090c6ae78,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:45.339   858   858 I BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4320](this:0xb400007090c84888,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:45.395   858   858 I BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4309](this:0xb400007090c81af8,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:45.398   858   858 I BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4308](this:0xb400007090ca98d8,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:46.341 11523 11550 I native  : I0000 00:00:1795378426.341465   11550 android_resource_loader.cc:100] Built 
+resource token_resolver_algo
+11-23 01:43:46.341 11523 11550 I native  : I0000 00:00:1795378426.341564   11550 android_resource_loader.cc:116] 
+Loaded resource:token_resolver_algo
+11-23 01:43:47.256 11523 11550 I native  : I0000 00:00:1795378427.256476   11550 android_resource_loader.cc:100] Built 
+resource token_resolver_algo
+11-23 01:43:47.256 11523 11550 I native  : I0000 00:00:1795378427.256535   11550 android_resource_loader.cc:116] 
+Loaded resource:token_resolver_algo
+11-23 01:43:47.867   858  2342 E BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4322](this:0xb400007090ca3db8,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'Surface(name=WindowToken{67642a2 type=2019 android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4322'
+11-23 01:43:47.868   858  2342 I BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4322](this:0xb400007090ca3db8,id:-1,api:0,p:-1,c:-1) BufferQueue core=(858:/system/bin/surfaceflinger)
+11-23 01:43:47.869   858  1764 E BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4323](this:0xb400007090ca1028,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'Surface(name=WindowToken{1ca87f0 type=2000 android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4323'
+11-23 01:43:47.869   858  1764 I BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4323](this:0xb400007090ca1028,id:-1,api:0,p:-1,c:-1) BufferQueue core=(858:/system/bin/surfaceflinger)
+11-23 01:43:48.091   858   940 E BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4333](this:0xb400007090c9b508,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'Surface(name=WindowToken{67642a2 type=2019 android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4333'
+11-23 01:43:48.092   858   940 I BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4333](this:0xb400007090c9b508,id:-1,api:0,p:-1,c:-1) BufferQueue core=(858:/system/bin/surfaceflinger)
+11-23 01:43:48.093   858   940 E BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4334](this:0xb400007090ca98d8,id:-1,api:0,p:-1,c:-1) id info cannot be read from 
+'Surface(name=WindowToken{1ca87f0 type=2000 android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4334'
+11-23 01:43:48.093   858   940 I BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4334](this:0xb400007090ca98d8,id:-1,api:0,p:-1,c:-1) BufferQueue core=(858:/system/bin/surfaceflinger)
+11-23 01:43:48.333   858   858 I BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4333](this:0xb400007090c9b508,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:48.333   858   858 I BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4334](this:0xb400007090ca98d8,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:48.390   858   858 I BufferQueueDebug: [Surface(name=WindowToken{1ca87f0 type=2000 
+android.os.BinderProxy@b3d83a2})/@0x8e9cc24 - animation-leash of 
+token_transform#4323](this:0xb400007090ca1028,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:48.390   858   858 I BufferQueueDebug: [Surface(name=WindowToken{67642a2 type=2019 
+android.os.BinderProxy@f905e84})/@0xd6097b6 - animation-leash of 
+token_transform#4322](this:0xb400007090ca3db8,id:-1,api:0,p:-1,c:858) onDestructor()
+11-23 01:43:48.853 11523 11550 I native  : I0000 00:00:1795378428.853745   11550 android_resource_loader.cc:100] Built 
+resource token_resolver_algo
+11-23 01:43:48.853 11523 11550 I native  : I0000 00:00:1795378428.853813   11550 android_resource_loader.cc:116] 
+Loaded resource:token_resolver_algo
+11-23 01:43:49.771 11523 11550 I native  : I0000 00:00:1795378429.771064   11550 android_resource_loader.cc:100] Built 
+resource token_resolver_algo
+11-23 01:43:49.771 11523 11550 I native  : I0000 00:00:1795378429.771126   11550 android_resource_loader.cc:116] 
+Loaded resource:token_resolver_algo
+
+
