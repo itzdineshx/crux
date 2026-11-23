@@ -38,6 +38,9 @@ android {
                 storePassword = props.getProperty("storePassword")
                 keyAlias = props.getProperty("keyAlias")
                 keyPassword = props.getProperty("keyPassword")
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
             } else if (System.getenv("CRUX_KEYSTORE_FILE") != null) {
                 storeFile = file(System.getenv("CRUX_KEYSTORE_FILE"))
                 storePassword = System.getenv("CRUX_KEYSTORE_PASSWORD")
