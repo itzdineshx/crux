@@ -310,9 +310,11 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
             val isLocaleError = error == 13 || error == 14 || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED
             if (isLocaleError) {
                 if (preferOffline) {
-                    // Offline pack not installed — retry without PREFER_OFFLINE (allows network ASR)
+                    // Offline pack not installed — retry without PREFER_OFFLINE (allows network ASR).
+                    // Do NOT call triggerModelDownload() here: it shows a system dialog on every mic
+                    // tap, which is disruptive. The user can install the offline pack from Settings
+                    // when they choose to; a one-time nudge belongs in the Settings screen, not here.
                     Log.i(tag, "Offline pack missing for ${locale.toLanguageTag()} → retrying online (preferOffline=false)")
-                    triggerModelDownload(locale)
                     startListeningAttempt(locale, preferOffline = false, useOnDevice = false)
                     return
                 } else if (locale.language != "en") {
