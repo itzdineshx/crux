@@ -153,10 +153,11 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            // Generous conversational pause tolerance so breath pauses between words don't close input
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2000L)
+            // 1.5 s of silence ends the utterance — responsive for voice calls without clipping
+            // MINIMUM_LENGTH is intentionally omitted: the 2000 ms default blocks single words
+            // like "Hello", "Yes", "No" which are ~300-500 ms. Leave Android to decide.
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
             if (preferOffline) {
                 putExtra("android.speech.extra.PREFER_OFFLINE", true)
@@ -231,6 +232,29 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
                             return
                         }
 
+                        // ERROR_CLIENT (5): recognizer was called in an invalid state (e.g. double-start).
+                        // Recreate it after a short delay and retry rather than surfacing an error.
+                        if (error == SpeechRecognizer.ERROR_CLIENT) {
+                            Log.w(tag, "ERROR_CLIENT — recreating recognizer and retrying")
+                            mainHandler.postDelayed({
+                                if (isListeningSessionActive) {
+                                    startListeningAttempt(currentLocale, currentPreferOffline)
+                                }
+                            }, 300L)
+                            return
+                        }
+
+                        // ERROR_RECOGNIZER_BUSY (8): system speech service is occupied; retry after delay.
+                        if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                            Log.w(tag, "ERROR_RECOGNIZER_BUSY — retrying after 500 ms")
+                            mainHandler.postDelayed({
+                                if (isListeningSessionActive) {
+                                    startListeningAttempt(currentLocale, currentPreferOffline)
+                                }
+                            }, 500L)
+                            return
+                        }
+
                         // If session is active and user hasn't spoken anything yet, restart listening loop smoothly on timeout
                         if (isListeningSessionActive && accumulatedSpeech.isBlank() && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
                             mainHandler.postDelayed({
@@ -254,7 +278,6 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
                         val message = when (error) {
                             SpeechRecognizer.ERROR_AUDIO -> "Audio recording error."
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required."
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service is busy. Please try again."
                             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
                                 "Network required for speech when offline model is not installed."
                             13 -> "Language pack missing on device."
@@ -400,17 +423,13 @@ class LocalModelSpeechToTextEngine(
     override val rmsDb: StateFlow<Float> = MutableStateFlow(0f).asStateFlow()
     override val partialText: StateFlow<String> = MutableStateFlow("").asStateFlow()
 
-    override fun isAvailable(): Boolean {
-        return modelDirectory.exists() && modelDirectory.isDirectory && (modelDirectory.list()?.isNotEmpty() == true)
-    }
+    // Returns false until a real acoustic model is wired in. The directory check alone is not
+    // sufficient — an empty or unrelated directory would cause this stub to shadow the working
+    // SystemSpeechToTextEngine and silently drop all speech input.
+    override fun isAvailable(): Boolean = false
 
     override fun startListening(locale: Locale, onResult: (String) -> Unit) {
-        if (!isAvailable()) {
-            _state.value = VoiceInputState.Error("Offline speech model not installed in ${modelDirectory.name}.")
-            return
-        }
-        _state.value = VoiceInputState.Listening
-        // Acoustic decoding lifecycle hook
+        _state.value = VoiceInputState.Error("Offline speech model not installed in ${modelDirectory.name}.")
     }
 
     override fun stopListening() {

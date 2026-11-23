@@ -60,10 +60,17 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.let { engine ->
-                val result = engine.setLanguage(Locale.getDefault())
-                if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
-                    isInitialized = true
+                val systemLocale = Locale.getDefault()
+                val result = engine.setLanguage(systemLocale)
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    // The device TTS engine doesn't have data for the system locale (e.g. Hindi, Tamil).
+                    // Fall back to English so TTS is still audible; the AI already responds in the right
+                    // language and the user hears spoken output rather than silence.
+                    Log.w(tag, "TTS language ${systemLocale.toLanguageTag()} not supported (code $result), falling back to English")
+                    engine.setLanguage(Locale.ENGLISH)
                 }
+                // Always mark initialized — TTS is functional even without the preferred language pack.
+                isInitialized = true
 
                 // Query and categorize available offline voices
                 queryAndApplyVoice(engine, _selectedPersona.value, _speechPitch.value, _speechRate.value)

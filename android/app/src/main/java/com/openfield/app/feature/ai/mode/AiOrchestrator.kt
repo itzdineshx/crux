@@ -85,7 +85,7 @@ class AiOrchestrator(
     ): Flow<String> {
         val prompt = PromptBuilder.buildVoiceCompanionPrompt(userMessage, recentTurns)
         val config = ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig.copy(
-            maxTokens = 150,
+            maxTokens = 220,
             temperature = 0.6
         )
         return aiEngine.generateConversationStream(sessionId, prompt, config)

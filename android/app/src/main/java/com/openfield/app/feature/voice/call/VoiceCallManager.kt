@@ -114,6 +114,12 @@ class VoiceCallManager(
     private fun observeInputAudio() {
         inputObserverJob?.cancel()
         inputObserverJob = externalScope.launch {
+            // Track whether the recognizer has actually reached the Listening state at least once.
+            // Without this guard, the observer fires immediately with the recognizer's initial Idle
+            // value, delays 400 ms, then calls startListening() a second time — which invokes
+            // recreateRecognizer() and destroys the first recognizer before it can process any speech.
+            var hasSeenListening = false
+
             combine(
                 voiceInputManager.rmsDb,
                 voiceInputManager.partialText,
@@ -128,10 +134,15 @@ class VoiceCallManager(
                         rmsDb = if (inputState is VoiceInputState.Listening) rms else 0f
                     )
 
-                    // Hands-free conversational continuity: if speech recognizer timed out on silence
-                    // without a query while we are still in Listening mode, automatically restart listening
-                    // so the user can speak whenever they are ready without tapping.
-                    if (inputState is VoiceInputState.Idle || inputState is VoiceInputState.Error) {
+                    if (inputState is VoiceInputState.Listening) {
+                        hasSeenListening = true
+                    }
+
+                    // Hands-free continuity: if the recognizer timed out on silence without a query,
+                    // restart it automatically — but only after it was genuinely active (hasSeenListening).
+                    // This prevents the initial Idle→restart race that destroyed the first recognizer.
+                    if (hasSeenListening && (inputState is VoiceInputState.Idle || inputState is VoiceInputState.Error)) {
+                        hasSeenListening = false
                         delay(400)
                         if (_callState.value is VoiceCallState.Listening && !_isMuted.value) {
                             voiceInputManager.startListening { query ->
