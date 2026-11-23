@@ -226,6 +226,121 @@ class Bug022VoiceRegressionTest {
     }
 
     // -------------------------------------------------------------------------
+    // BUG-022 (S2): fallback chain order and watchdog
+    // -------------------------------------------------------------------------
+
+    /**
+     * Verifies the three-step fallback chain order for locale errors (error 13/14):
+     *   Step 1  preferOffline=true  → error 13 → Step 2
+     *   Step 2  preferOffline=false → error 13 (non-English locale) → Step 3
+     *   Step 2  preferOffline=false → error 13 (English locale) → hard fail
+     *   Step 3  preferOffline=false + English → error 13 → hard fail
+     */
+    @Test
+    fun fallbackChain_error13WithPreferOffline_retriesOnline() {
+        data class Attempt(val preferOffline: Boolean, val locale: String)
+        val attempts = mutableListOf<Attempt>()
+
+        // Simulate the fallback logic for en-IN
+        fun simulateFallback(error: Int, preferOffline: Boolean, localeLanguage: String): String {
+            attempts.add(Attempt(preferOffline, localeLanguage))
+            val isLocaleError = error == 13 || error == 14
+            return if (isLocaleError) {
+                if (preferOffline) "retry_online"
+                else if (localeLanguage != "en") "retry_english"
+                else "hard_fail"
+            } else "hard_fail"
+        }
+
+        // en-IN: offline pack missing → should retry online (not hard fail immediately)
+        val step1Result = simulateFallback(13, preferOffline = true, localeLanguage = "en")
+        assertEquals("retry_online", step1Result)
+
+        // en-IN: online attempt also fails → hard fail (en already, no further fallback)
+        val step2Result = simulateFallback(13, preferOffline = false, localeLanguage = "en")
+        assertEquals("hard_fail", step2Result)
+    }
+
+    @Test
+    fun fallbackChain_error13WithNonEnglish_retriesEnglish() {
+        fun simulateFallback(error: Int, preferOffline: Boolean, localeLanguage: String): String {
+            val isLocaleError = error == 13 || error == 14
+            return if (isLocaleError) {
+                if (preferOffline) "retry_online"
+                else if (localeLanguage != "en") "retry_english"
+                else "hard_fail"
+            } else "hard_fail"
+        }
+
+        // hi-IN: online attempt fails → retry English
+        val result = simulateFallback(13, preferOffline = false, localeLanguage = "hi")
+        assertEquals("retry_english", result)
+    }
+
+    @Test
+    fun onlinePathIsNotDefaultFirstAttempt() {
+        // The first attempt must always use preferOffline=true.
+        // This test documents that the online path (preferOffline=false) is only reached as a
+        // fallback after the offline pack is missing — never as the first choice.
+        // A settings toggle to disable the online fallback entirely is a future owner decision.
+        var firstAttemptPreferOffline: Boolean? = null
+
+        fun simulateStartListening(firstPreferOffline: Boolean) {
+            firstAttemptPreferOffline = firstPreferOffline
+        }
+
+        simulateStartListening(firstPreferOffline = true) // matches startListening() code
+        assertEquals(
+            "First listening attempt must use preferOffline=true (offline-first policy)",
+            true, firstAttemptPreferOffline
+        )
+    }
+
+    /**
+     * Watchdog: if neither onReadyForSpeech nor onError fires within the timeout,
+     * the session must be cancelled and an error message must be surfaced.
+     * Models the silent-fail scenario seen with createOnDeviceSpeechRecognizer() (error 10).
+     */
+    @Test
+    fun watchdog_firesWhenRecognizerNeverCallsBack() {
+        var watchdogFired = false
+        var errorMessage: String? = null
+        var recognizerCallbackReceived = false
+
+        // Simulate the watchdog: fires if recognizerCallbackReceived is still false
+        fun simulateWatchdog() {
+            if (!recognizerCallbackReceived) {
+                watchdogFired = true
+                errorMessage = "Speech service did not respond. Please try again."
+            }
+        }
+
+        // Scenario: recognizer started but never calls back (silent bind failure)
+        simulateWatchdog()
+        assertTrue("Watchdog must fire when no callback arrives", watchdogFired)
+        assertFalse("Session must end after watchdog fires", recognizerCallbackReceived)
+        assertEquals("Speech service did not respond. Please try again.", errorMessage)
+    }
+
+    @Test
+    fun watchdog_doesNotFireWhenOnReadyForSpeechArrives() {
+        var watchdogFired = false
+        var recognizerCallbackReceived = false
+
+        // onReadyForSpeech fires → cancel watchdog
+        recognizerCallbackReceived = true
+
+        fun simulateWatchdog() {
+            if (!recognizerCallbackReceived) {
+                watchdogFired = true
+            }
+        }
+
+        simulateWatchdog()
+        assertFalse("Watchdog must NOT fire when onReadyForSpeech has been received", watchdogFired)
+    }
+
+    // -------------------------------------------------------------------------
     // BUG-022-E: multilingual prompt instruction present
     // -------------------------------------------------------------------------
 

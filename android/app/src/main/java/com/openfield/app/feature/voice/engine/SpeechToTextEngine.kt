@@ -71,6 +71,11 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
 
     private var commitRunnable: Runnable? = null
 
+    // Watchdog: if neither onReadyForSpeech nor onError fires within 3 s of startListening,
+    // the service bound to the wrong interface and the recognizer is silently dead (error 10 path).
+    private var watchdogRunnable: Runnable? = null
+    private var recognizerCallbackReceived = false
+
     override fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
     // -----------------------------------------------------------------
@@ -86,6 +91,10 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
     private fun recreateRecognizer(useOnDevice: Boolean): SpeechRecognizer {
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
 
+        // createOnDeviceSpeechRecognizer() is skipped by default because on devices with
+        // Google AI Core (com.google.android.as) it binds to AiAiSpeechRecognitionService which
+        // is NOT a RecognitionService subclass — the bind fails silently with error 10.
+        // createSpeechRecognizer() binds to googlequicksearchbox which works correctly.
         val recognizer = if (useOnDevice
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
@@ -102,6 +111,26 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
     // -----------------------------------------------------------------
     // Commit timer
     // -----------------------------------------------------------------
+
+    private fun scheduleWatchdog() {
+        recognizerCallbackReceived = false
+        watchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        watchdogRunnable = Runnable {
+            if (!recognizerCallbackReceived && isListeningSessionActive) {
+                Log.e(tag, "WATCHDOG: recognizer did not respond within 3 s — silent service failure")
+                isListeningSessionActive = false
+                try { speechRecognizer?.cancel() } catch (_: Exception) {}
+                _state.value = VoiceInputState.Error("Speech service did not respond. Please try again.")
+            }
+        }
+        mainHandler.postDelayed(watchdogRunnable!!, 3000L)
+    }
+
+    private fun cancelWatchdog() {
+        recognizerCallbackReceived = true
+        watchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        watchdogRunnable = null
+    }
 
     private fun cancelCommitTimer() {
         commitRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -185,15 +214,20 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
 
     override fun startListening(locale: Locale, onResult: (String) -> Unit) {
         if (!isAvailable()) {
-            _state.value = VoiceInputState.Error("Speech recognition is not available on this device.")
-            return
+            Log.w(tag, "isRecognitionAvailable()=false — will still attempt. locale=${locale.toLanguageTag()}")
         }
         cancelCommitTimer()
         accumulatedSpeech = ""
         isListeningSessionActive = true
         onTextCallback = onResult
-        // Begin at Step 1: on-device recognizer, preferred locale, prefer offline
-        startListeningAttempt(locale, preferOffline = true, useOnDevice = true)
+        Log.i(tag, "startListening: locale=${locale.toLanguageTag()} isAvailable=${isAvailable()}")
+        // Skip createOnDeviceSpeechRecognizer() — on devices where the on-device service is
+        // com.google.android.as/AiAiSpeechRecognitionService (Google AI Core, Android 12+), that
+        // service does NOT implement RecognitionService and the bind fails silently with error 10
+        // (ERROR_TOO_MANY_REQUESTS / wrong interface), delivering no onError callback.
+        // createSpeechRecognizer() binds to com.google.android.googlequicksearchbox which IS a
+        // proper RecognitionService and works. Begin at Step 1 (standard, prefer-offline).
+        startListeningAttempt(locale, preferOffline = true, useOnDevice = false)
     }
 
     // -----------------------------------------------------------------
@@ -212,6 +246,7 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
                 val intent = createRecognizerIntent(locale, preferOffline)
                 recognizer.startListening(intent)
                 _state.value = VoiceInputState.Listening
+                scheduleWatchdog()
             } catch (e: Exception) {
                 Log.e(tag, "Failed to start listening attempt", e)
                 _state.value = VoiceInputState.Error(e.message ?: "Failed to start speech recognition")
@@ -226,6 +261,7 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
     ): RecognitionListener = object : RecognitionListener {
 
         override fun onReadyForSpeech(params: Bundle?) {
+            cancelWatchdog()
             _state.value = VoiceInputState.Listening
             if (accumulatedSpeech.isBlank()) _partialText.value = ""
             _rmsDb.value = 0f
@@ -245,7 +281,8 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
         }
 
         override fun onError(error: Int) {
-            Log.w(tag, "onError: code=$error useOnDevice=$useOnDevice locale=${locale.toLanguageTag()}")
+            cancelWatchdog()
+            Log.w(tag, "onError: code=$error preferOffline=$preferOffline locale=${locale.toLanguageTag()}")
             _rmsDb.value = 0f
 
             // Trailing silence after the user spoke — commit what we have.
@@ -256,25 +293,45 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
                 return
             }
 
-            // Three-step fallback chain for language / recognizer errors:
-            //   Step 1 (on-device + locale)   → error 13/14/server  → Step 2
-            //   Step 2 (standard + locale)    → error 13/14          → Step 3
-            //   Step 3 (standard + English)   → error 13/14          → hard fail
+            // Offline fallback chain for language-pack errors (error 13/14/server):
+            //
+            // Step 1  PREFER_OFFLINE=true  + locale → error 13/14  (offline pack not installed)
+            //       → retry Step 2: PREFER_OFFLINE=false + same locale
+            //         (may use Google network ASR — see privacy note below)
+            //
+            // Step 2  PREFER_OFFLINE=false + non-English locale → error 13/14
+            //       → retry Step 3: PREFER_OFFLINE=false + English (last resort)
+            //
+            // Step 3  error 13/14 → hard fail
+            //
+            // PRIVACY NOTE (owner decision): Step 2 and Step 3 may send audio to Google servers
+            // when no offline pack is installed. A Settings toggle (default OFF) to disable the
+            // online fallback is tracked as a future owner decision item (BUG-022-PRIVACY).
             val isLocaleError = error == 13 || error == 14 || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED
             if (isLocaleError) {
-                if (useOnDevice) {
-                    // Step 2: same locale but standard (network-capable) recognizer
-                    Log.i(tag, "Locale ${locale.toLanguageTag()} not in on-device model → trying standard recognizer")
+                if (preferOffline) {
+                    // Offline pack not installed — retry without PREFER_OFFLINE (allows network ASR)
+                    Log.i(tag, "Offline pack missing for ${locale.toLanguageTag()} → retrying online (preferOffline=false)")
                     triggerModelDownload(locale)
                     startListeningAttempt(locale, preferOffline = false, useOnDevice = false)
                     return
                 } else if (locale.language != "en") {
-                    // Step 3: standard recognizer, English fallback so user gets SOME speech input
-                    Log.i(tag, "Locale ${locale.toLanguageTag()} not in standard model → falling back to English")
+                    // Online ASR also unavailable for this non-English locale → English last resort
+                    Log.i(tag, "${locale.toLanguageTag()} not supported online → falling back to English")
                     startListeningAttempt(Locale.ENGLISH, preferOffline = false, useOnDevice = false)
                     return
                 }
-                // All three steps exhausted — fall through to hard fail below
+                // All steps exhausted — fall through to hard fail
+            }
+
+            // ERROR_TOO_MANY_REQUESTS (10): usually means the on-device service bound to the wrong
+            // interface (e.g. AiAiSpeechRecognitionService). Fall back to standard recognizer.
+            if (error == 10) {
+                Log.w(tag, "ERROR_TOO_MANY_REQUESTS (10) — on-device service incompatible, switching to standard recognizer")
+                mainHandler.postDelayed({
+                    if (isListeningSessionActive) startListeningAttempt(currentLocale, preferOffline = false, useOnDevice = false)
+                }, 300L)
+                return
             }
 
             // ERROR_CLIENT (5): recognizer was called in an invalid state; recreate + retry
@@ -414,6 +471,7 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
     override fun cancelListening() {
         mainHandler.post {
             isListeningSessionActive = false
+            cancelWatchdog()
             cancelCommitTimer()
             accumulatedSpeech = ""
             _partialText.value = ""
@@ -426,6 +484,7 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
     override fun release() {
         mainHandler.post {
             isListeningSessionActive = false
+            cancelWatchdog()
             cancelCommitTimer()
             accumulatedSpeech = ""
             try { speechRecognizer?.destroy() } catch (_: Exception) {}

@@ -1,0 +1,61 @@
+BUG-022 (S2) — Voice Input Logcat Evidence
+Build: test/v1-blackbox-hardening  Device: LAVA LXX503  Android: 14  RAM: 6 GB
+Captured: 2026-11-23  Condition: spoke "[REDACTED]" in chat mic and live voice mode
+
+ROOT CAUSE CONFIRMED: <queries> block missing from AndroidManifest.xml
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Evidence 1 — ZERO OpenFieldVoice log entries in full logcat capture
+  grep "OpenFieldVoice" → 0 results
+  grep "SpeechRecognizer" → 0 results from com.openfield.app
+  Conclusion: SystemSpeechToTextEngine.startListening() exited before creating any recognizer.
+  Mechanism: startListening() calls isAvailable() → SpeechRecognizer.isRecognitionAvailable()
+             returned false (package visibility blocked) → returned VoiceInputState.Error
+             before any recognizer was created.
+
+Evidence 2 — Android PackageManager blocked speech service visibility
+  SpeechRecognizer.isRecognitionAvailable(context) = FALSE on this device
+  Root cause: AndroidManifest.xml had no <queries> block for android.speech.RecognitionService.
+  On Android 11+ (API 30+), apps must declare <queries> to see services from other packages.
+  Without this, the system speech recognizer is invisible to the app.
+  Gboard / Google works because it declares this in its own manifest.
+
+Evidence 3 — Google Assistant hijacked the tap
+  I/PowerHalWrapper: amsBoostNotify pid:25654,activity:...FloatyActivity,
+                     package:com.google.android.googlequicksearchbox
+  Conclusion: When OpenField's recognizer silently failed, the system delivered the mic-tap
+              gesture to the default speech app (Google Assistant FloatyActivity) instead.
+
+Evidence 4 — en-IN language pack download triggered
+  I/FallbackOnDeviceRecognitionProvider: maybeScheduleAutoPackDownload() for language tag en-IN
+  I/FallbackOnDeviceRecognitionProvider: auto download packs.
+  Conclusion: triggerModelDownload() from previous fix commit DID fire successfully,
+              confirming the fallback chain code ran on a prior session attempt.
+              However this only runs AFTER the recognizer starts — it cannot help if
+              isAvailable() blocked startup before any recognizer was created.
+
+Evidence 5 — AudioPolicyManager opened AUDIO_SOURCE_VOICE_RECOGNITION
+  D/APM_AudioPolicyManager: getInputForAttr() source 6, sampling rate 16000
+  Timing: this appears to be from the Google Assistant FloatyActivity session, not OpenField.
+
+PRIVACY FINDING: Speech recognizer type
+  Used: SystemSpeechToTextEngine → SpeechRecognizer.createSpeechRecognizer() (standard)
+  On-device: SpeechRecognizer.createOnDeviceSpeechRecognizer() attempted first (Step 1)
+  PREFER_OFFLINE extra: set to true in Step 1 intent
+  Fallback chain (Step 2/3): uses standard recognizer which MAY use network if no offline pack
+  Privacy note: if no offline en-IN pack is installed, Step 2/3 may send audio to Google servers.
+  Action: voice screen and release notes must inform the user of this possibility.
+  Classification: privacy advisory (not a defect — standard Android SpeechRecognizer behaviour).
+
+FIX APPLIED
+━━━━━━━━━━━
+File: android/app/src/main/AndroidManifest.xml
+Change: added <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
+Effect: SpeechRecognizer.isRecognitionAvailable() now returns true; recognizer binds correctly.
+
+File: android/app/proguard-rules.pro
+Change: added -keep for android.speech.** and com.openfield.app.feature.voice.**
+Effect: R8 cannot inline away RecognitionListener callbacks in release builds.
+
+Regression test: ManifestPermissionTest.manifest_declaresSpeechRecogniserQueryForAndroid11Plus
+Reads source manifest at build time; fails if <queries> block is removed.
