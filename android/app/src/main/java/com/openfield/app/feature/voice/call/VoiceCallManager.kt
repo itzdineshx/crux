@@ -20,7 +20,7 @@ import java.util.UUID
 class VoiceCallManager(
     private val context: Context,
     private val orchestrator: AiOrchestrator,
-    private val voiceInputManager: VoiceInputManager,
+    val voiceInputManager: VoiceInputManager,
     private val speechSynthesisManager: SpeechSynthesisManager,
     private val externalScope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 ) {
@@ -43,10 +43,15 @@ class VoiceCallManager(
     private val _isSpeakerphoneOn = MutableStateFlow(true)
     val isSpeakerphoneOn: StateFlow<Boolean> = _isSpeakerphoneOn.asStateFlow()
 
+    private val _statusNote = MutableStateFlow<String?>(null)
+    val statusNote: StateFlow<String?> = _statusNote.asStateFlow()
+
     private var timerJob: Job? = null
     private var generationJob: Job? = null
     private var inputObserverJob: Job? = null
+    private var packWaitJob: Job? = null
     private var isGenerationFinished = false
+    private var hasAutoTriggeredPack = false
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
     init {
@@ -90,16 +95,28 @@ class VoiceCallManager(
         }
     }
 
+    fun retryListening() {
+        if (_callState.value is VoiceCallState.Ended) return
+        _statusNote.value = null
+        if (_callState.value is VoiceCallState.Paused) {
+            _callState.value = VoiceCallState.Listening()
+        }
+        transitionToListening()
+    }
+
     private fun transitionToListening() {
         if (_callState.value is VoiceCallState.Ended || _callState.value is VoiceCallState.Paused) {
             return
         }
 
         if (_isMuted.value) {
+            _statusNote.value = null
             _callState.value = VoiceCallState.Listening(userSpeech = "(Microphone muted)", rmsDb = 0f)
             return
         }
 
+        packWaitJob?.cancel()
+        _statusNote.value = null
         _callState.value = VoiceCallState.Listening()
 
         observeInputAudio()
@@ -119,6 +136,7 @@ class VoiceCallManager(
             // value, delays 400 ms, then calls startListening() a second time — which invokes
             // recreateRecognizer() and destroys the first recognizer before it can process any speech.
             var hasSeenListening = false
+            var consecutiveServiceErrors = 0
 
             combine(
                 voiceInputManager.rmsDb,
@@ -129,29 +147,99 @@ class VoiceCallManager(
             }.collect { (rms, partial, inputState) ->
                 val current = _callState.value
                 if (current is VoiceCallState.Listening) {
+                    if (partial.isNotBlank()) {
+                        consecutiveServiceErrors = 0
+                        _statusNote.value = null
+                    }
+
                     _callState.value = VoiceCallState.Listening(
                         userSpeech = partial,
                         rmsDb = if (inputState is VoiceInputState.Listening) rms else 0f
                     )
 
-                    if (inputState is VoiceInputState.Listening) {
-                        hasSeenListening = true
-                    }
+                    when (inputState) {
+                        is VoiceInputState.Listening -> {
+                            hasSeenListening = true
+                        }
+                        is VoiceInputState.PackMissing -> {
+                            hasSeenListening = false
+                            val langMgr = voiceInputManager.languageManager
+                            val isEnglish = inputState.languageTag.startsWith("en", ignoreCase = true)
+                            if (isEnglish && !hasAutoTriggeredPack &&
+                                langMgr.getNetworkState() == com.openfield.app.feature.voice.VoiceNetworkState.UNMETERED
+                            ) {
+                                hasAutoTriggeredPack = true
+                                langMgr.startDownload(inputState.languageTag, forceOnMetered = false)
+                                _statusNote.value = "Preparing offline English voice… Please wait."
+                            } else if (langMgr.getStatus(inputState.languageTag) is com.openfield.app.feature.voice.VoiceLanguageStatus.Downloading) {
+                                _statusNote.value = "Preparing offline ${inputState.languageName} voice… Please wait."
+                            } else {
+                                _statusNote.value = "${inputState.languageName} offline pack needed. Tap orb to retry or check Settings."
+                            }
+                            waitForLanguagePackAndResume(inputState.languageTag)
+                        }
+                        is VoiceInputState.NoSpeechService -> {
+                            hasSeenListening = false
+                            _statusNote.value = "Speech recognition service unavailable on this phone."
+                        }
+                        is VoiceInputState.Idle, is VoiceInputState.Error -> {
+                            val isSilenceTimeout = inputState is VoiceInputState.Error &&
+                                inputState.message.contains("did not catch", ignoreCase = true)
 
-                    // Hands-free continuity: if the recognizer timed out on silence without a query,
-                    // restart it automatically — but only after it was genuinely active (hasSeenListening).
-                    // This prevents the initial Idle→restart race that destroyed the first recognizer.
-                    if (hasSeenListening && (inputState is VoiceInputState.Idle || inputState is VoiceInputState.Error)) {
-                        hasSeenListening = false
-                        delay(400)
-                        if (_callState.value is VoiceCallState.Listening && !_isMuted.value) {
-                            voiceInputManager.startListening { query ->
-                                externalScope.launch {
-                                    handleUserSpeechResult(query)
+                            if (isSilenceTimeout) {
+                                hasSeenListening = false
+                                consecutiveServiceErrors = 0
+                                delay(350)
+                                if (_callState.value is VoiceCallState.Listening && !_isMuted.value) {
+                                    voiceInputManager.startListening { query ->
+                                        externalScope.launch {
+                                            handleUserSpeechResult(query)
+                                        }
+                                    }
+                                }
+                            } else if (hasSeenListening) {
+                                hasSeenListening = false
+                                if (inputState is VoiceInputState.Error) {
+                                    consecutiveServiceErrors++
+                                } else {
+                                    consecutiveServiceErrors = 0
+                                }
+
+                                if (consecutiveServiceErrors <= 2) {
+                                    delay(450)
+                                    if (_callState.value is VoiceCallState.Listening && !_isMuted.value) {
+                                        voiceInputManager.startListening { query ->
+                                            externalScope.launch {
+                                                handleUserSpeechResult(query)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    val msg = (inputState as? VoiceInputState.Error)?.message
+                                        ?: "Speech recognizer paused. Tap orb to retry."
+                                    _statusNote.value = "$msg (Tap orb to retry)"
                                 }
                             }
                         }
+                        else -> {}
                     }
+                }
+            }
+        }
+    }
+
+    private fun waitForLanguagePackAndResume(languageTag: String) {
+        packWaitJob?.cancel()
+        packWaitJob = externalScope.launch {
+            voiceInputManager.languageManager.languageStatuses.collect { statuses ->
+                val status = statuses[languageTag]
+                if (status is com.openfield.app.feature.voice.VoiceLanguageStatus.Installed &&
+                    _callState.value is VoiceCallState.Listening &&
+                    !_isMuted.value
+                ) {
+                    _statusNote.value = null
+                    transitionToListening()
+                    cancel()
                 }
             }
         }
@@ -223,8 +311,8 @@ class VoiceCallManager(
                     _turns.value = _turns.value + assistantTurn
                 }
 
-                // If TTS has already finished speaking or nothing was spoken, transition back to listening
-                if (!speechSynthesisManager.isSpeaking.value || sentenceBuffer.emittedCount == 0) {
+                // If TTS has already finished speaking (and nothing is pending) or nothing was spoken, transition back to listening
+                if (!speechSynthesisManager.isSpeakingOrPending() || sentenceBuffer.emittedCount == 0) {
                     transitionToListening()
                 }
             } catch (e: CancellationException) {
@@ -233,7 +321,8 @@ class VoiceCallManager(
             } catch (e: Exception) {
                 isGenerationFinished = true
                 Log.e(tag, "Voice generation error", e)
-                transitionToListening()
+                _statusNote.value = "Local AI isn't ready yet. Check model setup or tap orb to retry."
+                _callState.value = VoiceCallState.Listening()
             }
         }
     }
@@ -302,6 +391,7 @@ class VoiceCallManager(
         timerJob?.cancel()
         generationJob?.cancel()
         inputObserverJob?.cancel()
+        packWaitJob?.cancel()
 
         speechSynthesisManager.stop()
         voiceInputManager.stopListening()

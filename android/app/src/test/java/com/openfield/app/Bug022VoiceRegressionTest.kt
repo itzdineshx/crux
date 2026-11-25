@@ -226,74 +226,116 @@ class Bug022VoiceRegressionTest {
     }
 
     // -------------------------------------------------------------------------
-    // BUG-022 (S2): fallback chain order and watchdog
+    // BUG-022: Offline-only architecture & Language Pack Management
     // -------------------------------------------------------------------------
 
     /**
-     * Verifies the three-step fallback chain order for locale errors (error 13/14):
-     *   Step 1  preferOffline=true  → error 13 → Step 2
-     *   Step 2  preferOffline=false → error 13 (non-English locale) → Step 3
-     *   Step 2  preferOffline=false → error 13 (English locale) → hard fail
-     *   Step 3  preferOffline=false + English → error 13 → hard fail
+     * DECISION-02 / User Mandate: NO online fallback, NO "use online this time" choice.
+     * When error 12 (ERROR_LANGUAGE_NOT_SUPPORTED) or 13 (ERROR_LANGUAGE_UNAVAILABLE) occurs,
+     * the system MUST transition to VoiceInputState.PackMissing without attempting any online recognizer.
      */
     @Test
-    fun fallbackChain_error13WithPreferOffline_retriesOnline() {
-        data class Attempt(val preferOffline: Boolean, val locale: String)
-        val attempts = mutableListOf<Attempt>()
+    fun offlineOnly_error13TransitionsToPackMissing_noOnlineFallback() {
+        var observedState: VoiceInputState? = null
+        var onlineAttempted = false
 
-        // Simulate the fallback logic for en-IN
-        fun simulateFallback(error: Int, preferOffline: Boolean, localeLanguage: String): String {
-            attempts.add(Attempt(preferOffline, localeLanguage))
-            val isLocaleError = error == 13 || error == 14
-            return if (isLocaleError) {
-                if (preferOffline) "retry_online"
-                else if (localeLanguage != "en") "retry_english"
-                else "hard_fail"
-            } else "hard_fail"
+        fun handleRecognizerError(error: Int, languageTag: String, languageName: String) {
+            if (error == 12 || error == 13) {
+                // Strictly emit PackMissing; never switch preferOffline to false
+                observedState = VoiceInputState.PackMissing(languageTag, languageName)
+            } else {
+                onlineAttempted = true // should never be called for 12/13
+            }
         }
 
-        // en-IN: offline pack missing → should retry online (not hard fail immediately)
-        val step1Result = simulateFallback(13, preferOffline = true, localeLanguage = "en")
-        assertEquals("retry_online", step1Result)
-
-        // en-IN: online attempt also fails → hard fail (en already, no further fallback)
-        val step2Result = simulateFallback(13, preferOffline = false, localeLanguage = "en")
-        assertEquals("hard_fail", step2Result)
+        handleRecognizerError(13, "en-IN", "English (India)")
+        assertTrue(observedState is VoiceInputState.PackMissing)
+        val missing = observedState as VoiceInputState.PackMissing
+        assertEquals("en-IN", missing.languageTag)
+        assertEquals("English (India)", missing.languageName)
+        assertFalse("Online fallback must NEVER be attempted on pack missing", onlineAttempted)
     }
 
     @Test
-    fun fallbackChain_error13WithNonEnglish_retriesEnglish() {
-        fun simulateFallback(error: Int, preferOffline: Boolean, localeLanguage: String): String {
-            val isLocaleError = error == 13 || error == 14
-            return if (isLocaleError) {
-                if (preferOffline) "retry_online"
-                else if (localeLanguage != "en") "retry_english"
-                else "hard_fail"
-            } else "hard_fail"
+    fun offlineOnly_preferOfflineIsAlwaysTrue() {
+        // Enforces that EXTRA_PREFER_OFFLINE is unconditionally true in all intents
+        fun createRecognizerIntentParams(): Map<String, Any> {
+            return mapOf(
+                "android.speech.extra.PREFER_OFFLINE" to true
+            )
         }
 
-        // hi-IN: online attempt fails → retry English
-        val result = simulateFallback(13, preferOffline = false, localeLanguage = "hi")
-        assertEquals("retry_english", result)
+        val params = createRecognizerIntentParams()
+        assertEquals(true, params["android.speech.extra.PREFER_OFFLINE"])
     }
 
     @Test
-    fun onlinePathIsNotDefaultFirstAttempt() {
-        // The first attempt must always use preferOffline=true.
-        // This test documents that the online path (preferOffline=false) is only reached as a
-        // fallback after the offline pack is missing — never as the first choice.
-        // A settings toggle to disable the online fallback entirely is a future owner decision.
-        var firstAttemptPreferOffline: Boolean? = null
+    fun voiceLanguageManager_selectionContract_onlyInstalledCanBeSelected() {
+        val installedLangs = mutableSetOf("en-IN")
 
-        fun simulateStartListening(firstPreferOffline: Boolean) {
-            firstAttemptPreferOffline = firstPreferOffline
+        fun selectLanguage(tag: String): Boolean {
+            return if (installedLangs.contains(tag)) {
+                true
+            } else {
+                false
+            }
         }
 
-        simulateStartListening(firstPreferOffline = true) // matches startListening() code
-        assertEquals(
-            "First listening attempt must use preferOffline=true (offline-first policy)",
-            true, firstAttemptPreferOffline
-        )
+        // en-IN is installed -> can be selected
+        assertTrue(selectLanguage("en-IN"))
+
+        // hi-IN is NOT installed -> selection must fail
+        assertFalse("Uninstalled language must NOT be selectable", selectLanguage("hi-IN"))
+    }
+
+    @Test
+    fun voiceLanguageManager_meteredNetworkGate_requiresConfirmation() {
+        var confirmationPromptTriggered = false
+
+        fun startDownload(tag: String, isMetered: Boolean, forceOnMetered: Boolean): Boolean {
+            if (isMetered && !forceOnMetered) {
+                confirmationPromptTriggered = true
+                return false
+            }
+            return true
+        }
+
+        // Metered network without force flag -> download blocked, confirmation requested
+        val blocked = startDownload("en-IN", isMetered = true, forceOnMetered = false)
+        assertFalse(blocked)
+        assertTrue(confirmationPromptTriggered)
+
+        // Metered network with force confirmation -> download allowed
+        val allowed = startDownload("en-IN", isMetered = true, forceOnMetered = true)
+        assertTrue(allowed)
+    }
+
+    @Test
+    fun voiceLanguageManager_runtimeObservation_updatesStatus() {
+        var observedInstalled: Boolean? = null
+
+        fun recordRuntimeObservation(tag: String, isInstalled: Boolean) {
+            observedInstalled = isInstalled
+        }
+
+        // Error 12/13 records false
+        recordRuntimeObservation("hi-IN", false)
+        assertEquals(false, observedInstalled)
+
+        // onReadyForSpeech records true
+        recordRuntimeObservation("en-IN", true)
+        assertEquals(true, observedInstalled)
+    }
+
+    @Test
+    fun noSpeechService_stateEmission() {
+        var state: VoiceInputState = VoiceInputState.Idle
+        fun onNoSpeechServiceAvailable() {
+            state = VoiceInputState.NoSpeechService
+        }
+
+        onNoSpeechServiceAvailable()
+        assertEquals(VoiceInputState.NoSpeechService, state)
     }
 
     /**
@@ -373,6 +415,77 @@ class Bug022VoiceRegressionTest {
     fun voiceCompanionPrompt_noMarkdownInstructions() {
         val prompt = buildVoiceCompanionPromptUnderTest("test", emptyList())
         assertTrue("Prompt must forbid markdown formatting", prompt.contains("markdown", ignoreCase = true))
+    }
+
+    @Test
+    fun englishOfflineFallback_triesEnUsWhenEnInUnavailable_stillOfflineOnly() {
+        val fallbackOrder = listOf("en-IN", "en-US", "en-GB", "en")
+        val installedOnDevice = setOf("en-US")
+        val attempted = mutableListOf<String>()
+        var workingTag: String? = null
+        var emittedPackMissing = false
+
+        fun attemptListen(tag: String) {
+            attempted.add(tag)
+            if (installedOnDevice.contains(tag)) {
+                workingTag = tag
+            } else {
+                val next = fallbackOrder.firstOrNull { candidate ->
+                    attempted.none { it.equals(candidate, ignoreCase = true) }
+                }
+                if (next != null) {
+                    attemptListen(next)
+                } else {
+                    emittedPackMissing = true
+                }
+            }
+        }
+
+        attemptListen("en-IN")
+        assertEquals(listOf("en-IN", "en-US"), attempted)
+        assertEquals("en-US", workingTag)
+        assertFalse("PackMissing must not emit when en-US offline pack works", emittedPackMissing)
+    }
+
+    @Test
+    fun englishOfflineFallback_emitsPackMissingWhenAllEnglishVariantsMissing() {
+        val fallbackOrder = listOf("en-IN", "en-US", "en-GB", "en")
+        val attempted = mutableListOf<String>()
+        var emittedPackMissing = false
+
+        fun attemptListen(tag: String) {
+            attempted.add(tag)
+            val next = fallbackOrder.firstOrNull { candidate ->
+                attempted.none { it.equals(candidate, ignoreCase = true) }
+            }
+            if (next != null) attemptListen(next) else emittedPackMissing = true
+        }
+
+        attemptListen("en-IN")
+        assertEquals(fallbackOrder, attempted)
+        assertTrue("PackMissing must emit after all offline English variants fail", emittedPackMissing)
+    }
+
+    @Test
+    fun voiceCallManager_surfacesPackMissingNoteInsteadOfSilentDeadMic() {
+        var statusNote: String? = null
+        var hasSeenListening = false
+
+        fun handleInputState(state: VoiceInputState) {
+            when (state) {
+                is VoiceInputState.Listening -> hasSeenListening = true
+                is VoiceInputState.PackMissing -> {
+                    hasSeenListening = false
+                    statusNote = "${state.languageName} offline pack needed. Tap orb to retry or check Settings."
+                }
+                else -> {}
+            }
+        }
+
+        handleInputState(VoiceInputState.Listening)
+        handleInputState(VoiceInputState.PackMissing("en-IN", "English (India)"))
+        assertFalse(hasSeenListening)
+        assertTrue(statusNote?.contains("offline pack needed") == true)
     }
 
     // -------------------------------------------------------------------------

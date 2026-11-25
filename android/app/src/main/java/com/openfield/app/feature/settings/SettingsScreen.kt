@@ -39,26 +39,36 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.openfield.app.feature.voice.VoiceLanguageManager
+import com.openfield.app.feature.voice.VoiceLanguageStatus
+import com.openfield.app.feature.voice.VoiceNetworkState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -135,6 +145,7 @@ fun SettingsScreen(
     var showAddMemoryDialog by remember { mutableStateOf(false) }
     var newMemoryText by remember { mutableStateOf("") }
     var selectedMemoryCategory by remember { mutableStateOf(MemoryCategory.PREFERENCES) }
+    var meteredConfirmLang by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -423,6 +434,244 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            // ── VOICE LANGUAGES ────────────────────────────────────────────
+            SettingsSectionHeader("VOICE LANGUAGES")
+            SettingsCard {
+                // Explanatory note
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    SettingsIconBadge(icon = Icons.AutoMirrored.Filled.VolumeUp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Offline Voice Recognition",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Voice recognition runs on your phone using Google's offline speech packs. A pack is downloaded once by Android. Your audio does not leave the phone.",
+                            style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp, lineHeight = 16.sp)
+                        )
+                    }
+                }
+
+                SettingsDivider()
+
+                val voiceLanguageManager = repository.voiceLanguageManager
+                val selectedVoiceLang by voiceLanguageManager.selectedLanguage.collectAsState()
+                val langStatuses by voiceLanguageManager.languageStatuses.collectAsState()
+
+                VoiceLanguageManager.LANGUAGES.forEachIndexed { index, lang ->
+                    if (index > 0) SettingsDivider()
+                    val isSelected = selectedVoiceLang.tag == lang.tag
+                    val status = langStatuses[lang.tag] ?: VoiceLanguageStatus.Unknown
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (status is VoiceLanguageStatus.Installed) {
+                                    voiceLanguageManager.selectLanguage(lang.tag)
+                                    Toast.makeText(context, "${lang.displayName} selected", Toast.LENGTH_SHORT).show()
+                                } else if (status is VoiceLanguageStatus.NotInstalled ||
+                                    status is VoiceLanguageStatus.Unknown ||
+                                    (status is VoiceLanguageStatus.Downloading && status.isWaitingForWifi)
+                                ) {
+                                    val net = voiceLanguageManager.getNetworkState()
+                                    if (net == VoiceNetworkState.METERED) {
+                                        meteredConfirmLang = lang.tag
+                                    } else if (net == VoiceNetworkState.DISCONNECTED) {
+                                        Toast.makeText(context, "Connect to Wi-Fi to download speech pack", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        voiceLanguageManager.startDownload(lang.tag, forceOnMetered = false)
+                                    }
+                                }
+                            }
+                            .padding(vertical = 12.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = {
+                                if (status is VoiceLanguageStatus.Installed) {
+                                    voiceLanguageManager.selectLanguage(lang.tag)
+                                    Toast.makeText(context, "${lang.displayName} selected", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "Download pack first to select ${lang.displayName}", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            enabled = status is VoiceLanguageStatus.Installed,
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = OpenFieldPrimaryBlue,
+                                unselectedColor = OpenFieldSecondaryText.copy(alpha = 0.5f),
+                                disabledSelectedColor = OpenFieldPrimaryBlue.copy(alpha = 0.4f),
+                                disabledUnselectedColor = OpenFieldSecondaryText.copy(alpha = 0.25f)
+                            )
+                        )
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = lang.displayName,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                                )
+                                if (lang.isDefault) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = OpenFieldPrimaryBlue.copy(alpha = 0.1f)
+                                    ) {
+                                        Text(
+                                            text = "Default",
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = OpenFieldPrimaryBlue)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            when (status) {
+                                is VoiceLanguageStatus.Installed -> {
+                                    Text(
+                                        text = "Installed · Ready for offline use",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF16A34A), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    )
+                                }
+                                is VoiceLanguageStatus.Downloading -> {
+                                    val prog = status.progress
+                                    val text = when {
+                                        status.isWaitingForWifi -> "Waiting for Wi-Fi · Tap Download to get now"
+                                        prog != null && prog > 0f -> "Downloading: ${(prog * 100).toInt()}%"
+                                        else -> "Downloading offline pack…"
+                                    }
+                                    Text(
+                                        text = text,
+                                        style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldPrimaryBlue, fontSize = 11.sp)
+                                    )
+                                }
+                                is VoiceLanguageStatus.NotInstalled -> {
+                                    Text(
+                                        text = "Not downloaded (~15-40 MB)",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp)
+                                    )
+                                }
+                                is VoiceLanguageStatus.Unsupported -> {
+                                    Text(
+                                        text = "Offline pack unavailable from Google on this device",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp)
+                                    )
+                                }
+                                is VoiceLanguageStatus.Unknown -> {
+                                    Text(
+                                        text = "Status unknown",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        when (status) {
+                            is VoiceLanguageStatus.Installed -> {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Installed",
+                                    tint = Color(0xFF16A34A),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            is VoiceLanguageStatus.Downloading -> {
+                                if (status.isWaitingForWifi) {
+                                    Button(
+                                        onClick = {
+                                            val net = voiceLanguageManager.getNetworkState()
+                                            if (net == VoiceNetworkState.METERED) {
+                                                meteredConfirmLang = lang.tag
+                                            } else if (net == VoiceNetworkState.DISCONNECTED) {
+                                                Toast.makeText(context, "Connect to Wi-Fi to download speech pack", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                voiceLanguageManager.startDownload(lang.tag, forceOnMetered = false)
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("Download", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                } else {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = OpenFieldPrimaryBlue
+                                    )
+                                }
+                            }
+                            is VoiceLanguageStatus.NotInstalled, is VoiceLanguageStatus.Unknown -> {
+                                Button(
+                                    onClick = {
+                                        val net = voiceLanguageManager.getNetworkState()
+                                        if (net == VoiceNetworkState.METERED) {
+                                            meteredConfirmLang = lang.tag
+                                        } else if (net == VoiceNetworkState.DISCONNECTED) {
+                                            Toast.makeText(context, "Connect to Wi-Fi to download speech pack", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            voiceLanguageManager.startDownload(lang.tag, forceOnMetered = false)
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Download", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            is VoiceLanguageStatus.Unsupported -> {}
+                        }
+                    }
+                }
+
+                SettingsDivider()
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            voiceLanguageManager.refreshAllLanguageStatuses()
+                            Toast.makeText(context, "Checking speech pack statuses…", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, tint = OpenFieldPrimaryBlue, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Check again", color = OpenFieldPrimaryBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    TextButton(
+                        onClick = {
+                            val opened = voiceLanguageManager.openSystemSpeechSettings()
+                            if (!opened) {
+                                Toast.makeText(context, "Could not open speech settings", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null, tint = OpenFieldSecondaryText, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Manage in Google settings", color = OpenFieldSecondaryText, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             // ── STORAGE ────────────────────────────────────────────────────
             SettingsSectionHeader("STORAGE")
             SettingsCard {
@@ -541,6 +790,37 @@ fun SettingsScreen(
         // =====================================================================
         // DIALOGS
         // =====================================================================
+        val meteredTag = meteredConfirmLang
+        if (meteredTag != null) {
+            val lang = VoiceLanguageManager.findByTag(meteredTag)
+            AlertDialog(
+                onDismissRequest = { meteredConfirmLang = null },
+                title = { Text("Download over mobile data?", fontWeight = FontWeight.Bold, color = OpenFieldNavyText) },
+                text = {
+                    Text(
+                        "Mobile data is active. The offline speech pack for ${lang.displayName} is ~15-40 MB. Connect to Wi-Fi to save mobile data, or download now.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OpenFieldSecondaryText
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            meteredConfirmLang = null
+                            repository.voiceLanguageManager.startDownload(meteredTag, forceOnMetered = true)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue)
+                    ) {
+                        Text("Download Now", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { meteredConfirmLang = null }) {
+                        Text("Cancel", color = OpenFieldSecondaryText)
+                    }
+                }
+            )
+        }
         if (showVoiceSettingsSheet) {
             VoicePersonaSelectorSheet(
                 speechSynthesisManager = speechManager,

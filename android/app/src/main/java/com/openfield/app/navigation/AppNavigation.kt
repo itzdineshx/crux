@@ -299,7 +299,7 @@ fun AppNavigation(
                         VoiceCallManager(
                             context = context,
                             orchestrator = repository.orchestrator,
-                            voiceInputManager = VoiceInputManager(context),
+                            voiceInputManager = VoiceInputManager(context, repository.voiceLanguageManager),
                             speechSynthesisManager = SpeechSynthesisManager(context)
                         )
                     }

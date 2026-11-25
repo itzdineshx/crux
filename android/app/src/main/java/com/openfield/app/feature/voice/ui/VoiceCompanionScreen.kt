@@ -1,6 +1,20 @@
 package com.openfield.app.feature.voice.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.openfield.app.feature.voice.VoiceLanguageManager
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -21,11 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -82,6 +91,7 @@ fun VoiceCompanionScreen(
     val durationSeconds by voiceCallManager.durationSeconds.collectAsState()
     val isMuted by voiceCallManager.isMuted.collectAsState()
     val isSpeakerphoneOn by voiceCallManager.isSpeakerphoneOn.collectAsState()
+    val statusNote by voiceCallManager.statusNote.collectAsState()
 
     var showTranscriptSheet by remember { mutableStateOf(false) }
     var showTopMenu by remember { mutableStateOf(false) }
@@ -89,9 +99,25 @@ fun VoiceCompanionScreen(
     var showCallEndedSheet by remember { mutableStateOf(false) }
     var isDismissing by remember { mutableStateOf(false) }
 
-    // Start call automatically on entering screen
-    LaunchedEffect(Unit) {
-        voiceCallManager.startCall()
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasAudioPermission = granted
+    }
+
+    val voiceLanguageManager = voiceCallManager.voiceInputManager.languageManager
+    val selectedVoiceLang by voiceLanguageManager.selectedLanguage.collectAsState()
+
+    // Start call automatically once microphone permission is ready
+    LaunchedEffect(hasAudioPermission) {
+        if (hasAudioPermission) {
+            voiceCallManager.startCall()
+        }
     }
 
     // Single-guarded safe close to prevent double-pop blank screen
@@ -423,108 +449,196 @@ fun VoiceCompanionScreen(
         ) {
             Spacer(modifier = Modifier.height(8.dp))
 
-            // State Pill Indicator
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = when (callState) {
-                    is VoiceCallState.Listening -> Color(0xFF10B981).copy(alpha = if (isDark) 0.25f else 0.15f)
-                    is VoiceCallState.Thinking -> Color(0xFFF59E0B).copy(alpha = if (isDark) 0.25f else 0.15f)
-                    is VoiceCallState.Speaking -> Color(0xFF38BDF8).copy(alpha = if (isDark) 0.25f else 0.15f)
-                    is VoiceCallState.Paused -> Color(0xFF64748B).copy(alpha = if (isDark) 0.25f else 0.15f)
-                    else -> Color(0xFF64748B).copy(alpha = if (isDark) 0.25f else 0.15f)
-                },
-                modifier = Modifier.padding(bottom = 12.dp)
-            ) {
-                Text(
-                    text = when (callState) {
-                        is VoiceCallState.Connecting -> "Connecting Voice Engine..."
-                        is VoiceCallState.Listening -> "Listening to you..."
-                        is VoiceCallState.Thinking -> "CRUX is thinking..."
-                        is VoiceCallState.Speaking -> "CRUX is speaking"
-                        is VoiceCallState.Paused -> "Call on hold"
-                        is VoiceCallState.Ended -> "Call Ended"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = when (callState) {
-                        is VoiceCallState.Listening -> if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-                        is VoiceCallState.Thinking -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-                        is VoiceCallState.Speaking -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-                        else -> textSecondary
-                    },
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                )
-            }
-
-            // Center Stage: ChatGPT-Style Adaptive Voice Orb
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                CruxAdaptiveOrb(
-                    state = orbState,
-                    amplitude = orbAmplitude,
-                    size = 250.dp,
-                    darkTheme = isDark,
-                    onClick = {
-                        if (callState is VoiceCallState.Speaking) {
-                            performSubtleHapticTick(context)
-                            voiceCallManager.interrupt()
-                        }
-                    }
-                )
-            }
-
-            // Live Floating Subtitle / Transcript Bubble
-            AnimatedContent(
-                targetState = callState,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "SubtitleAnimation"
-            ) { state ->
-                val subtitleText = when (state) {
-                    is VoiceCallState.Listening -> {
-                        if (state.userSpeech.isNotBlank()) state.userSpeech else "Speak naturally. CRUX is listening..."
-                    }
-                    is VoiceCallState.Thinking -> "Thinking about: \"${state.query}\""
-                    is VoiceCallState.Speaking -> {
-                        if (state.spokenSentence.isNotBlank()) state.spokenSentence else state.fullResponse
-                    }
-                    is VoiceCallState.Paused -> "Conversation paused. Tap play to resume."
-                    is VoiceCallState.Connecting -> "Warming up on-device speech & language models..."
-                    is VoiceCallState.Ended -> "Call concluded."
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = surfaceColor.copy(alpha = if (isDark) 0.85f else 0.90f),
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF243247) else Color(0xFFE2E8F0)),
-                    shadowElevation = 4.dp,
+            if (!hasAudioPermission) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 16.dp)
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = surfaceColor),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, if (isDark) Color(0xFF243247) else Color(0xFFE2E8F0)),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                     ) {
-                        Text(
-                            text = subtitleText,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = textPrimary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        if (state is VoiceCallState.Speaking) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Tap orb to interrupt",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = textSecondary.copy(alpha = 0.8f)
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MicOff,
+                                contentDescription = null,
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(48.dp)
                             )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "Microphone Permission Required",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Voice Companion requires microphone access so you can speak hands-free with CRUX.\n\nAll voice processing happens 100% offline on your device.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = textSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                            Button(
+                                onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Allow Microphone", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    try {
+                                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                            data = Uri.fromParts("package", context.packageName, null)
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {}
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Open App Settings", color = textPrimary)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            TextButton(
+                                onClick = { safeCloseToChatOrHome() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Close", color = textSecondary)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // State Pill Indicator
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = when {
+                        callState is VoiceCallState.Listening && statusNote != null ->
+                            Color(0xFFF59E0B).copy(alpha = if (isDark) 0.25f else 0.15f)
+                        callState is VoiceCallState.Listening ->
+                            Color(0xFF10B981).copy(alpha = if (isDark) 0.25f else 0.15f)
+                        callState is VoiceCallState.Thinking ->
+                            Color(0xFFF59E0B).copy(alpha = if (isDark) 0.25f else 0.15f)
+                        callState is VoiceCallState.Speaking ->
+                            Color(0xFF38BDF8).copy(alpha = if (isDark) 0.25f else 0.15f)
+                        else -> Color(0xFF64748B).copy(alpha = if (isDark) 0.25f else 0.15f)
+                    },
+                    modifier = Modifier.padding(bottom = 12.dp)
+                ) {
+                    Text(
+                        text = when (callState) {
+                            is VoiceCallState.Connecting -> "Connecting Voice Engine..."
+                            is VoiceCallState.Listening -> if (statusNote != null) "Voice Notice" else "Listening to you..."
+                            is VoiceCallState.Thinking -> "CRUX is thinking..."
+                            is VoiceCallState.Speaking -> "CRUX is speaking"
+                            is VoiceCallState.Paused -> "Call on hold"
+                            is VoiceCallState.Ended -> "Call Ended"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = when {
+                            callState is VoiceCallState.Listening && statusNote != null ->
+                                if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+                            callState is VoiceCallState.Listening ->
+                                if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+                            callState is VoiceCallState.Thinking ->
+                                if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+                            callState is VoiceCallState.Speaking ->
+                                if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+                            else -> textSecondary
+                        },
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+
+                // Center Stage: ChatGPT-Style Adaptive Voice Orb
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CruxAdaptiveOrb(
+                        state = orbState,
+                        amplitude = orbAmplitude,
+                        size = 250.dp,
+                        darkTheme = isDark,
+                        onClick = {
+                            if (callState is VoiceCallState.Speaking) {
+                                performSubtleHapticTick(context)
+                                voiceCallManager.interrupt()
+                            } else if (statusNote != null) {
+                                performSubtleHapticTick(context)
+                                voiceCallManager.retryListening()
+                            }
+                        }
+                    )
+                }
+
+                // Live Floating Subtitle / Transcript Bubble
+                AnimatedContent(
+                    targetState = callState to statusNote,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "SubtitleAnimation"
+                ) { (state, activeNote) ->
+                    val subtitleText = when (state) {
+                        is VoiceCallState.Listening -> {
+                            when {
+                                state.userSpeech.isNotBlank() -> state.userSpeech
+                                activeNote != null -> activeNote
+                                else -> "Speak naturally. CRUX is listening..."
+                            }
+                        }
+                        is VoiceCallState.Thinking -> "Thinking about: \"${state.query}\""
+                        is VoiceCallState.Speaking -> {
+                            if (state.spokenSentence.isNotBlank()) state.spokenSentence else state.fullResponse
+                        }
+                        is VoiceCallState.Paused -> "Conversation paused. Tap play to resume."
+                        is VoiceCallState.Connecting -> "Warming up on-device speech & language models..."
+                        is VoiceCallState.Ended -> "Call concluded."
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = surfaceColor.copy(alpha = if (isDark) 0.85f else 0.90f),
+                        border = BorderStroke(1.dp, if (isDark) Color(0xFF243247) else Color(0xFFE2E8F0)),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = subtitleText,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = textPrimary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            if (state is VoiceCallState.Speaking) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Tap orb to interrupt",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = textSecondary.copy(alpha = 0.8f)
+                                )
+                            }
                         }
                     }
                 }

@@ -138,6 +138,9 @@ class OpenFieldRepository(
     val troubleshootingController = TroubleshootingController(orchestrator, database.modeSessionDao(), scope)
     val learningController = LearningController(orchestrator, database.modeSessionDao(), scope)
     val writingController = WritingController(orchestrator, database.modeSessionDao(), scope, database.collectionDao())
+
+    val voiceLanguageManager = com.openfield.app.feature.voice.VoiceLanguageManager(context)
+    val voiceInputManager = com.openfield.app.feature.voice.VoiceInputManager(context, voiceLanguageManager)
     val knowledgePackManager = KnowledgePackManager(database.knowledgePackDao(), database.collectionDao())
 
     // Phase 3 Unified Personal Knowledge System

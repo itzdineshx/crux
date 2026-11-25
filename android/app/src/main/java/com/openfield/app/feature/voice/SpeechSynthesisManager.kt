@@ -207,6 +207,22 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
         } catch (ignored: Exception) {}
     }
 
+    fun isSpeakingOrPending(): Boolean = _isSpeaking.value || pendingUtteranceIds.isNotEmpty()
+
+    private fun enqueueSpeak(text: String, queueMode: Int, utteranceId: String) {
+        val engine = tts ?: return
+        pendingUtteranceIds.add(utteranceId)
+        val result = engine.speak(text, queueMode, null, utteranceId)
+        if (result != TextToSpeech.SUCCESS) {
+            pendingUtteranceIds.remove(utteranceId)
+            if (pendingUtteranceIds.isEmpty()) {
+                _isSpeaking.value = false
+                _currentUtteranceId.value = null
+                onSpeakingFinished?.invoke()
+            }
+        }
+    }
+
     /**
      * Plays a sample phrase for the specified persona so the user can test the voice.
      */
@@ -217,8 +233,7 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
         tts?.let { queryAndApplyVoice(it, persona, pitch, rate) }
         val sample = persona.samplePhrase
         val utteranceId = "preview_" + UUID.randomUUID().toString().take(6)
-        pendingUtteranceIds.add(utteranceId)
-        tts?.speak(sample, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        enqueueSpeak(sample, TextToSpeech.QUEUE_FLUSH, utteranceId)
     }
 
     fun speak(text: String, utteranceId: String = UUID.randomUUID().toString()) {
@@ -233,8 +248,7 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
             .trim()
 
         if (cleanText.isNotBlank()) {
-            pendingUtteranceIds.add(utteranceId)
-            tts?.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            enqueueSpeak(cleanText, TextToSpeech.QUEUE_FLUSH, utteranceId)
         }
     }
 
@@ -251,9 +265,8 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
             .trim()
 
         if (cleanText.isNotBlank()) {
-            pendingUtteranceIds.add(utteranceId)
             val queueMode = if (isFirst) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            tts?.speak(cleanText, queueMode, null, utteranceId)
+            enqueueSpeak(cleanText, queueMode, utteranceId)
         }
     }
 

@@ -1,11 +1,10 @@
 package com.openfield.app.feature.voice
 
 import android.content.Context
-import com.openfield.app.feature.voice.engine.LocalModelSpeechToTextEngine
+import android.speech.SpeechRecognizer
 import com.openfield.app.feature.voice.engine.SpeechToTextEngine
 import com.openfield.app.feature.voice.engine.SystemSpeechToTextEngine
 import kotlinx.coroutines.flow.StateFlow
-import java.io.File
 import java.util.Locale
 
 sealed interface VoiceInputState {
@@ -13,30 +12,24 @@ sealed interface VoiceInputState {
     data object Listening : VoiceInputState
     data object Processing : VoiceInputState
     data class Error(val message: String) : VoiceInputState
+    data class PackMissing(val languageTag: String, val languageName: String) : VoiceInputState
+    data object NoSpeechService : VoiceInputState
 }
 
 /**
- * Manages explicit, user-triggered on-device speech recognition.
- * Strictly enforces:
+ * Manages explicit, user-triggered on-device speech recognition in OpenField.
+ * Strictly offline-only:
  * - User-initiated recording only (zero background or always-listening loops).
  * - Immediate termination on silence, completion, or user cancellation.
  * - Transcript emitted for preview and editing before dispatch.
- * - Priority: Dedicated local acoustic model if installed, otherwise offline System engine.
+ * - Uses VoiceLanguageManager for pack state and offline readiness.
  */
 class VoiceInputManager(
     private val context: Context,
+    val languageManager: VoiceLanguageManager = VoiceLanguageManager(context),
     customEngine: SpeechToTextEngine? = null
 ) {
-    private val speechModelDir = File(context.filesDir, "speech_models/default")
-
-    private val engine: SpeechToTextEngine = customEngine ?: run {
-        val localEngine = LocalModelSpeechToTextEngine(context, speechModelDir)
-        if (localEngine.isAvailable()) {
-            localEngine
-        } else {
-            SystemSpeechToTextEngine(context)
-        }
-    }
+    private val engine: SpeechToTextEngine = customEngine ?: SystemSpeechToTextEngine(context, languageManager)
 
     val state: StateFlow<VoiceInputState> = engine.state
     val rmsDb: StateFlow<Float> = engine.rmsDb
@@ -44,17 +37,22 @@ class VoiceInputManager(
 
     companion object {
         fun isVoiceRecognitionAvailable(context: Context): Boolean {
-            val speechModelDir = File(context.filesDir, "speech_models/default")
-            val localEngine = LocalModelSpeechToTextEngine(context, speechModelDir)
-            return localEngine.isAvailable() || SystemSpeechToTextEngine(context).isAvailable()
+            return SpeechRecognizer.isRecognitionAvailable(context)
         }
     }
 
     fun startListening(
-        locale: Locale = Locale.getDefault(),
+        locale: Locale? = null,
         onResult: (String) -> Unit
     ) {
-        engine.startListening(locale, onResult)
+        val targetLocale = locale ?: languageManager.getRecognitionLocale()
+
+        if (!languageManager.isRecognitionAvailable()) {
+            engine.startListening(targetLocale, onResult)
+            return
+        }
+
+        engine.startListening(targetLocale, onResult)
     }
 
     fun stopListening() {
