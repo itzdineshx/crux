@@ -34,6 +34,7 @@ class VoiceInputManager(
     val state: StateFlow<VoiceInputState> = engine.state
     val rmsDb: StateFlow<Float> = engine.rmsDb
     val partialText: StateFlow<String> = engine.partialText
+    val isUsingOnlineFallback: StateFlow<Boolean> = engine.isUsingOnlineFallback
 
     companion object {
         fun isVoiceRecognitionAvailable(context: Context): Boolean {

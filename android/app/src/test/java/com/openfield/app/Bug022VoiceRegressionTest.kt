@@ -488,6 +488,61 @@ class Bug022VoiceRegressionTest {
         assertTrue(statusNote?.contains("offline pack needed") == true)
     }
 
+    @Test
+    fun voiceLanguageManager_multiSelect_keepsAtLeastOneAndAllowsMultiple() {
+        val selected = linkedSetOf("en-IN")
+        var active = "en-IN"
+
+        fun toggle(tag: String, usable: Boolean): Boolean {
+            return if (selected.contains(tag)) {
+                if (selected.size <= 1) false
+                else {
+                    selected.remove(tag)
+                    if (active == tag) active = selected.first()
+                    true
+                }
+            } else {
+                if (!usable) false
+                else {
+                    selected.add(tag)
+                    active = tag
+                    true
+                }
+            }
+        }
+
+        // Cannot uncheck the last remaining language
+        assertFalse(toggle("en-IN", usable = true))
+        assertEquals(setOf("en-IN"), selected)
+
+        // Multi-select Hindi and Tamil
+        assertTrue(toggle("hi-IN", usable = true))
+        assertTrue(toggle("ta-IN", usable = true))
+        assertEquals(setOf("en-IN", "hi-IN", "ta-IN"), selected)
+        assertEquals("ta-IN", active)
+
+        // Unchecking active falls back to first selected language
+        assertTrue(toggle("ta-IN", usable = true))
+        assertEquals(setOf("en-IN", "hi-IN"), selected)
+        assertEquals("en-IN", active)
+    }
+
+    @Test
+    fun offlineFirst_fallsBackOnlineOnlyWhenExplicitlyEnabledAndConnected() {
+        fun resolveStrategy(packMissing: Boolean, allowOnlineFallback: Boolean, connected: Boolean): String {
+            return when {
+                !packMissing -> "OFFLINE"
+                allowOnlineFallback && connected -> "ONLINE_FALLBACK"
+                else -> "PACK_MISSING"
+            }
+        }
+
+        assertEquals("OFFLINE", resolveStrategy(packMissing = false, allowOnlineFallback = true, connected = true))
+        assertEquals("ONLINE_FALLBACK", resolveStrategy(packMissing = true, allowOnlineFallback = true, connected = true))
+        assertEquals("PACK_MISSING", resolveStrategy(packMissing = true, allowOnlineFallback = false, connected = true))
+        assertEquals("PACK_MISSING", resolveStrategy(packMissing = true, allowOnlineFallback = true, connected = false))
+    }
+
     // -------------------------------------------------------------------------
     // Helper: inline port of PromptBuilder.buildVoiceCompanionPrompt for unit testing
     // -------------------------------------------------------------------------

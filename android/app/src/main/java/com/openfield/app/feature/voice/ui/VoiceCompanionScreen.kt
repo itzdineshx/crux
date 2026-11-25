@@ -92,6 +92,7 @@ fun VoiceCompanionScreen(
     val isMuted by voiceCallManager.isMuted.collectAsState()
     val isSpeakerphoneOn by voiceCallManager.isSpeakerphoneOn.collectAsState()
     val statusNote by voiceCallManager.statusNote.collectAsState()
+    val isUsingOnlineFallback by voiceCallManager.isUsingOnlineFallback.collectAsState()
 
     var showTranscriptSheet by remember { mutableStateOf(false) }
     var showTopMenu by remember { mutableStateOf(false) }
@@ -112,6 +113,7 @@ fun VoiceCompanionScreen(
 
     val voiceLanguageManager = voiceCallManager.voiceInputManager.languageManager
     val selectedVoiceLang by voiceLanguageManager.selectedLanguage.collectAsState()
+    val selectedVoiceTags by voiceLanguageManager.selectedLanguageTags.collectAsState()
 
     // Start call automatically once microphone permission is ready
     LaunchedEffect(hasAudioPermission) {
@@ -247,7 +249,11 @@ fun VoiceCompanionScreen(
                         )
                     }
                     Text(
-                        text = if (callState is VoiceCallState.Paused) "Paused • $formattedDuration" else "Offline • $formattedDuration",
+                        text = when {
+                            callState is VoiceCallState.Paused -> "Paused • $formattedDuration"
+                            isUsingOnlineFallback -> "Online Voice (${selectedVoiceLang.displayName}) • $formattedDuration"
+                            else -> "Offline (${selectedVoiceLang.displayName}) • $formattedDuration"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = textSecondary
                     )
@@ -584,6 +590,24 @@ fun VoiceCompanionScreen(
                             }
                         }
                     )
+                }
+
+                // Multi-language quick switcher when user selected multiple languages in Settings
+                if (selectedVoiceTags.size > 1) {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    ) {
+                        items(selectedVoiceTags.toList()) { tag ->
+                            val lang = VoiceLanguageManager.findByTag(tag)
+                            val active = lang.tag == selectedVoiceLang.tag
+                            FilterChip(
+                                selected = active,
+                                onClick = { voiceCallManager.switchLanguage(lang.tag) },
+                                label = { Text(lang.displayName, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
                 }
 
                 // Live Floating Subtitle / Transcript Bubble

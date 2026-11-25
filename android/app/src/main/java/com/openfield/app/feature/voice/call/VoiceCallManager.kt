@@ -46,6 +46,16 @@ class VoiceCallManager(
     private val _statusNote = MutableStateFlow<String?>(null)
     val statusNote: StateFlow<String?> = _statusNote.asStateFlow()
 
+    val isUsingOnlineFallback: StateFlow<Boolean> = voiceInputManager.isUsingOnlineFallback
+
+    fun switchLanguage(languageTag: String) {
+        if (voiceInputManager.languageManager.setActiveLanguage(languageTag)) {
+            if (_callState.value is VoiceCallState.Listening && !_isMuted.value) {
+                transitionToListening()
+            }
+        }
+    }
+
     private var timerJob: Job? = null
     private var generationJob: Job? = null
     private var inputObserverJob: Job? = null

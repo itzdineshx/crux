@@ -24,6 +24,7 @@ interface SpeechToTextEngine {
     val state: StateFlow<VoiceInputState>
     val rmsDb: StateFlow<Float>
     val partialText: StateFlow<String>
+    val isUsingOnlineFallback: StateFlow<Boolean>
     fun isAvailable(): Boolean
     fun startListening(locale: Locale = Locale.getDefault(), onResult: (String) -> Unit)
     fun stopListening()
@@ -32,12 +33,13 @@ interface SpeechToTextEngine {
 }
 
 /**
- * Android system speech-to-text adapter with strictly offline-only execution.
+ * Android system speech-to-text adapter (offline-first).
  * - Always uses SpeechRecognizer.createSpeechRecognizer(context).
- * - Every recognition intent enforces android.speech.extra.PREFER_OFFLINE = true.
- * - Zero online fallbacks (no network transmission of user speech).
- * - 3-second watchdog to catch silent service failures.
- * - Error 12/13 gracefully transitions to VoiceInputState.PackMissing.
+ * - Always prefers on-device offline recognition (`EXTRA_PREFER_OFFLINE = true`) first.
+ * - For English, tries available offline English variants before reporting missing.
+ * - When `VoiceLanguageManager.allowOnlineFallback` is enabled and no offline pack exists on
+ *   the device (e.g., pending English or languages without an offline pack like Tamil), falls
+ *   back transparently to standard Android speech recognition (surfaced via `isUsingOnlineFallback`).
  */
 class SystemSpeechToTextEngine(
     private val context: Context,
@@ -56,15 +58,21 @@ class SystemSpeechToTextEngine(
     private val _partialText = MutableStateFlow("")
     override val partialText: StateFlow<String> = _partialText.asStateFlow()
 
+    private val _isUsingOnlineFallback = MutableStateFlow(false)
+    override val isUsingOnlineFallback: StateFlow<Boolean> = _isUsingOnlineFallback.asStateFlow()
+
     private var onTextCallback: ((String) -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var accumulatedSpeech = ""
     private var isListeningSessionActive = false
     private var currentLocale: Locale = Locale.getDefault()
+    private var requestedLocale: Locale = Locale.getDefault()
     private var requestedTag: String = "en-IN"
     private var workingEnglishTag: String? = null
     private val triedEnglishTags = mutableSetOf<String>()
+    private var hasTriedOnlineFallback = false
+    private var currentPreferOffline = true
     private var hasRetriedBusy = false
 
     companion object {
@@ -177,7 +185,7 @@ class SystemSpeechToTextEngine(
     // Intent construction — STRICTLY OFFLINE ONLY
     // -----------------------------------------------------------------
 
-    fun createRecognizerIntent(locale: Locale): Intent {
+    fun createRecognizerIntent(locale: Locale, preferOffline: Boolean = true): Intent {
         val languageTag = locale.toLanguageTag()
         return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -188,8 +196,7 @@ class SystemSpeechToTextEngine(
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-            // MANDATORY: Never run without prefer offline!
-            putExtra("android.speech.extra.PREFER_OFFLINE", true)
+            putExtra("android.speech.extra.PREFER_OFFLINE", preferOffline)
         }
     }
 
@@ -208,11 +215,23 @@ class SystemSpeechToTextEngine(
         accumulatedSpeech = ""
         isListeningSessionActive = true
         hasRetriedBusy = false
+        hasTriedOnlineFallback = false
         onTextCallback = onResult
+        requestedLocale = locale
         requestedTag = locale.toLanguageTag()
         triedEnglishTags.clear()
 
-        val initialLocale = if (locale.language.equals("en", ignoreCase = true) && workingEnglishTag != null) {
+        val canUseOnlineFallback = languageManager?.allowOnlineFallback?.value == true &&
+            languageManager.getNetworkState() != com.openfield.app.feature.voice.VoiceNetworkState.DISCONNECTED
+        val knownStatus = languageManager?.getStatus(VoiceLanguageManager.findByTag(requestedTag).tag)
+
+        // If device has no offline pack at all for this language (Unsupported) and online fallback is enabled,
+        // skip the guaranteed error-13 offline probe and start directly in standard mode.
+        val startPreferOffline = !(canUseOnlineFallback && knownStatus is com.openfield.app.feature.voice.VoiceLanguageStatus.Unsupported)
+        currentPreferOffline = startPreferOffline
+        _isUsingOnlineFallback.value = !startPreferOffline
+
+        val initialLocale = if (startPreferOffline && locale.language.equals("en", ignoreCase = true) && workingEnglishTag != null) {
             Locale.forLanguageTag(workingEnglishTag!!)
         } else {
             locale
@@ -222,14 +241,14 @@ class SystemSpeechToTextEngine(
             triedEnglishTags.add(initialLocale.toLanguageTag())
         }
 
-        Log.i(tag, "startListening: requested=$requestedTag active=${initialLocale.toLanguageTag()} offlineOnly=true")
+        Log.i(tag, "startListening: requested=$requestedTag active=${initialLocale.toLanguageTag()} preferOffline=$startPreferOffline")
 
         mainHandler.post {
             if (!isListeningSessionActive) return@post
             try {
                 val recognizer = recreateRecognizer()
                 recognizer.setRecognitionListener(buildListener(initialLocale))
-                val intent = createRecognizerIntent(initialLocale)
+                val intent = createRecognizerIntent(initialLocale, preferOffline = startPreferOffline)
                 recognizer.startListening(intent)
                 _state.value = VoiceInputState.Listening
                 scheduleWatchdog()
@@ -288,12 +307,7 @@ class SystemSpeechToTextEngine(
         override fun onReadyForSpeech(params: Bundle?) {
             cancelWatchdog()
             val activeTag = locale.toLanguageTag()
-            Log.i(tag, "onReadyForSpeech: locale=$activeTag")
-            if (locale.language.equals("en", ignoreCase = true)) {
-                workingEnglishTag = activeTag
-                languageManager?.recordWorkingEnglishTag(activeTag)
-            }
-            languageManager?.recordRuntimeObservation(requestedTag, isInstalled = true)
+            Log.i(tag, "onReadyForSpeech: locale=$activeTag preferOffline=$currentPreferOffline")
             _state.value = VoiceInputState.Listening
             if (accumulatedSpeech.isBlank()) _partialText.value = ""
             _rmsDb.value = 0f
@@ -301,6 +315,14 @@ class SystemSpeechToTextEngine(
 
         override fun onBeginningOfSpeech() {
             cancelWatchdog()
+            if (currentPreferOffline) {
+                val activeTag = locale.toLanguageTag()
+                if (locale.language.equals("en", ignoreCase = true)) {
+                    workingEnglishTag = activeTag
+                    languageManager?.recordWorkingEnglishTag(activeTag)
+                }
+                languageManager?.recordRuntimeObservation(requestedTag, isInstalled = true)
+            }
             _state.value = VoiceInputState.Listening
             cancelCommitTimer()
         }
@@ -331,10 +353,8 @@ class SystemSpeechToTextEngine(
             }
 
             // Error 12 (ERROR_LANGUAGE_NOT_SUPPORTED) or 13 (ERROR_LANGUAGE_UNAVAILABLE)
-            // For English, try other preinstalled offline English variants (e.g. en-US / en-GB / en)
-            // before concluding the offline pack is missing. Still strictly PREFER_OFFLINE = true.
             if (error == 12 || error == 13) {
-                if (locale.language.equals("en", ignoreCase = true)) {
+                if (currentPreferOffline && locale.language.equals("en", ignoreCase = true)) {
                     val nextCandidate = ENGLISH_FALLBACK_TAGS.firstOrNull { candidate ->
                         triedEnglishTags.none { it.equals(candidate, ignoreCase = true) }
                     }
@@ -348,7 +368,7 @@ class SystemSpeechToTextEngine(
                             try {
                                 val recognizer = recreateRecognizer()
                                 recognizer.setRecognitionListener(buildListener(nextLocale))
-                                recognizer.startListening(createRecognizerIntent(nextLocale))
+                                recognizer.startListening(createRecognizerIntent(nextLocale, preferOffline = true))
                                 scheduleWatchdog()
                             } catch (e: Exception) {
                                 Log.e(tag, "Fallback offline locale $nextCandidate failed", e)
@@ -359,9 +379,41 @@ class SystemSpeechToTextEngine(
                         return
                     }
                     workingEnglishTag = null
+                    languageManager?.clearWorkingEnglishTag()
                 }
 
-                languageManager?.recordRuntimeObservation(requestedTag, isInstalled = false)
+                if (currentPreferOffline) {
+                    languageManager?.recordRuntimeObservation(requestedTag, isInstalled = false)
+                }
+
+                val canFallbackOnline = currentPreferOffline &&
+                    !hasTriedOnlineFallback &&
+                    languageManager?.allowOnlineFallback?.value == true &&
+                    languageManager.getNetworkState() != com.openfield.app.feature.voice.VoiceNetworkState.DISCONNECTED
+
+                if (canFallbackOnline && isListeningSessionActive) {
+                    hasTriedOnlineFallback = true
+                    currentPreferOffline = false
+                    _isUsingOnlineFallback.value = true
+                    val onlineLocale = requestedLocale
+                    currentLocale = onlineLocale
+                    Log.i(tag, "Offline pack unavailable for $requestedTag — switching to standard recognition (online fallback enabled)")
+                    mainHandler.post {
+                        if (!isListeningSessionActive) return@post
+                        try {
+                            val recognizer = recreateRecognizer()
+                            recognizer.setRecognitionListener(buildListener(onlineLocale))
+                            recognizer.startListening(createRecognizerIntent(onlineLocale, preferOffline = false))
+                            scheduleWatchdog()
+                        } catch (e: Exception) {
+                            Log.e(tag, "Online fallback recognition start failed", e)
+                            isListeningSessionActive = false
+                            _state.value = VoiceInputState.Error(e.message ?: "Speech recognition error")
+                        }
+                    }
+                    return
+                }
+
                 val voiceLang = VoiceLanguageManager.findByTag(requestedTag)
                 isListeningSessionActive = false
                 destroyRecognizer()
@@ -378,7 +430,7 @@ class SystemSpeechToTextEngine(
                         try {
                             val recognizer = recreateRecognizer()
                             recognizer.setRecognitionListener(buildListener(locale))
-                            recognizer.startListening(createRecognizerIntent(locale))
+                            recognizer.startListening(createRecognizerIntent(locale, preferOffline = currentPreferOffline))
                             scheduleWatchdog()
                         } catch (e: Exception) {
                             _state.value = VoiceInputState.Error("Speech recognition is busy. Please try again.")
@@ -397,7 +449,7 @@ class SystemSpeechToTextEngine(
                         try {
                             val recognizer = recreateRecognizer()
                             recognizer.setRecognitionListener(buildListener(locale))
-                            recognizer.startListening(createRecognizerIntent(locale))
+                            recognizer.startListening(createRecognizerIntent(locale, preferOffline = currentPreferOffline))
                             scheduleWatchdog()
                         } catch (e: Exception) {
                             _state.value = VoiceInputState.Error("Speech service is busy. Please try again.")

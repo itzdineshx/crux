@@ -27,7 +27,8 @@ import java.util.concurrent.Executor
 data class VoiceLanguage(
     val tag: String,
     val displayName: String,
-    val isDefault: Boolean = false
+    val isDefault: Boolean = false,
+    val isPrimary: Boolean = false
 )
 
 sealed interface VoiceLanguageStatus {
@@ -306,14 +307,28 @@ class VoiceLanguageManager(
 
     companion object {
         const val PREF_VOICE_LANGUAGE = "pref_voice_language"
+        const val PREF_VOICE_LANGUAGES_SET = "pref_voice_languages_set"
+        const val PREF_VOICE_ONLINE_FALLBACK = "pref_voice_online_fallback"
         const val PREF_STATUS_PREFIX = "pref_voice_pack_status_"
         const val PREF_WORKING_ENGLISH_TAG = "pref_working_english_tag"
         const val DEFAULT_LANGUAGE_TAG = "en-IN"
 
         val LANGUAGES = listOf(
-            VoiceLanguage("en-IN", "English (India)", isDefault = true),
-            VoiceLanguage("hi-IN", "Hindi"),
-            VoiceLanguage("ta-IN", "Tamil")
+            VoiceLanguage("en-IN", "English (India)", isDefault = true, isPrimary = true),
+            VoiceLanguage("en-US", "English (US)", isPrimary = true),
+            VoiceLanguage("hi-IN", "Hindi", isPrimary = true),
+            VoiceLanguage("ta-IN", "Tamil", isPrimary = true),
+            VoiceLanguage("te-IN", "Telugu"),
+            VoiceLanguage("kn-IN", "Kannada"),
+            VoiceLanguage("ml-IN", "Malayalam"),
+            VoiceLanguage("bn-IN", "Bengali"),
+            VoiceLanguage("mr-IN", "Marathi"),
+            VoiceLanguage("gu-IN", "Gujarati"),
+            VoiceLanguage("es-ES", "Spanish"),
+            VoiceLanguage("fr-FR", "French"),
+            VoiceLanguage("de-DE", "German"),
+            VoiceLanguage("ja-JP", "Japanese"),
+            VoiceLanguage("ko-KR", "Korean")
         )
 
         fun findByTag(tag: String): VoiceLanguage {
@@ -327,8 +342,37 @@ class VoiceLanguageManager(
 
     private var autoPreparedEnglish = false
 
+    @Volatile
+    private var isCheckingSupport = false
+
+    private val _allowOnlineFallback = MutableStateFlow(
+        sharedPreferences.getBoolean(PREF_VOICE_ONLINE_FALLBACK, true)
+    )
+    val allowOnlineFallback: StateFlow<Boolean> = _allowOnlineFallback.asStateFlow()
+
+    private val initialSelectedTags: Set<String> = run {
+        val savedSet = sharedPreferences.getStringSet(PREF_VOICE_LANGUAGES_SET, null)
+            ?.map { findByTag(it).tag }
+            ?.toSet()
+        if (!savedSet.isNullOrEmpty()) {
+            savedSet
+        } else {
+            val legacy = sharedPreferences.getString(PREF_VOICE_LANGUAGE, DEFAULT_LANGUAGE_TAG) ?: DEFAULT_LANGUAGE_TAG
+            setOf(findByTag(legacy).tag)
+        }
+    }
+
+    private val _selectedLanguageTags = MutableStateFlow(initialSelectedTags)
+    val selectedLanguageTags: StateFlow<Set<String>> = _selectedLanguageTags.asStateFlow()
+
     private val _selectedLanguage = MutableStateFlow(
-        findByTag(sharedPreferences.getString(PREF_VOICE_LANGUAGE, DEFAULT_LANGUAGE_TAG) ?: DEFAULT_LANGUAGE_TAG)
+        run {
+            val savedActive = findByTag(
+                sharedPreferences.getString(PREF_VOICE_LANGUAGE, DEFAULT_LANGUAGE_TAG) ?: DEFAULT_LANGUAGE_TAG
+            )
+            if (initialSelectedTags.contains(savedActive.tag)) savedActive
+            else findByTag(initialSelectedTags.first())
+        }
     )
     val selectedLanguage: StateFlow<VoiceLanguage> = _selectedLanguage.asStateFlow()
 
@@ -364,12 +408,63 @@ class VoiceLanguageManager(
         return getStatus(languageTag) is VoiceLanguageStatus.Installed
     }
 
+    fun isLanguageUsable(languageTag: String): Boolean {
+        return isLanguageInstalled(languageTag) || _allowOnlineFallback.value
+    }
+
+    fun setAllowOnlineFallback(enabled: Boolean) {
+        _allowOnlineFallback.value = enabled
+        sharedPreferences.edit().putBoolean(PREF_VOICE_ONLINE_FALLBACK, enabled).apply()
+    }
+
+    fun setActiveLanguage(languageTag: String): Boolean {
+        val target = findByTag(languageTag)
+        if (!isLanguageUsable(target.tag)) return false
+        val updatedSet = _selectedLanguageTags.value.toMutableSet().apply { add(target.tag) }
+        _selectedLanguageTags.value = updatedSet
+        _selectedLanguage.value = target
+        sharedPreferences.edit()
+            .putStringSet(PREF_VOICE_LANGUAGES_SET, updatedSet)
+            .putString(PREF_VOICE_LANGUAGE, target.tag)
+            .apply()
+        return true
+    }
+
+    fun toggleLanguageSelection(languageTag: String): Boolean {
+        val target = findByTag(languageTag)
+        val currentSet = _selectedLanguageTags.value.toMutableSet()
+        if (currentSet.contains(target.tag)) {
+            if (currentSet.size <= 1) return false // Always keep at least 1 language selected
+            currentSet.remove(target.tag)
+            _selectedLanguageTags.value = currentSet
+            val nextActive = if (_selectedLanguage.value.tag == target.tag) {
+                findByTag(currentSet.first())
+            } else {
+                _selectedLanguage.value
+            }
+            _selectedLanguage.value = nextActive
+            sharedPreferences.edit()
+                .putStringSet(PREF_VOICE_LANGUAGES_SET, currentSet)
+                .putString(PREF_VOICE_LANGUAGE, nextActive.tag)
+                .apply()
+            return true
+        } else {
+            if (!isLanguageUsable(target.tag)) return false
+            currentSet.add(target.tag)
+            _selectedLanguageTags.value = currentSet
+            _selectedLanguage.value = target
+            sharedPreferences.edit()
+                .putStringSet(PREF_VOICE_LANGUAGES_SET, currentSet)
+                .putString(PREF_VOICE_LANGUAGE, target.tag)
+                .apply()
+            return true
+        }
+    }
+
     fun selectLanguage(languageTag: String): Boolean {
         val target = findByTag(languageTag)
-        if (isLanguageInstalled(target.tag)) {
-            _selectedLanguage.value = target
-            sharedPreferences.edit().putString(PREF_VOICE_LANGUAGE, target.tag).apply()
-            return true
+        if (isLanguageUsable(target.tag)) {
+            return setActiveLanguage(target.tag)
         }
         return false
     }
@@ -385,14 +480,19 @@ class VoiceLanguageManager(
     }
 
     fun recordWorkingEnglishTag(tag: String) {
-        if (tag.startsWith("en", ignoreCase = true)) {
+        if (tag.startsWith("en", ignoreCase = true) && tag.contains("-")) {
             resolvedEnglishTag = tag
             sharedPreferences.edit().putString(PREF_WORKING_ENGLISH_TAG, tag).apply()
         }
     }
 
+    fun clearWorkingEnglishTag() {
+        resolvedEnglishTag = null
+        sharedPreferences.edit().remove(PREF_WORKING_ENGLISH_TAG).apply()
+    }
+
     fun getRecognitionLocale(language: VoiceLanguage = _selectedLanguage.value): java.util.Locale {
-        val effectiveTag = if (language.tag.startsWith("en", ignoreCase = true)) {
+        val effectiveTag = if (language.tag.startsWith("en", ignoreCase = true) && isLanguageInstalled(language.tag)) {
             resolvedEnglishTag ?: language.tag
         } else {
             language.tag
@@ -450,8 +550,11 @@ class VoiceLanguageManager(
     }
 
     fun refreshAllLanguageStatuses() {
+        if (isCheckingSupport) return
+        isCheckingSupport = true
         supportProvider.checkAllSupport(
             onResult = { installedLangs, pendingLangs, supportedLangs ->
+                isCheckingSupport = false
                 val isUnmetered = getNetworkState() == VoiceNetworkState.UNMETERED
                 LANGUAGES.forEach { lang ->
                     val isInstalled = matchesLanguageList(lang.tag, installedLangs)
@@ -488,11 +591,12 @@ class VoiceLanguageManager(
             },
             onError = { err ->
                 if (err == 14) {
-                    // Binder/service temporarily busy at startup — retry single query cleanly after 300 ms
+                    // Binder/service temporarily busy at startup — retry single query cleanly after 350 ms
                     coroutineScope.launch {
-                        delay(300)
+                        delay(350)
                         supportProvider.checkAllSupport(
                             onResult = { installedLangs, pendingLangs, supportedLangs ->
+                                isCheckingSupport = false
                                 val isUnmetered = getNetworkState() == VoiceNetworkState.UNMETERED
                                 LANGUAGES.forEach { lang ->
                                     val isInstalled = matchesLanguageList(lang.tag, installedLangs)
@@ -514,11 +618,12 @@ class VoiceLanguageManager(
                                 }
                             },
                             onError = {
-                                LANGUAGES.forEach { checkLanguageStatus(it.tag) }
+                                isCheckingSupport = false
                             }
                         )
                     }
                 } else {
+                    isCheckingSupport = false
                     LANGUAGES.forEach { checkLanguageStatus(it.tag) }
                 }
             }
@@ -597,8 +702,16 @@ class VoiceLanguageManager(
                 stopPolling()
             },
             onScheduled = {
-                updateStatus(languageTag, VoiceLanguageStatus.Downloading(null, isWaitingForWifi = false))
-                startPollingStatus(languageTag)
+                val isUnmetered = getNetworkState() == VoiceNetworkState.UNMETERED
+                if (!isUnmetered) {
+                    // Google's speech download manager enforces Wi-Fi for scheduled packs; do not spin forever on mobile data.
+                    activeDownloads.remove(languageTag)
+                    updateStatus(languageTag, VoiceLanguageStatus.Downloading(null, isWaitingForWifi = true))
+                    stopPolling()
+                } else {
+                    updateStatus(languageTag, VoiceLanguageStatus.Downloading(null, isWaitingForWifi = false))
+                    startPollingStatus(languageTag)
+                }
             },
             onError = { err ->
                 activeDownloads.remove(languageTag)
@@ -618,15 +731,23 @@ class VoiceLanguageManager(
         stopPolling()
         pollingJob = coroutineScope.launch {
             var elapsedMs = 0L
-            val pollIntervalMs = 3000L
-            val maxPollDurationMs = 180_000L // 3 minutes
+            val pollIntervalMs = 5000L
+            val maxPollDurationMs = 30_000L // Stop spinning after 30s if Google holds it in pending
 
             while (isActive && elapsedMs < maxPollDurationMs) {
                 delay(pollIntervalMs)
                 elapsedMs += pollIntervalMs
                 checkLanguageStatus(languageTag)
                 if (isLanguageInstalled(languageTag)) {
+                    activeDownloads.remove(languageTag)
                     break
+                }
+            }
+            if (isActive && !isLanguageInstalled(languageTag)) {
+                activeDownloads.remove(languageTag)
+                val current = getStatus(languageTag)
+                if (current is VoiceLanguageStatus.Downloading) {
+                    updateStatus(languageTag, VoiceLanguageStatus.Downloading(null, isWaitingForWifi = true))
                 }
             }
         }
