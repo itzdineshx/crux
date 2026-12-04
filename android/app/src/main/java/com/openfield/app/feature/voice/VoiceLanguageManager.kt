@@ -82,7 +82,8 @@ class DefaultSpeechRecognitionSupportProvider(
 
     private val tag = "VoiceLangProvider"
 
-    override fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
+    override fun isAvailable(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
     override fun checkAllSupport(
         onResult: (installed: List<String>, pending: List<String>, supported: List<String>) -> Unit,
@@ -95,10 +96,10 @@ class DefaultSpeechRecognitionSupportProvider(
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
-                val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, VoiceLanguageManager.DEFAULT_LANGUAGE_TAG)
-                    putExtra("android.speech.extra.PREFER_OFFLINE", true)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 }
 
                 recognizer.checkRecognitionSupport(
@@ -142,10 +143,10 @@ class DefaultSpeechRecognitionSupportProvider(
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
-                val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-                    putExtra("android.speech.extra.PREFER_OFFLINE", true)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 }
 
                 recognizer.checkRecognitionSupport(
@@ -221,10 +222,10 @@ class DefaultSpeechRecognitionSupportProvider(
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) { // API 34
             try {
-                val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-                    putExtra("android.speech.extra.PREFER_OFFLINE", true)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 }
 
                 recognizer.triggerModelDownload(
@@ -257,10 +258,10 @@ class DefaultSpeechRecognitionSupportProvider(
             }
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { // API 33
             try {
-                val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
-                    putExtra("android.speech.extra.PREFER_OFFLINE", true)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 }
                 recognizer.triggerModelDownload(intent)
                 onScheduled()
@@ -308,7 +309,7 @@ class VoiceLanguageManager(
     companion object {
         const val PREF_VOICE_LANGUAGE = "pref_voice_language"
         const val PREF_VOICE_LANGUAGES_SET = "pref_voice_languages_set"
-        const val PREF_VOICE_ONLINE_FALLBACK = "pref_voice_online_fallback"
+        const val PREF_VOICE_ONLINE_FALLBACK = "pref_voice_online_fallback_opt_in"
         const val PREF_STATUS_PREFIX = "pref_voice_pack_status_"
         const val PREF_WORKING_ENGLISH_TAG = "pref_working_english_tag"
         const val DEFAULT_LANGUAGE_TAG = "en-IN"
@@ -345,8 +346,33 @@ class VoiceLanguageManager(
     @Volatile
     private var isCheckingSupport = false
 
+    private val _offlineMode = MutableStateFlow(sharedPreferences.getBoolean("pref_offline_mode", true))
+    val offlineMode: StateFlow<Boolean> = _offlineMode.asStateFlow()
+
+    fun setOfflineMode(enabled: Boolean) {
+        _offlineMode.value = enabled
+        sharedPreferences.edit().putBoolean("pref_offline_mode", enabled).apply()
+    }
+
+    private val lastOfflineFailure = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    internal fun recordOfflineFailure(locale: java.util.Locale) {
+        lastOfflineFailure[locale.language] = android.os.SystemClock.elapsedRealtime()
+    }
+
+    internal fun shouldTryOnlineFirst(locale: java.util.Locale): Boolean {
+        val failedAt = lastOfflineFailure[locale.language] ?: return false
+        return android.os.SystemClock.elapsedRealtime() - failedAt < 120_000
+    }
+
+    internal fun clearOfflineFailure(locale: java.util.Locale) {
+        lastOfflineFailure.remove(locale.language)
+    }
+
+    fun canUseOnlineRecognition(): Boolean = !_offlineMode.value && _allowOnlineFallback.value
+
     private val _allowOnlineFallback = MutableStateFlow(
-        sharedPreferences.getBoolean(PREF_VOICE_ONLINE_FALLBACK, true)
+        sharedPreferences.getBoolean(PREF_VOICE_ONLINE_FALLBACK, false)
     )
     val allowOnlineFallback: StateFlow<Boolean> = _allowOnlineFallback.asStateFlow()
 
@@ -409,7 +435,7 @@ class VoiceLanguageManager(
     }
 
     fun isLanguageUsable(languageTag: String): Boolean {
-        return isLanguageInstalled(languageTag) || _allowOnlineFallback.value
+        return isLanguageInstalled(languageTag) || canUseOnlineRecognition()
     }
 
     fun setAllowOnlineFallback(enabled: Boolean) {

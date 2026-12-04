@@ -24,7 +24,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,12 +39,21 @@ import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.data.repository.OpenFieldRepository
 
 class VoiceInputHandle internal constructor(
-    private val isListeningState: State<Boolean>,
+    private val inputState: State<VoiceInputState>,
     val toggle: () -> Unit,
     val stop: () -> Unit,
     val cancel: () -> Unit
 ) {
-    val isListening: Boolean get() = isListeningState.value
+    val isListening: Boolean get() = when (inputState.value) {
+        VoiceInputState.Starting, VoiceInputState.Listening, VoiceInputState.Processing -> true
+        else -> false
+    }
+
+    val recordingHint: String get() = when (inputState.value) {
+        VoiceInputState.Starting -> "Starting microphone..."
+        VoiceInputState.Processing -> "Recognizing speech..."
+        else -> "Listening... (speak clearly)"
+    }
 }
 
 /**
@@ -54,7 +62,7 @@ class VoiceInputHandle internal constructor(
  * - Starts recognition immediately on tap if audio permission is granted.
  * - Informs the user cleanly via Toast if a language pack is missing or an error occurs.
  * - Appends recognized speech through [onText].
- * - 100% offline-only: audio never leaves the device.
+ * - On-device recognition by default, with separately opted-in online fallback.
  */
 @Composable
 fun rememberVoiceInput(onText: (String) -> Unit): VoiceInputHandle {
@@ -63,15 +71,23 @@ fun rememberVoiceInput(onText: (String) -> Unit): VoiceInputHandle {
     val languageManager = repository.voiceLanguageManager
     val manager = remember { VoiceInputManager(context, languageManager) }
 
-    val state by manager.state.collectAsState()
-    val listening = remember { derivedStateOf { state is VoiceInputState.Listening } }
+    val inputState = manager.state.collectAsState()
+    val state by inputState
     val latestOnText by rememberUpdatedState(onText)
 
     var showPermissionRationale by remember { mutableStateOf(false) }
     var showNoSpeechServiceDialog by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) {
-        onDispose { manager.release() }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, manager) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) manager.cancelListening()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            manager.release()
+        }
     }
 
     LaunchedEffect(state) {
@@ -135,7 +151,7 @@ fun rememberVoiceInput(onText: (String) -> Unit): VoiceInputHandle {
             },
             text = {
                 Text(
-                    text = "OpenField needs microphone access to convert your speech into text offline.\n\nYour audio never leaves this phone and is processed 100% locally.",
+                    text = "OpenField needs microphone access to turn speech into text. Recognition runs on your phone by default.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = OpenFieldSecondaryText
                 )
@@ -189,7 +205,7 @@ fun rememberVoiceInput(onText: (String) -> Unit): VoiceInputHandle {
             },
             text = {
                 Text(
-                    text = "OpenField requires Speech Services by Google to recognize speech offline. Please enable or install it from Google Play or system settings.",
+                    text = "Android did not provide a compatible speech recognition service. Check the installed speech service and offline language in Settings.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = OpenFieldSecondaryText
                 )
@@ -215,10 +231,12 @@ fun rememberVoiceInput(onText: (String) -> Unit): VoiceInputHandle {
 
     return remember {
         VoiceInputHandle(
-            isListeningState = listening,
+            inputState = inputState,
             toggle = {
                 if (manager.state.value is VoiceInputState.Listening) {
                     manager.stopListening()
+                } else if (manager.state.value is VoiceInputState.Starting || manager.state.value is VoiceInputState.Processing) {
+                    manager.cancelListening()
                 } else {
                     val hasPerm = ContextCompat.checkSelfPermission(
                         context,

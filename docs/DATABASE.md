@@ -11,7 +11,7 @@
 
 1. **Database Identity:** The database filename remains `openfield.db` for full backward compatibility across all updates.
 2. **Offline Local Persistence:** 100% on-device storage. No cloud database synchronization or telemetry logging.
-3. **Non-Destructive Migrations:** Room database builder is configured with `.fallbackToDestructiveMigration(dropAllTables = false)`. Every schema transition from Version 3 through Version 8 is supported via explicit, deterministic migration scripts (`MIGRATION_3_4`, `MIGRATION_4_5`, `MIGRATION_5_6`, `MIGRATION_6_7`, `MIGRATION_7_8`).
+3. **Non-destructive migrations.** Room uses explicit migrations from schema 3 through schema 9. Missing paths fail without resetting the database. Schema 9 adds persisted chat attempt outcomes.
 
 ---
 

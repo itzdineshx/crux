@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
  */
 object LocalMemoryExtractor {
 
-    private const val KEY_MEMORIES = "crux_durable_memories"
+    internal const val KEY_MEMORIES = "crux_durable_memories"
 
     /**
      * Extracts durable facts or preferences from a user prompt, if any are explicitly stated.

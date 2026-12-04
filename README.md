@@ -64,12 +64,12 @@ Whether you are:
 | Feature | ☁️ Cloud AI Assistants (ChatGPT, Claude, etc.) | 🌌 CRUX (100% On-Device) |
 |---|---|---|
 | **Internet Dependency** | ❌ Mandatory (Fails completely without connectivity) | ✅ **100% Offline (Works in airplane mode & remote areas)** |
-| **Privacy & Data Storage** | ❌ Prompts, images & documents sent to remote servers | ✅ **Local-Only (Stays in device app-private SQLite storage)** |
+| **Privacy & Data Storage** | ❌ Prompts, images & documents sent to remote servers | ✅ **Core AI processing and storage stay on the device** |
 | **Telemetry & Tracking** | ❌ Analytics, device fingerprints, and prompt logs | ✅ **Zero Telemetry (No trackers, no ads, no logging)** |
 | **Recurring Cost** | ❌ \$20/month subscriptions or per-token API fees | ✅ **100% Free & Open Source (Apache 2.0)** |
 | **Document Q&A (RAG)** | ❌ Uploads PDFs to third-party cloud servers | ✅ **Local SQLite FTS4 indexing & on-device citations** |
 | **Offline Knowledge Packs** | ❌ Not available | ✅ **Downloadable & Sideloadable domain bundles (.zip)** |
-| **Speed in Dead Zones** | ❌ Infinite loading spinner | ✅ **Deterministic, instant on-device generation** |
+| **Speed in Dead Zones** | ❌ Infinite loading spinner | ✅ **On-device generation after setup** |
 
 ---
 
@@ -288,7 +288,7 @@ This generates `.zip` bundles in `catalog/packs/` and updates `catalog/packs.jso
 - 🚫 **No Silent Uploads:** Zero transmission of user prompts, conversations, images, documents, or audio.
 - 🛡️ **Zip-Slip Protected:** Safe extraction rejecting relative path traversals (`..`) or absolute paths.
 - 🔐 **SHA-256 Verified:** Strict cryptographic integrity checking for all model artifacts and knowledge packs.
-- 🧹 **Factory Reset Guarantee:** Transparent **"Clear All CRUX Data"** setting that purges all SQLite databases and user files while preserving the downloaded model weights.
+- 🧹 **Factory Reset Guarantee:** Transparent **"Clear All CRUX Data"** setting that clears chats, imported document indexes, saved answers, tasks, drafts, and local memory while keeping the model and installed knowledge packs.
 
 ---
 

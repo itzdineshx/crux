@@ -9,7 +9,8 @@ data class Citation(
     val sourceTitle: String?,
     val pageNumber: Int?,
     val isValid: Boolean,
-    val reason: String? = null
+    val reason: String? = null,
+    val evidenceId: String? = null
 )
 
 data class CitationValidationResult(
@@ -31,6 +32,7 @@ data class CitationValidationResult(
             c.pageNumber?.let { item.put("page", it) }
             item.put("valid", c.isValid)
             c.reason?.let { item.put("reason", it) }
+            c.evidenceId?.let { item.put("evidenceId", it) }
             arr.put(item)
         }
         root.put("citations", arr)
@@ -58,7 +60,7 @@ data class CitationValidationResult(
                 val page = if (item.has("page")) item.getInt("page") else null
                 val valid = item.getBoolean("valid")
                 val reason = if (item.has("reason")) item.getString("reason") else null
-                list.add(Citation(raw, title, page, valid, reason))
+                list.add(Citation(raw, title, page, valid, reason, item.optString("evidenceId").ifBlank { null }))
             }
             return CitationValidationResult(list, validCount, invalidCount, hasHallucinations)
         }
@@ -82,6 +84,31 @@ data class CitationValidationResult(
  * Validates post-generation citations against actual evidence passages to prevent fabricated claims.
  */
 object CitationValidator {
+
+    private val evidenceMarker = Regex("""\[E([0-9]+)]""")
+
+    /** Resolve prompt-local evidence numbers to the exact passages provided to the model. */
+    fun validateEvidenceMarkers(
+        responseText: String,
+        evidence: List<KnowledgeEvidence>
+    ): CitationValidationResult {
+        val citations = evidenceMarker.findAll(responseText).map { match ->
+            val number = match.groupValues[1].toIntOrNull()
+            val passage = number?.takeIf { it in 1..evidence.size }?.let { evidence[it - 1] }
+            Citation(
+                match.value,
+                passage?.sourceTitle,
+                passage?.pageNumber,
+                passage != null,
+                if (passage == null) "Reference was not in the retrieved evidence" else null,
+                passage?.evidenceId
+            )
+        }.toList()
+        val valid = citations.count { it.isValid }
+        val invalid = citations.size - valid
+        return CitationValidationResult(citations, valid, invalid, invalid > 0 || citations.isEmpty())
+    }
+
 
     private val CITATION_REGEX = Regex("\\[(?:Source:\\s*)?([^\\]\\,]+?)(?:,\\s*Page\\s*(\\d+)|\\s*\\(Page\\s*(\\d+)\\))?\\]|\\(Page\\s*(\\d+)\\)", RegexOption.IGNORE_CASE)
 

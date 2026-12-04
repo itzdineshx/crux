@@ -1337,7 +1337,8 @@ def main():
             "checksum_sha256": sha256_hash,
             "provenance": pack["provenance"],
             "topics": pack["topics"],
-            "download_url": download_url
+            "download_url": download_url,
+            **({"distribution_status": "review"} if pack_id in {"first_aid", "wilderness_survival"} else {})
         })
 
     # 1. Write catalog/packs.json

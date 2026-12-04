@@ -46,6 +46,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +78,7 @@ fun HistoryScreen(
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
     val sessions by repository.sessions.collectAsState()
+    val scope = rememberCoroutineScope()
     var searchQuery by remember { mutableStateOf("") }
     var sessionToDeleteId by remember { mutableStateOf<String?>(null) }
     var sessionToRenameId by remember { mutableStateOf<String?>(null) }
@@ -108,8 +111,9 @@ fun HistoryScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    val newId = repository.createNewSession("New Chat")
-                    onNavigateToChat(newId)
+                    scope.launch {
+                        onNavigateToChat(repository.createNewSessionNow("New Chat"))
+                    }
                 },
                 containerColor = com.openfield.app.core.theme.LocalCruxPalette.current.primary,
                 contentColor = if (com.openfield.app.core.theme.LocalCruxPalette.current.isDark) com.openfield.app.core.theme.LocalCruxPalette.current.background else Color.White

@@ -9,6 +9,7 @@ import java.util.Locale
 
 sealed interface VoiceInputState {
     data object Idle : VoiceInputState
+    data object Starting : VoiceInputState
     data object Listening : VoiceInputState
     data object Processing : VoiceInputState
     data class Error(val message: String) : VoiceInputState
@@ -18,7 +19,7 @@ sealed interface VoiceInputState {
 
 /**
  * Manages explicit, user-triggered on-device speech recognition in OpenField.
- * Strictly offline-only:
+ * On-device by default with user-controlled online fallback:
  * - User-initiated recording only (zero background or always-listening loops).
  * - Immediate termination on silence, completion, or user cancellation.
  * - Transcript emitted for preview and editing before dispatch.
@@ -31,6 +32,7 @@ class VoiceInputManager(
 ) {
     private val engine: SpeechToTextEngine = customEngine ?: SystemSpeechToTextEngine(context, languageManager)
 
+    val detectedLanguageTag: String? get() = engine.detectedLanguageTag
     val state: StateFlow<VoiceInputState> = engine.state
     val rmsDb: StateFlow<Float> = engine.rmsDb
     val partialText: StateFlow<String> = engine.partialText
@@ -47,11 +49,6 @@ class VoiceInputManager(
         onResult: (String) -> Unit
     ) {
         val targetLocale = locale ?: languageManager.getRecognitionLocale()
-
-        if (!languageManager.isRecognitionAvailable()) {
-            engine.startListening(targetLocale, onResult)
-            return
-        }
 
         engine.startListening(targetLocale, onResult)
     }

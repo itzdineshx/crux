@@ -62,8 +62,8 @@ def test_list_packs_no_filter():
     response = client.get("/api/v1/packs")
     assert response.status_code == 200
     data = response.json()
-    assert data["total"] == 9
-    assert len(data["items"]) == 9
+    assert data["total"] == 7
+    assert len(data["items"]) == 7
     assert data["cursor"] == 0
     assert data["next_cursor"] is None
 
@@ -73,8 +73,7 @@ def test_list_packs_category_filter():
     response = client.get("/api/v1/packs?category=medical%20%26%20safety")
     assert response.status_code == 200
     data = response.json()
-    assert data["total"] == 1
-    assert data["items"][0]["pack_id"] == "first_aid"
+    assert data["total"] == 0
 
     # Unknown category returns 0 items
     response_unknown = client.get("/api/v1/packs?category=non_existent_category")
@@ -98,12 +97,12 @@ def test_list_packs_query_filter():
     # Search topics
     resp_topic = client.get("/api/v1/packs?query=tourniquets")
     assert resp_topic.status_code == 200
-    assert any(p["pack_id"] == "first_aid" for p in resp_topic.json()["items"])
+    assert resp_topic.json()["total"] == 0
 
     # Empty query returns all
     resp_empty = client.get("/api/v1/packs?query=")
     assert resp_empty.status_code == 200
-    assert resp_empty.json()["total"] == 9
+    assert resp_empty.json()["total"] == 7
 
     # Special characters sanitize without crashing
     resp_special = client.get("/api/v1/packs?query=%22%20*%20-%20(%20)%20AND%20OR")
@@ -117,7 +116,7 @@ def test_list_packs_pagination_boundaries():
     assert resp.status_code == 200
     data = resp.json()
     assert len(data["items"]) == 5
-    assert data["total"] == 9
+    assert data["total"] == 7
     assert data["cursor"] == 0
     assert data["next_cursor"] == 5
 
@@ -125,7 +124,7 @@ def test_list_packs_pagination_boundaries():
     resp_page2 = client.get("/api/v1/packs?cursor=5&limit=5")
     assert resp_page2.status_code == 200
     data2 = resp_page2.json()
-    assert len(data2["items"]) == 4
+    assert len(data2["items"]) == 2
     assert data2["next_cursor"] is None
 
     # Invalid cursor < 0
@@ -151,7 +150,7 @@ def test_list_packs_pagination_boundaries():
 
 def test_get_pack_by_id():
     known_ids = [
-        "first_aid", "field_electronics", "wilderness_survival",
+        "field_electronics",
         "dev_cheatsheets", "comp_tech", "devices_repairs",
         "learning", "programming", "languages"
     ]
@@ -161,6 +160,9 @@ def test_get_pack_by_id():
         data = resp.json()
         assert data["pack_id"] == pid
         assert data["id"] == pid
+
+    assert client.get("/api/v1/packs/first_aid").status_code == 404
+    assert client.get("/api/v1/packs/wilderness_survival").status_code == 404
 
     # 404 for unknown
     resp_404 = client.get("/api/v1/packs/non_existent_pack_id")
@@ -177,12 +179,14 @@ def test_get_pack_by_id():
 
 
 def test_download_url_endpoint():
-    resp = client.post("/v1/downloads/first_aid-1.1.0/url")
+    assert client.post("/v1/downloads/first_aid-1.1.0/url").status_code == 404
+    resp = client.post("/v1/downloads/programming-1.2.0/url")
     assert resp.status_code == 200
     data = resp.json()
     assert "download_url" in data
-    assert data["download_url"].endswith("first_aid-1.1.0.zip")
-    assert data["expires_in_seconds"] == 3600
+    assert data["download_url"].endswith("programming-1.2.0.zip")
+    assert "expires_in_seconds" not in data
+    assert client.post("/v1/downloads/unknown-99.0/url").status_code == 404
 
 
 if __name__ == "__main__":

@@ -206,7 +206,6 @@ class WritingController(
     }
 
     fun stopGeneration() {
-        if (_isGenerating.value) orchestrator.cancelGeneration()
         activeJob?.cancel()
     }
 

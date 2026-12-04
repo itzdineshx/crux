@@ -545,7 +545,12 @@ fun VoiceCompanionScreen(
                     Text(
                         text = when (callState) {
                             is VoiceCallState.Connecting -> "Connecting Voice Engine..."
-                            is VoiceCallState.Listening -> if (statusNote != null) "Voice Notice" else "Listening to you..."
+                            is VoiceCallState.Listening -> when (statusNote) {
+                                "Starting the microphone..." -> "Starting microphone..."
+                                "Finishing speech recognition..." -> "Processing speech..."
+                                null -> "Listening to you..."
+                                else -> "Voice Notice"
+                            }
                             is VoiceCallState.Thinking -> "CRUX is thinking..."
                             is VoiceCallState.Speaking -> "CRUX is speaking"
                             is VoiceCallState.Paused -> "Call on hold"
@@ -581,7 +586,7 @@ fun VoiceCompanionScreen(
                         size = 250.dp,
                         darkTheme = isDark,
                         onClick = {
-                            if (callState is VoiceCallState.Speaking) {
+                            if (callState is VoiceCallState.Speaking || callState is VoiceCallState.Thinking) {
                                 performSubtleHapticTick(context)
                                 voiceCallManager.interrupt()
                             } else if (statusNote != null) {
@@ -629,7 +634,7 @@ fun VoiceCompanionScreen(
                             if (state.spokenSentence.isNotBlank()) state.spokenSentence else state.fullResponse
                         }
                         is VoiceCallState.Paused -> "Conversation paused. Tap play to resume."
-                        is VoiceCallState.Connecting -> "Warming up on-device speech & language models..."
+                        is VoiceCallState.Connecting -> "Starting the microphone..."
                         is VoiceCallState.Ended -> "Call concluded."
                     }
 

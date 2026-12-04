@@ -120,7 +120,7 @@ class RoomDeviceMigrationTest {
     }
 
     @Test
-    fun testMigrations_stepByStep_from3To8_onDevice() {
+    fun testMigrations_stepByStep_from3To9_onDevice() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val dbFile = context.getDatabasePath(testDbName)
         dbFile.parentFile?.mkdirs()
@@ -171,12 +171,13 @@ class RoomDeviceMigrationTest {
                 OpenFieldDatabase.MIGRATION_4_5,
                 OpenFieldDatabase.MIGRATION_5_6,
                 OpenFieldDatabase.MIGRATION_6_7,
-                OpenFieldDatabase.MIGRATION_7_8
+                OpenFieldDatabase.MIGRATION_7_8,
+                OpenFieldDatabase.MIGRATION_8_9
             )
             .build()
 
         val openHelper = roomDb.openHelper.writableDatabase
-        assertEquals(8, openHelper.version)
+        assertEquals(9, openHelper.version)
 
         // 3. Verify seeded data survived all migrations intact
         val cursor = openHelper.query("SELECT title, isPinned FROM chat_sessions WHERE id = 'sess_mig_01'")
@@ -210,7 +211,7 @@ class RoomDeviceMigrationTest {
     }
 
     @Test
-    fun testMigrations_jumpFrom3To8_inOneGo_onDevice() {
+    fun testMigrations_jumpFrom3To9_inOneGo_onDevice() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val dbFile = context.getDatabasePath(testDbName)
         dbFile.parentFile?.mkdirs()
@@ -235,12 +236,13 @@ class RoomDeviceMigrationTest {
                 OpenFieldDatabase.MIGRATION_4_5,
                 OpenFieldDatabase.MIGRATION_5_6,
                 OpenFieldDatabase.MIGRATION_6_7,
-                OpenFieldDatabase.MIGRATION_7_8
+                OpenFieldDatabase.MIGRATION_7_8,
+                OpenFieldDatabase.MIGRATION_8_9
             )
             .build()
 
         val openHelper = roomDb.openHelper.writableDatabase
-        assertEquals(8, openHelper.version)
+        assertEquals(9, openHelper.version)
 
         val cursor = openHelper.query("SELECT title FROM chat_sessions WHERE id = 'jump_sess_01'")
         assertTrue(cursor.moveToFirst())

@@ -68,6 +68,10 @@ class PdfTextExtractor(private val context: Context) {
                 } catch (ignored: Exception) {}
             }
 
+            if (sizeBytes > 32L * 1024 * 1024) {
+                return@withContext Result.failure(IllegalArgumentException("The document exceeds the 32 MB import limit."))
+            }
+
             // Reject 0-byte or completely empty files gracefully
             val isEmpty = if (sizeBytes == 0L) {
                 try {
@@ -188,7 +192,18 @@ class PdfTextExtractor(private val context: Context) {
             ?: return Result.failure(IllegalStateException("Unable to open stream for $uri"))
 
         return inputStream.use { stream ->
-            val text = stream.bufferedReader().readText().trim()
+            val reader = stream.bufferedReader()
+            val buffer = CharArray(8192)
+            val contents = StringBuilder()
+            while (true) {
+                val count = reader.read(buffer)
+                if (count < 0) break
+                require(contents.length + count <= 4 * 1024 * 1024) {
+                    "The text document exceeds the 4 million character limit."
+                }
+                contents.append(buffer, 0, count)
+            }
+            val text = contents.toString().trim()
             val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
             if (text.isBlank() || words == 0) {
                 return Result.failure(IllegalArgumentException("Document contains no readable text."))

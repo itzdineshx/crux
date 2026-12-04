@@ -293,7 +293,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     icon = Icons.Default.WifiOff,
                     title = "Offline Mode",
-                    subtitle = "100% on-device execution",
+                    subtitle = "Require on-device speech recognition. AI generation always runs locally.",
                     checked = settings.offlineMode,
                     onCheckedChange = { repository.updateOfflineMode(it) }
                 )
@@ -468,7 +468,8 @@ fun SettingsScreen(
                 val voiceLanguageManager = repository.voiceLanguageManager
                 val selectedVoiceLang by voiceLanguageManager.selectedLanguage.collectAsState()
                 val selectedVoiceTags by voiceLanguageManager.selectedLanguageTags.collectAsState()
-                val allowOnlineFallback by voiceLanguageManager.allowOnlineFallback.collectAsState()
+                val onlineSpeechOptIn by voiceLanguageManager.allowOnlineFallback.collectAsState()
+                val allowOnlineFallback = onlineSpeechOptIn && !settings.offlineMode
                 val langStatuses by voiceLanguageManager.languageStatuses.collectAsState()
                 var showMoreVoiceLanguages by remember { mutableStateOf(false) }
 
@@ -476,7 +477,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { voiceLanguageManager.setAllowOnlineFallback(!allowOnlineFallback) }
+                        .clickable(enabled = !settings.offlineMode) { voiceLanguageManager.setAllowOnlineFallback(!onlineSpeechOptIn) }
                         .padding(vertical = 10.dp, horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -487,13 +488,14 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Uses installed offline packs first. Falls back to Google Speech only for languages without an offline pack (like Tamil or pending English).",
+                            text = "When Offline Mode is off, allow Android?s speech provider to process microphone audio online if on-device recognition is unavailable.",
                             style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp, lineHeight = 15.sp)
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Switch(
                         checked = allowOnlineFallback,
+                        enabled = !settings.offlineMode,
                         onCheckedChange = { voiceLanguageManager.setAllowOnlineFallback(it) },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
@@ -1060,9 +1062,15 @@ fun SettingsScreen(
                     TextButton(
                         onClick = {
                             scope.launch {
-                                repository.clearAllUserData()
-                                showClearAllDataDialog = false
-                                Toast.makeText(context, "All CRUX user data has been reset", Toast.LENGTH_LONG).show()
+                                try {
+                                    repository.clearAllUserData()
+                                    showClearAllDataDialog = false
+                                    Toast.makeText(context, "CRUX user data has been reset", Toast.LENGTH_LONG).show()
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Reset could not be completed. Please try again.", Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     ) {

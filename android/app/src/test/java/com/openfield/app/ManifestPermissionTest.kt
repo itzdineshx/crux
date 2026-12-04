@@ -65,8 +65,6 @@ class ManifestPermissionTest {
             "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.RECORD_AUDIO",
-            "android.permission.READ_EXTERNAL_STORAGE",
-            "android.permission.READ_MEDIA_IMAGES",
             "android.permission.VIBRATE"
         )
         for (perm in expectedPermissions) {

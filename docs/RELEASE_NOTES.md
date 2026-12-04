@@ -1,5 +1,7 @@
 # CRUX Release Notes
 
+The next build keeps the First Aid and Wilderness Survival packs out of new official distribution while their scope and source metadata are under review. Existing user-installed copies stay in the local library. Publisher and license fields may be unavailable for older packs.
+
 ## Version 1.1.0 — Production Hardening & Black-Box Quality Release
 
 **Release Date:** November 2026
@@ -89,7 +91,7 @@ CRUX v1.0.0 marks the completion of Phase 3, transforming CRUX from an offline A
 
 #### 2. Cross-Source Multi-Document Reasoning (Gate 3)
 - **Multi-Document Evidence Synthesis:** Pose complex queries across multiple local documents simultaneously using the on-device Gemma 4 E2B IT model.
-- **Grounded Verification & Strict Citations:** Every claim is verified against retrieved chunks (`CitationValidator`), automatically rejecting hallucinated or out-of-scope citations.
+- **Grounded Verification & Strict Citations:** Evidence references are matched to retrieved passages. The app flags missing or unknown references. Review the displayed passages to assess whether a claim is supported.
 - **Evidence Explorer:** Interactive bottom sheet allowing users to inspect exact passages, page numbers, and relevance rankings backing every generated answer.
 
 #### 3. Context-Aware Assistant & Workspace Continuity (Gate 4)

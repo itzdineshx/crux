@@ -146,6 +146,7 @@ class BackupManager(private val database: OpenFieldDatabase) {
                         put("isUser", m.isUser)
                         put("timestamp", m.timestamp)
                         put("isComplete", m.isComplete)
+                        m.generationStatus?.let { put("generationStatus", it) }
                     })
                 }
                 put("messages", messagesArray)
@@ -242,7 +243,8 @@ class BackupManager(private val database: OpenFieldDatabase) {
                                 text = obj.getString("text"),
                                 isUser = obj.getBoolean("isUser"),
                                 timestamp = obj.optLong("timestamp", System.currentTimeMillis()),
-                                isComplete = obj.optBoolean("isComplete", true)
+                                isComplete = obj.optBoolean("isComplete", true),
+                                generationStatus = obj.optString("generationStatus").ifBlank { null }
                             )
                         )
                     }

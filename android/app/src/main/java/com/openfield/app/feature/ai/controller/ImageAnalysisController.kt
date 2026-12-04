@@ -295,7 +295,6 @@ class ImageAnalysisController(
     }
 
     fun stopAnalysis() {
-        if (_isAnalyzing.value || _isAnswering.value) orchestrator.cancelGeneration()
         activeJob?.cancel()
     }
 

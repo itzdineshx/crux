@@ -4,12 +4,23 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.openfield.app.data.local.entity.DocumentChunkEntity
 import com.openfield.app.data.local.entity.DocumentEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DocumentDao {
+
+    @Transaction
+    suspend fun writeDocumentIndex(document: DocumentEntity, chunks: List<DocumentChunkEntity>, replacing: Boolean) {
+        if (replacing) {
+            checkNotNull(getDocument(document.id)) { "The document was removed." }
+            deleteChunksForDocument(document.id)
+        }
+        insertDocument(document)
+        if (chunks.isNotEmpty()) insertChunks(chunks)
+    }
 
     @Query("SELECT * FROM documents ORDER BY createdAt DESC")
     fun getDocumentsFlow(): Flow<List<DocumentEntity>>

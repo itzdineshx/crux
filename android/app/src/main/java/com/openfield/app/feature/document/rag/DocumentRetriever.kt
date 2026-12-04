@@ -11,7 +11,8 @@ data class RetrievedChunk(
     val pageNumber: Int,
     val chunkIndex: Int,
     val text: String,
-    val relevanceScore: Float = 1.0f
+    val relevanceScore: Float = 1.0f,
+    val documentId: String = ""
 )
 
 class DocumentRetriever(private val documentDao: DocumentDao) {
@@ -49,7 +50,8 @@ class DocumentRetriever(private val documentDao: DocumentDao) {
                         RetrievedChunk(
                             pageNumber = chunk.pageNumber,
                             chunkIndex = chunk.chunkIndex,
-                            text = chunk.text
+                            text = chunk.text,
+                            documentId = chunk.documentId
                         )
                     }
                 }
@@ -68,7 +70,7 @@ class DocumentRetriever(private val documentDao: DocumentDao) {
 
         if (queryWords.isEmpty()) {
             return allChunks.take(maxChunks).map {
-                RetrievedChunk(pageNumber = it.pageNumber, chunkIndex = it.chunkIndex, text = it.text)
+                RetrievedChunk(pageNumber = it.pageNumber, chunkIndex = it.chunkIndex, text = it.text, documentId = it.documentId)
             }
         }
 
@@ -93,12 +95,13 @@ class DocumentRetriever(private val documentDao: DocumentDao) {
                     pageNumber = chunk.pageNumber,
                     chunkIndex = chunk.chunkIndex,
                     text = chunk.text,
-                    relevanceScore = score
+                    relevanceScore = score,
+                    documentId = chunk.documentId
                 )
             }
         } else {
             allChunks.take(2).map {
-                RetrievedChunk(pageNumber = it.pageNumber, chunkIndex = it.chunkIndex, text = it.text)
+                RetrievedChunk(pageNumber = it.pageNumber, chunkIndex = it.chunkIndex, text = it.text, documentId = it.documentId)
             }
         }
     }
@@ -120,7 +123,8 @@ class DocumentRetriever(private val documentDao: DocumentDao) {
                         RetrievedChunk(
                             pageNumber = chunk.pageNumber,
                             chunkIndex = chunk.chunkIndex,
-                            text = chunk.text
+                            text = chunk.text,
+                            documentId = chunk.documentId
                         )
                     }
                 }
@@ -138,7 +142,7 @@ class DocumentRetriever(private val documentDao: DocumentDao) {
 
         if (queryWords.isEmpty()) {
             return@withContext allChunks.take(maxChunks).map {
-                RetrievedChunk(pageNumber = it.pageNumber, chunkIndex = it.chunkIndex, text = it.text)
+                RetrievedChunk(pageNumber = it.pageNumber, chunkIndex = it.chunkIndex, text = it.text, documentId = it.documentId)
             }
         }
 
@@ -161,12 +165,13 @@ class DocumentRetriever(private val documentDao: DocumentDao) {
                     pageNumber = chunk.pageNumber,
                     chunkIndex = chunk.chunkIndex,
                     text = chunk.text,
-                    relevanceScore = score
+                    relevanceScore = score,
+                    documentId = chunk.documentId
                 )
             }
         } else {
             allChunks.take(2).map {
-                RetrievedChunk(pageNumber = it.pageNumber, chunkIndex = it.chunkIndex, text = it.text)
+                RetrievedChunk(pageNumber = it.pageNumber, chunkIndex = it.chunkIndex, text = it.text, documentId = it.documentId)
             }
         }
     }

@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Manages user-controlled on-device personal memory across explicit categories (Phase 3 Gate 7).
@@ -18,6 +20,8 @@ class LocalMemoryManager(
     private val settingsDao: SettingsDao,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 ) {
+    private val persistenceMutex = Mutex()
+    @Volatile private var modified = false
     private val _memories = MutableStateFlow<List<LocalMemoryItem>>(emptyList())
     val memories: StateFlow<List<LocalMemoryItem>> = _memories.asStateFlow()
 
@@ -44,7 +48,7 @@ class LocalMemoryManager(
                         val createdAt = (map["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
                         LocalMemoryItem(id = id, category = category, content = content, createdAt = createdAt)
                     }
-                    _memories.value = parsed
+                    persistenceMutex.withLock { if (!modified) _memories.value = parsed }
                 }
             } catch (ignored: Exception) {}
         }
@@ -53,6 +57,7 @@ class LocalMemoryManager(
     fun addMemory(category: MemoryCategory, content: String): LocalMemoryItem {
         val sanitized = sanitizeSensitiveInfo(content.trim())
         val item = LocalMemoryItem(category = category, content = sanitized)
+        modified = true
         _memories.value = _memories.value + item
         persistMemories()
         return item
@@ -60,6 +65,7 @@ class LocalMemoryManager(
 
     fun updateMemory(id: String, newContent: String) {
         val sanitized = sanitizeSensitiveInfo(newContent.trim())
+        modified = true
         _memories.value = _memories.value.map {
             if (it.id == id) it.copy(content = sanitized) else it
         }
@@ -67,11 +73,13 @@ class LocalMemoryManager(
     }
 
     fun deleteMemory(id: String) {
+        modified = true
         _memories.value = _memories.value.filter { it.id != id }
         persistMemories()
     }
 
     fun clearAll() {
+        modified = true
         _memories.value = emptyList()
         persistMemories()
     }
@@ -95,21 +103,36 @@ class LocalMemoryManager(
     }
 
     private fun persistMemories() {
-        val current = _memories.value
         scope.launch {
-            try {
-                val serializableList = current.map { item ->
-                    mapOf(
-                        "id" to item.id,
-                        "category" to item.category.name,
-                        "content" to item.content,
-                        "createdAt" to item.createdAt
-                    )
-                }
-                val json = LenientJson.write(serializableList)
-                settingsDao.setSetting(SettingEntity(key = SETTINGS_KEY, value = json))
-            } catch (ignored: Exception) {}
+            persistenceMutex.withLock {
+                writeMemories(_memories.value)
+            }
         }
+    }
+
+    suspend fun clearForReset(deleteData: suspend () -> Unit) = persistenceMutex.withLock {
+        modified = true
+        deleteData()
+        _memories.value = emptyList()
+    }
+
+    private suspend fun writeMemories(current: List<LocalMemoryItem>) {
+        try {
+            val serializableList = current.map { item ->
+                mapOf(
+                    "id" to item.id,
+                    "category" to item.category.name,
+                    "content" to item.content,
+                    "createdAt" to item.createdAt
+                )
+            }
+            val json = LenientJson.write(serializableList)
+            if (current.isEmpty()) {
+                settingsDao.deleteSetting(SETTINGS_KEY)
+            } else {
+                settingsDao.setSetting(SettingEntity(key = SETTINGS_KEY, value = json))
+            }
+        } catch (ignored: Exception) {}
     }
 
     companion object {

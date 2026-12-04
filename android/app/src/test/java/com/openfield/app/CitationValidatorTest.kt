@@ -41,6 +41,17 @@ class CitationValidatorTest {
     )
 
     @Test
+    fun evidenceMarkersResolveExactRetrievedPassages() {
+        val result = CitationValidator.validateEvidenceMarkers("Export [E2]. Unknown [E9].", sampleEvidence)
+
+        assertEquals(1, result.validCount)
+        assertEquals(1, result.invalidCount)
+        assertEquals("ev_2", result.citations.first().evidenceId)
+        assertEquals(2, result.citations.first().pageNumber)
+        assertTrue(CitationValidator.validateEvidenceMarkers("Uncited claim.", sampleEvidence).hasHallucinations)
+    }
+
+    @Test
     fun validate_validSourceAndPageCitation() {
         val response = "According to [Source: AnyScanner_Manual.pdf, Page 2], you can export as PDF."
         val result = CitationValidator.validate(response, sampleEvidence)

@@ -272,7 +272,6 @@ class TroubleshootingController(
     }
 
     fun cancelGeneration() {
-        orchestrator.cancelGeneration()
         activeJob?.cancel()
         _uiState.value = if (_history.value.isEmpty()) {
             TroubleshootingUiState.Idle

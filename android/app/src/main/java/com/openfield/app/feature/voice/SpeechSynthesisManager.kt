@@ -145,7 +145,7 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
                         voice.features?.contains("male") == true
                     } ?: langVoices.lastOrNull()
                 }
-                VoiceGender.NEUTRAL -> engine.defaultVoice ?: langVoices.firstOrNull()
+                VoiceGender.NEUTRAL -> engine.defaultVoice?.takeUnless { it.isNetworkConnectionRequired } ?: langVoices.firstOrNull()
             }
 
             selectedOfflineVoice?.let { engine.voice = it }
@@ -198,7 +198,7 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
      * Drops cold-start latency by ~200-300ms on mobile DACs.
      */
     fun prewarm() {
-        if (!isInitialized || tts == null) return
+        if (!isInitialized || tts?.voice?.isNetworkConnectionRequired != false) return
         try {
             val params = Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 0.0f)
@@ -211,6 +211,11 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
 
     private fun enqueueSpeak(text: String, queueMode: Int, utteranceId: String) {
         val engine = tts ?: return
+        if (engine.voice?.isNetworkConnectionRequired != false) {
+            _currentUtteranceId.value = null
+            onSpeakingFinished?.invoke()
+            return
+        }
         pendingUtteranceIds.add(utteranceId)
         val result = engine.speak(text, queueMode, null, utteranceId)
         if (result != TextToSpeech.SUCCESS) {
@@ -252,11 +257,26 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
         }
     }
 
-    fun speakSentence(sentence: String, isFirst: Boolean, utteranceId: String = UUID.randomUUID().toString()) {
+    fun speakSentence(
+        sentence: String,
+        isFirst: Boolean,
+        utteranceId: String = UUID.randomUUID().toString(),
+        languageTag: String? = null
+    ) {
         if (!isInitialized || tts == null) return
 
         if (isFirst) {
             stop()
+        }
+
+        val language = speechScriptLanguage(sentence) ?: languageTag?.let { Locale.forLanguageTag(it).language }
+        tts?.let { engine ->
+            val voice = if (language == null) selectedOfflineVoice else {
+                availableOfflineVoices.firstOrNull { it.locale.toLanguageTag().equals(languageTag, true) && it.locale.language == language }
+                    ?: availableOfflineVoices.firstOrNull { it.locale.language == language }
+            }
+            if (voice == null) return
+            if (engine.voice != voice && engine.setVoice(voice) != TextToSpeech.SUCCESS) return
         }
 
         val cleanText = com.openfield.app.core.text.Markdown.toPlainText(sentence)
@@ -287,4 +307,21 @@ class SpeechSynthesisManager(private val context: Context) : TextToSpeech.OnInit
         tts = null
         isInitialized = false
     }
+}
+
+
+internal fun speechScriptLanguage(text: String): String? {
+    val scripts = text.groupingBy { letter ->
+        when (letter) {
+            in '\u0B80'..'\u0BFF' -> "ta"
+            in '\u0900'..'\u097F' -> "hi"
+            in '\u0C00'..'\u0C7F' -> "te"
+            in '\u0C80'..'\u0CFF' -> "kn"
+            in '\u0D00'..'\u0D7F' -> "ml"
+            in '\u0980'..'\u09FF' -> "bn"
+            in '\u0A80'..'\u0AFF' -> "gu"
+            else -> null
+        }
+    }.eachCount()
+    return scripts.entries.filter { it.key != null }.maxByOrNull { it.value }?.key
 }

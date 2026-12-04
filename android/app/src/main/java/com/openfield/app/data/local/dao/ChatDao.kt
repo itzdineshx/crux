@@ -49,6 +49,9 @@ interface ChatDao {
     @Query("UPDATE chat_messages SET text = :text, isComplete = :isComplete WHERE id = :id")
     suspend fun updateMessageContent(id: String, text: String, isComplete: Boolean)
 
+    @Query("UPDATE chat_messages SET text = :text, isComplete = :complete, generationStatus = :status WHERE id = :id")
+    suspend fun finishAttempt(id: String, text: String, complete: Boolean, status: String?)
+
     @Query("UPDATE chat_messages SET sourcePage = :sourcePage WHERE id = :id")
     suspend fun updateMessageSourcePage(id: String, sourcePage: String?)
 

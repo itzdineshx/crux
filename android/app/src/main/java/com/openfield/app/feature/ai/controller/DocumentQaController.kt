@@ -2,6 +2,7 @@ package com.openfield.app.feature.ai.controller
 
 import android.content.Context
 import android.net.Uri
+import com.openfield.app.feature.ai.mode.PromptBuilder
 import com.openfield.app.core.model.ChatMessage
 import com.openfield.app.core.model.DocumentItem
 import com.openfield.app.data.local.dao.DocumentDao
@@ -137,6 +138,15 @@ class DocumentQaController(
                             documentName = extracted.fileName,
                             currentStep = "Analyzing headings & building chunks…"
                         ) }
+                        if (uri.scheme == "content") {
+                            try {
+                                context.contentResolver.takePersistableUriPermission(
+                                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            } catch (_: SecurityException) {
+                                // Shared files can carry a temporary grant. The local index remains available.
+                            }
+                        }
                         val docId = UUID.randomUUID().toString()
                         val entity = DocumentEntity(
                             id = docId,
@@ -149,13 +159,8 @@ class DocumentQaController(
                             isScanned = extracted.isScanned,
                             createdAt = System.currentTimeMillis()
                         )
-                        documentDao.insertDocument(entity)
-
                         val chunks = chunker.chunkDocument(docId, extracted.pages)
-                        if (chunks.isNotEmpty()) {
-                            _indexingState.update { it.copy(currentStep = "Writing SQLite FTS4 index (${chunks.size} chunks)…") }
-                            documentDao.insertChunks(chunks)
-                        }
+                        documentDao.writeDocumentIndex(entity, chunks, replacing = false)
 
                         _activeDocumentId.value = docId
                         _selectedDocumentIds.value = setOf(docId)
@@ -192,9 +197,6 @@ class DocumentQaController(
                 currentStep = "Re-indexing: Reading document pages…"
             )
             try {
-                // Delete previous chunks to prevent stale / duplicated FTS4 tokens
-                documentDao.deleteChunksForDocument(documentId)
-
                 val result = pdfExtractor.extractDocument(uri) { current, total ->
                     _indexingState.update { currentSt ->
                         currentSt.copy(
@@ -208,9 +210,19 @@ class DocumentQaController(
                 result.onSuccess { extracted ->
                     _indexingState.update { it.copy(currentStep = "Rebuilding heading-aware chunks…") }
                     val chunks = chunker.chunkDocument(documentId, extracted.pages)
-                    if (chunks.isNotEmpty()) {
-                        documentDao.insertChunks(chunks)
-                    }
+                    check(chunks.isNotEmpty()) { "The replacement document has no indexable text." }
+                    documentDao.writeDocumentIndex(
+                        doc.copy(
+                            name = extracted.fileName,
+                            sizeBytes = extracted.sizeBytes,
+                            formattedSize = extracted.formattedSize,
+                            pageCount = extracted.pageCount,
+                            summary = "Document: ${extracted.fileName} (${extracted.pageCount} pages, ${extracted.totalWordCount} words)",
+                            isScanned = extracted.isScanned
+                        ),
+                        chunks,
+                        replacing = true
+                    )
                     _indexingState.value = DocumentIndexingState()
                 }.onFailure { error ->
                     _indexingState.value = DocumentIndexingState(
@@ -218,8 +230,12 @@ class DocumentQaController(
                         error = "Re-indexing failed: ${error.message}"
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _indexingState.value = DocumentIndexingState()
+                _indexingState.value = DocumentIndexingState(
+                    error = e.message ?: "Re-indexing failed"
+                )
             }
         }
     }
@@ -284,7 +300,6 @@ class DocumentQaController(
 
                     val citedPages = chunks.map { it.pageNumber }.distinct().sorted()
                     val pageLabel = "Page ${citedPages.joinToString(", ")}"
-                    val excerptsWithPages = chunks.map { it.pageNumber to it.text }
                     val evidence = chunks.map {
                         com.openfield.app.core.model.KnowledgeEvidence(
                             evidenceId = "${docId}_p${it.pageNumber}_c${it.chunkIndex}",
@@ -297,11 +312,11 @@ class DocumentQaController(
                     }
 
                     var accumulated = ""
-                    orchestrator.streamDocumentQa(doc.name, excerptsWithPages, question).collect { token ->
+                    orchestrator.streamCrossSourceQa(PromptBuilder.buildCrossSourceQaPrompt(question, evidence, doc.name)).collect { token ->
                         accumulated += token
                         updateAssistantMessage(assistantMsgId, accumulated, isComplete = false, sourcePage = pageLabel)
                     }
-                    val validation = com.openfield.app.feature.document.rag.CitationValidator.validate(accumulated, evidence)
+                    val validation = com.openfield.app.feature.document.rag.CitationValidator.validateEvidenceMarkers(accumulated, evidence)
                     updateAssistantMessage(assistantMsgId, accumulated, isComplete = true, sourcePage = pageLabel, citationValidation = validation)
                 } else {
                     // Multi-document search scope
@@ -317,12 +332,12 @@ class DocumentQaController(
 
                     val citedPages = chunks.map { it.pageNumber }.distinct().sorted()
                     val pageLabel = "Multi-doc (Pages ${citedPages.joinToString(", ")})"
-                    val excerptsWithPages = chunks.map { it.pageNumber to it.text }
+                    val titles = targetDocIds.associateWith { documentDao.getDocument(it)?.name }
                     val evidence = chunks.map {
                         com.openfield.app.core.model.KnowledgeEvidence(
-                            evidenceId = "doc_p${it.pageNumber}_c${it.chunkIndex}",
-                            sourceId = targetDocIds.firstOrNull() ?: "unknown",
-                            sourceTitle = "Document",
+                            evidenceId = "${it.documentId}_p${it.pageNumber}_c${it.chunkIndex}",
+                            sourceId = it.documentId,
+                            sourceTitle = titles[it.documentId] ?: "Document",
                             sourceType = com.openfield.app.core.model.KnowledgeSourceType.DOCUMENT,
                             pageNumber = it.pageNumber,
                             text = it.text
@@ -330,11 +345,11 @@ class DocumentQaController(
                     }
 
                     var accumulated = ""
-                    orchestrator.streamDocumentQa("${targetDocIds.size} selected documents", excerptsWithPages, question).collect { token ->
+                    orchestrator.streamCrossSourceQa(PromptBuilder.buildCrossSourceQaPrompt(question, evidence, "${targetDocIds.size} selected documents")).collect { token ->
                         accumulated += token
                         updateAssistantMessage(assistantMsgId, accumulated, isComplete = false, sourcePage = pageLabel)
                     }
-                    val validation = com.openfield.app.feature.document.rag.CitationValidator.validate(accumulated, evidence)
+                    val validation = com.openfield.app.feature.document.rag.CitationValidator.validateEvidenceMarkers(accumulated, evidence)
                     updateAssistantMessage(assistantMsgId, accumulated, isComplete = true, sourcePage = pageLabel, citationValidation = validation)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -349,7 +364,6 @@ class DocumentQaController(
     }
 
     fun stopAnswer() {
-        if (_isQuerying.value) orchestrator.cancelGeneration()
         activeQueryJob?.cancel()
     }
 

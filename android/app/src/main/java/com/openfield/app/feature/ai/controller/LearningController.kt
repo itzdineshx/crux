@@ -233,7 +233,6 @@ class LearningController(
         if (!wasStreaming) return
         generationToken++
         activeJob?.cancel()
-        orchestrator.cancelGeneration()
         _uiState.update { s ->
             when (s) {
                 is LearningUiState.Generating -> LearningUiState.Idle
@@ -296,12 +295,10 @@ class LearningController(
     }
 
     private fun cancelAllJobs() {
-        val wasBusy = (_uiState.value as? LearningUiState.ActiveLesson)?.isBusy == true ||
             _uiState.value is LearningUiState.Generating
         activeJob?.cancel()
         followUpJob?.cancel()
         practiceJob?.cancel()
-        if (wasBusy) orchestrator.cancelGeneration()
     }
 
     // ------------------------------------------------------------------
@@ -408,7 +405,6 @@ class LearningController(
         val s = _uiState.value as? LearningUiState.ActiveLesson ?: return
         if (s.practiceStatus != PracticeStatus.GENERATING) return
         practiceJob?.cancel()
-        orchestrator.cancelGeneration()
     }
 
     // ------------------------------------------------------------------
@@ -501,9 +497,6 @@ class LearningController(
     }
 
     fun stopFollowUp() {
-        if ((_uiState.value as? LearningUiState.ActiveLesson)?.isAnswering == true) {
-            orchestrator.cancelGeneration()
-        }
         followUpJob?.cancel()
     }
 

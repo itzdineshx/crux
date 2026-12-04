@@ -97,6 +97,7 @@ fun CrossSourceQaScreen(
     val messages by controller.messages.collectAsState()
     val isGenerating by controller.isGenerating.collectAsState()
     val currentEvidence by controller.currentEvidence.collectAsState()
+    val displayedEvidence by controller.displayedEvidence.collectAsState()
     val showEvidenceExplorer by controller.showEvidenceExplorer.collectAsState()
     val savedAnswers by repository.savedAnswers.collectAsState()
     val context = LocalContext.current
@@ -161,6 +162,7 @@ fun CrossSourceQaScreen(
                     onAttach = {},
                     onVoiceClick = voice.toggle,
                     isListening = voice.isListening,
+                    voiceRecordingHint = voice.recordingHint,
                     onStopListening = voice.stop,
                     onCancelListening = voice.cancel,
                     isGenerating = isGenerating,
@@ -329,7 +331,7 @@ fun CrossSourceQaScreen(
                     onEditClick = if (msg.isUser) { { inputQuestion = msg.text } } else null,
                     onEditPrompt = if (msg.isUser) { { edited -> ask(edited) } } else null,
                     pendingLabel = "Synthesizing across sources…",
-                    onSourceClick = { controller.toggleEvidenceExplorer(true) },
+                    onSourceClick = { controller.toggleEvidenceExplorer(true, msg.id) },
                     isSaved = isSaved,
                     onSaveClick = if (!msg.isUser && msg.text.isNotBlank()) {
                         {
@@ -393,9 +395,9 @@ fun CrossSourceQaScreen(
     }
 
     // Evidence Explorer Bottom Sheet
-    if (showEvidenceExplorer && currentEvidence.isNotEmpty()) {
+    if (showEvidenceExplorer && displayedEvidence.isNotEmpty()) {
         EvidenceExplorerSheet(
-            evidenceList = currentEvidence,
+            evidenceList = displayedEvidence,
             onDismiss = { controller.toggleEvidenceExplorer(false) },
             onNavigateToSource = { sourceType, sourceId, page ->
                 when (sourceType) {

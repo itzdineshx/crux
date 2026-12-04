@@ -84,13 +84,7 @@ class VoiceCallManager(
         // Enable speakerphone mode for comfortable hands-free conversation
         setSpeakerphone(true)
 
-        externalScope.launch {
-            // Await AI engine readiness
-            if (!orchestrator.awaitReady()) {
-                Log.w(tag, "AI engine not ready for voice call")
-            }
-            transitionToListening()
-        }
+        transitionToListening()
     }
 
     private fun startTimer() {
@@ -168,8 +162,15 @@ class VoiceCallManager(
                     )
 
                     when (inputState) {
+                        is VoiceInputState.Starting -> {
+                            _statusNote.value = "Starting the microphone..."
+                        }
                         is VoiceInputState.Listening -> {
                             hasSeenListening = true
+                            _statusNote.value = null
+                        }
+                        is VoiceInputState.Processing -> {
+                            _statusNote.value = "Finishing speech recognition..."
                         }
                         is VoiceInputState.PackMissing -> {
                             hasSeenListening = false
@@ -207,6 +208,8 @@ class VoiceCallManager(
                                         }
                                     }
                                 }
+                            } else if (inputState is VoiceInputState.Error && !hasSeenListening) {
+                                _statusNote.value = "${inputState.message} Tap the orb to retry."
                             } else if (hasSeenListening) {
                                 hasSeenListening = false
                                 if (inputState is VoiceInputState.Error) {
@@ -276,11 +279,18 @@ class VoiceCallManager(
         val userTurn = VoiceCallTurn(role = "user", text = trimmed)
         _turns.value = _turns.value + userTurn
 
-        processAiTurn(trimmed)
+        val detectedLanguage = voiceInputManager.detectedLanguageTag
+        val scriptLanguage = com.openfield.app.feature.voice.speechScriptLanguage(trimmed)
+        val replyLanguage = if (scriptLanguage == "hi" && detectedLanguage?.startsWith("mr") == true) {
+            detectedLanguage
+        } else {
+            scriptLanguage ?: detectedLanguage
+        }
+        processAiTurn(trimmed, replyLanguage)
     }
 
-    private fun processAiTurn(userQuery: String) {
-        voiceInputManager.stopListening()
+    private fun processAiTurn(userQuery: String, detectedLanguage: String?) {
+        voiceInputManager.cancelListening()
         speechSynthesisManager.stop()
         isGenerationFinished = false
         _callState.value = VoiceCallState.Thinking(userQuery)
@@ -296,15 +306,20 @@ class VoiceCallManager(
                     spokenSentence = currentSentence,
                     fullResponse = accumulated.toString()
                 )
-                speechSynthesisManager.speakSentence(sentence, isFirst = isFirst)
+                speechSynthesisManager.speakSentence(sentence, isFirst = isFirst, languageTag = detectedLanguage)
             }
 
             try {
-                val recentHistory = _turns.value.takeLast(4).map { it.role to it.text }
+                if (!orchestrator.awaitReady()) {
+                    _callState.value = VoiceCallState.Listening()
+                    _statusNote.value = "The local AI model is unavailable. Check model setup, then tap the orb to retry."
+                    return@launch
+                }
+                val recentHistory = _turns.value.dropLast(1).takeLast(4).map { it.role to it.text }
                 orchestrator.streamVoiceCompanion(
-                    sessionId = callSessionId,
                     userMessage = userQuery,
-                    recentTurns = recentHistory
+                    recentTurns = recentHistory,
+                    detectedLanguage = detectedLanguage
                 ).collect { token ->
                     accumulated.append(token)
                     sentenceBuffer.appendToken(token)
@@ -359,7 +374,7 @@ class VoiceCallManager(
         val newMuted = !_isMuted.value
         _isMuted.value = newMuted
         if (newMuted) {
-            voiceInputManager.stopListening()
+            voiceInputManager.cancelListening()
             if (_callState.value is VoiceCallState.Listening) {
                 _callState.value = VoiceCallState.Listening(userSpeech = "(Microphone muted)", rmsDb = 0f)
             }
@@ -372,13 +387,13 @@ class VoiceCallManager(
 
     fun togglePause() {
         if (_callState.value is VoiceCallState.Paused) {
-            // Resume call
+            _callState.value = VoiceCallState.Listening()
             transitionToListening()
         } else {
             // Pause call
             generationJob?.cancel()
             speechSynthesisManager.stop()
-            voiceInputManager.stopListening()
+            voiceInputManager.cancelListening()
             _callState.value = VoiceCallState.Paused
         }
     }
@@ -404,7 +419,7 @@ class VoiceCallManager(
         packWaitJob?.cancel()
 
         speechSynthesisManager.stop()
-        voiceInputManager.stopListening()
+        voiceInputManager.cancelListening()
         setSpeakerphone(false)
 
         // Persist session to Room so the transcript is immediately available in chat

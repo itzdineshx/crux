@@ -2,6 +2,10 @@
 
 **Last Updated:** November 2026
 
+## Android backup and speech
+
+System cloud backup and device transfer exclude CRUX app data. You can export a backup of supported records from Settings. CRUX keeps speech recognition on-device by default, and read-aloud requires a voice that Android identifies as offline. If you turn off Offline Mode and separately enable online speech fallback, Android's configured recognition provider may process your microphone audio online. CRUX does not write transcripts to its logs.
+
 ## 1. Our Core Principle: Local & Offline by Default
 
 CRUX is built on the fundamental principle that your questions, thoughts, personal documents, and photos belong to you. We believe private intelligence should never require transmitting your personal life across third-party networks.

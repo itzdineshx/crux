@@ -7,6 +7,7 @@ import com.openfield.app.feature.ai.mode.VisionAnalysisMode
 import com.openfield.app.feature.ai.mode.WritingIntent
 import com.openfield.app.feature.ai.mode.WritingTone
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PromptBuilderTest {
@@ -257,5 +258,23 @@ class PromptBuilderTest {
         assertTrue(prompt.contains("concise"))
         assertTrue(prompt.contains("User is an off-grid solar installer"))
         assertTrue(prompt.contains("Explain inverter grounding"))
+    }
+    @Test
+    fun voicePrefersTheLatestLanguageAndKeepsDetectionAsAHint() {
+        val prompt = PromptBuilder.buildVoiceCompanionPrompt(
+            userMessage = "Vanakkam",
+            recentTurns = listOf("user" to "Hello"),
+            detectedLanguage = "ta-IN"
+        )
+        assertTrue(prompt.contains("language of the latest utterance"))
+        assertTrue(prompt.contains("Speech language hint: ta-IN"))
+        assertTrue(prompt.contains("User: Hello"))
+        assertTrue(prompt.contains("User: Vanakkam"))
+    }
+    @Test
+    fun voiceScriptRecognizesHindiAndTamilInMixedTranscripts() {
+        assertEquals("hi", com.openfield.app.feature.voice.speechScriptLanguage("Hi \u0928\u092E\u0938\u094D\u0924\u0947"))
+        assertEquals("ta", com.openfield.app.feature.voice.speechScriptLanguage("Hi \u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD"))
+        assertEquals(null, com.openfield.app.feature.voice.speechScriptLanguage("Hello"))
     }
 }

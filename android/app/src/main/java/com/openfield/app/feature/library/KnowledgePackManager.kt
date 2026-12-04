@@ -43,8 +43,11 @@ class KnowledgePackManager(
 ) {
 
     companion object {
+        private val packsUnderScopeReview = setOf("first_aid", "wilderness_survival")
+        fun isAvailableInCatalog(packId: String): Boolean = packId !in packsUnderScopeReview
+
         const val OFFICIAL_PROVENANCE = "CRUX Official Curated Corpus"
-        const val GITHUB_RELEASES_BASE = "https://github.com/itzdineshx/openfield-ai/releases/download/v1.0.0"
+        const val GITHUB_RELEASES_BASE = "https://github.com/itzdineshx/crux/releases/download/v1.0.0"
 
         val CURATED_CATALOG: List<KnowledgePackManifest> = listOf(
             KnowledgePackManifest(
@@ -190,23 +193,15 @@ class KnowledgePackManager(
      */
     suspend fun seedDefaultPacksIfEmpty() {
         val existing = dao.getKnowledgePacks()
-        val entities = CURATED_CATALOG.map { manifest ->
+        val entities = CURATED_CATALOG.filter { isAvailableInCatalog(it.packId) }.map { manifest ->
             validateManifest(manifest).getOrThrow()
             val existingPack = existing.find { it.id == manifest.packId }
-            val isInstalled = existingPack?.isInstalled ?: false
-            if (isInstalled) {
-                // Ensure articles are seeded for installed packs
-                val articles = KnowledgePackContent.CURATED_ARTICLES.filter { it.packId == manifest.packId }
-                if (articles.isNotEmpty()) {
-                    dao.insertArticles(articles)
-                }
-            }
-            KnowledgePackEntity(
+            existingPack ?: KnowledgePackEntity(
                 id = manifest.packId,
                 title = manifest.title,
                 description = manifest.description,
                 size = manifest.size,
-                isInstalled = isInstalled,
+                isInstalled = false,
                 category = manifest.category,
                 iconColorHex = manifest.iconColorHex,
                 topicsJson = formatTopics(manifest.topics)
@@ -225,7 +220,7 @@ class KnowledgePackManager(
         if (result is CatalogResult.Success) {
             val existing = dao.getKnowledgePacks()
             val entities = result.items.mapNotNull { manifest ->
-                if (validateManifest(manifest).isSuccess) {
+                if (isAvailableInCatalog(manifest.packId) && validateManifest(manifest).isSuccess) {
                     val existingPack = existing.find { it.id == manifest.packId }
                     KnowledgePackEntity(
                         id = manifest.packId,
@@ -262,17 +257,16 @@ class KnowledgePackManager(
             ?: return Result.failure(NoSuchElementException("Pack not found: $packId"))
 
         val newInstalled = !existing.isInstalled
-        dao.updateInstallation(packId, newInstalled)
-
+        if (newInstalled && !isAvailableInCatalog(packId)) {
+            return Result.failure(IllegalStateException("This pack is unavailable in the official catalog."))
+        }
         if (newInstalled) {
             // Activate real content articles
             val articles = KnowledgePackContent.CURATED_ARTICLES.filter { it.packId == packId }
-            if (articles.isNotEmpty()) {
-                dao.insertArticles(articles)
-            }
+            if (articles.isEmpty()) return Result.failure(IllegalStateException("Import the original archive to restore this pack."))
+            dao.replaceInstalledPack(existing.copy(isInstalled = true), articles)
         } else {
-            // Clean index entries
-            dao.deleteArticlesForPack(packId)
+            dao.uninstallPack(packId)
             collectionDao?.removeSourceFromAllCollections(packId, "KNOWLEDGE_PACK")
         }
 
@@ -283,6 +277,9 @@ class KnowledgePackManager(
      * Performs atomic pack update when a newer manifest version is detected.
      */
     suspend fun updatePackToLatest(packId: String): Result<Unit> {
+        if (!isAvailableInCatalog(packId)) {
+            return Result.failure(IllegalStateException("This pack is unavailable in the official catalog."))
+        }
         val manifest = CURATED_CATALOG.find { it.packId == packId }
             ?: return Result.failure(NoSuchElementException("Manifest not found for pack $packId"))
 
@@ -302,13 +299,12 @@ class KnowledgePackManager(
             topicsJson = formatTopics(manifest.topics)
         )
 
-        dao.insertAll(listOf(updatedEntity))
-
         if (isCurrentlyInstalled) {
             val articles = KnowledgePackContent.CURATED_ARTICLES.filter { it.packId == packId }
-            if (articles.isNotEmpty()) {
-                dao.insertArticles(articles)
-            }
+            if (articles.isEmpty()) return Result.failure(IllegalStateException("No replacement content is available."))
+            dao.replaceInstalledPack(updatedEntity, articles)
+        } else {
+            dao.insertAll(listOf(updatedEntity))
         }
         return Result.success(Unit)
     }
@@ -338,7 +334,7 @@ class KnowledgePackManager(
                 entity.category.lowercase().contains(q) ||
                 topicsList.any { it.lowercase().contains(q) }
 
-            if (matchesCategory && matchesQuery) {
+            if ((entity.isInstalled || isAvailableInCatalog(entity.id)) && matchesCategory && matchesQuery) {
                 KnowledgePack(
                     id = entity.id,
                     title = entity.title,
@@ -392,24 +388,23 @@ class KnowledgePackManager(
         context: Context,
         onProgress: ((Float) -> Unit)? = null
     ): Result<KnowledgePackInstallResult> = withContext(Dispatchers.IO) {
+        if (!isAvailableInCatalog(packId)) {
+            return@withContext Result.failure(IllegalStateException("This pack is unavailable in the official catalog."))
+        }
         val manifest = CURATED_CATALOG.find { it.packId == packId }
             ?: return@withContext Result.failure(NoSuchElementException("Knowledge pack not found in catalog: $packId"))
 
         val downloadUrl = manifest.downloadUrl
-        if (downloadUrl.isNullOrBlank()) {
-            // Local fallback if no download URL is configured
-            togglePackInstallation(packId)
-            val count = dao.getArticlesForPack(packId).size
-            return@withContext Result.success(
-                KnowledgePackInstallResult(packId, manifest.title, manifest.version, count)
-            )
-        }
-
-        val tempZipFile = File(context.cacheDir, "pack_${packId}_${System.currentTimeMillis()}.zip")
+        if (downloadUrl.isNullOrBlank()) return@withContext installBundledPack(manifest)
+        val tempZipFile = File.createTempFile("pack-", ".zip", context.cacheDir)
         try {
             val downloadResult = apiClient.downloadPackArchive(downloadUrl, tempZipFile, onProgress)
             if (downloadResult.isFailure) {
-                return@withContext Result.failure(downloadResult.exceptionOrNull()!!)
+                val error = requireNotNull(downloadResult.exceptionOrNull())
+                if (error is com.openfield.app.data.remote.PackDownloadHttpException && error.statusCode == 404) {
+                    return@withContext installBundledPack(manifest)
+                }
+                return@withContext Result.failure(error)
             }
 
             val installResult = installer.installFromZipFile(tempZipFile, manifest.checksumSha256)
@@ -417,5 +412,13 @@ class KnowledgePackManager(
         } finally {
             if (tempZipFile.exists()) tempZipFile.delete()
         }
+    }
+    private suspend fun installBundledPack(manifest: KnowledgePackManifest): Result<KnowledgePackInstallResult> {
+        val pack = dao.getPackById(manifest.packId)
+            ?: return Result.failure(NoSuchElementException("Knowledge pack not found."))
+        val articles = KnowledgePackContent.CURATED_ARTICLES.filter { it.packId == manifest.packId }
+        if (articles.isEmpty()) return Result.failure(IllegalStateException("No bundled articles are available."))
+        dao.replaceInstalledPack(pack.copy(isInstalled = true), articles)
+        return Result.success(KnowledgePackInstallResult(pack.id, pack.title, manifest.version, articles.size))
     }
 }

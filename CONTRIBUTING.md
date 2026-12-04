@@ -48,3 +48,7 @@ Use a consistent convention, for example:
 Include app version/commit, Android version/device, steps to reproduce, expected vs actual behavior, logs with sensitive content removed, and whether the issue occurs offline.
 
 Never attach private documents, credentials, personal images, or unredacted prompts to public issues.
+
+## Release signing
+
+The GitHub Actions release job uses the `production` environment. Configure its `CRUX_KEYSTORE_BASE64`, `CRUX_KEYSTORE_PASSWORD`, `CRUX_KEY_ALIAS`, and `CRUX_KEY_PASSWORD` secrets with the existing production signing key. Debug builds use the Android debug certificate. A production-signed installation requires a compatible production-signed APK for an in-place upgrade.

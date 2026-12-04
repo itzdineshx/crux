@@ -18,7 +18,8 @@
       "Environmental Shock",
       "Venom & Bites"
     ],
-    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/first_aid-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/first_aid-1.1.0.zip",
+    "distribution_status": "review"
   },
   {
     "id": "field_electronics",
@@ -58,7 +59,8 @@
       "Ground-to-Air Signaling",
       "Bushcraft Knots"
     ],
-    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/wilderness_survival-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/wilderness_survival-1.1.0.zip",
+    "distribution_status": "review"
   },
   {
     "id": "dev_cheatsheets",

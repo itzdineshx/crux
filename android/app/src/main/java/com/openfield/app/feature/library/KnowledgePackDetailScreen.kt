@@ -470,7 +470,7 @@ fun KnowledgePackDetailScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = manifest?.provenance ?: "Verified Local Pack",
+                            text = manifest?.provenance ?: "Source metadata unavailable",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 color = OpenFieldNavyText,

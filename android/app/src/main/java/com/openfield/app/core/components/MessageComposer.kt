@@ -245,6 +245,7 @@ fun ChatBottomComposer(
     placeholder: String = "Ask a follow-up...",
     enabled: Boolean = true,
     isListening: Boolean = false,
+    voiceRecordingHint: String = "Listening... (speak clearly)",
     onStopListening: () -> Unit = {},
     onCancelListening: () -> Unit = {},
     isGenerating: Boolean = false,
@@ -280,7 +281,7 @@ fun ChatBottomComposer(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (value.isNotBlank()) value else "Listening... (speak clearly)",
+                        text = if (value.isNotBlank()) value else voiceRecordingHint,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = if (value.isNotBlank()) OpenFieldNavyText else OpenFieldSecondaryText,
                             fontSize = 13.sp
@@ -412,6 +413,7 @@ fun UnifiedOmnibar(
     onStopGenerating: (() -> Unit)? = null,
     onVoiceClick: (() -> Unit)? = null,
     isListening: Boolean = false,
+    voiceRecordingHint: String = "Listening... (speak clearly)",
     onStopListening: () -> Unit = {},
     onCancelListening: () -> Unit = {},
     initialImageUri: String? = null,
@@ -654,7 +656,7 @@ fun UnifiedOmnibar(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (value.isNotBlank()) value else "Listening... (speak clearly)",
+                            text = if (value.isNotBlank()) value else voiceRecordingHint,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 color = if (value.isNotBlank()) OpenFieldNavyText else OpenFieldSecondaryText,
                                 fontSize = 13.sp

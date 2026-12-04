@@ -1,20 +1,41 @@
 package com.openfield.app
 
+import com.openfield.app.data.local.dao.SettingsDao
+import com.openfield.app.data.local.entity.SettingEntity
+import com.openfield.app.feature.ai.context.LocalMemoryExtractor
+import com.openfield.app.feature.ai.memory.LocalMemoryManager
+import com.openfield.app.feature.ai.memory.MemoryCategory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class ClearUserDataTest {
-
     @Test
-    fun clearAllUserData_clearsStructuredMemories() {
-        val repoFile = File("src/main/java/com/openfield/app/data/repository/OpenFieldRepository.kt")
-        val content = repoFile.readText()
-        val clearMethodBody = content.substringAfter("suspend fun clearAllUserData()").substringBefore("// -------------------------------------------------------------")
+    fun resetClearsPersistedAndInMemoryFacts() = runBlocking {
+        val data = mutableMapOf<String, String>()
+        val dao = object : SettingsDao {
+            override suspend fun getSetting(key: String) = data[key]
+            override suspend fun setSetting(entity: SettingEntity) { data[entity.key] = entity.value }
+            override suspend fun deleteSetting(key: String) { data.remove(key) }
+            override fun getAllSettingsFlow() = flowOf(emptyList<SettingEntity>())
+        }
+        val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined)
+        val manager = LocalMemoryManager(dao, scope)
+        manager.addMemory(MemoryCategory.PREFERENCES, "Prefer short answers")
+        LocalMemoryExtractor.saveFacts(dao, listOf("I study geography"))
+        assertTrue(data.size == 2)
 
-        assertTrue(
-            "clearAllUserData must call localMemoryManager.clearAll() to wipe structured user memories on reset",
-            clearMethodBody.contains("localMemoryManager.clearAll()")
-        )
+        manager.clearForReset {
+            dao.deleteSetting(LocalMemoryManager.SETTINGS_KEY)
+            dao.deleteSetting(LocalMemoryExtractor.KEY_MEMORIES)
+        }
+
+        assertNull(dao.getSetting(LocalMemoryManager.SETTINGS_KEY))
+        assertNull(dao.getSetting(LocalMemoryExtractor.KEY_MEMORIES))
+        assertTrue(manager.memories.value.isEmpty())
+        assertTrue(LocalMemoryManager(dao, scope).memories.value.isEmpty())
     }
 }

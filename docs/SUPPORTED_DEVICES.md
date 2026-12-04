@@ -19,6 +19,8 @@ This document establishes the hardware compatibility matrix, processor requireme
 
 ---
 
+On-device speech recognition requires Android 12 or newer and a compatible on-device recognition service with language support. Text features remain available when this service is unavailable. Read-aloud requires an installed offline TTS voice.
+
 ## 2. Hardware Tier Matrix
 
 ### Tier 1: Optimal (Flagship & Upper Mid-Range)

@@ -23,14 +23,16 @@ class KnowledgePackItem(BaseModel):
     icon_color_hex: int
     checksum_sha256: str
     provenance: str
-    publisher: str = "CRUX Knowledge Foundation"
-    license: str = "CC-BY-4.0"
+    publisher: Optional[str] = None
+    license: Optional[str] = None
     topics: List[str]
     download_url: str
+    distribution_status: Optional[str] = None
 
 
 def load_authoritative_packs() -> List[KnowledgePackItem]:
     catalog_path = Path(__file__).resolve().parent.parent.parent / "catalog" / "packs.json"
+    download_base = os.environ.get("CRUX_PACK_DOWNLOAD_BASE_URL", "").rstrip("/")
     if catalog_path.exists():
         with open(catalog_path, "r", encoding="utf-8") as f:
             raw_catalog = json.load(f)
@@ -49,10 +51,12 @@ def load_authoritative_packs() -> List[KnowledgePackItem]:
                         icon_color_hex=item["icon_color_hex"],
                         checksum_sha256=item["checksum_sha256"],
                         provenance=item.get("provenance", "CRUX Curated Corpus"),
-                        publisher=item.get("publisher", "CRUX Knowledge Foundation"),
-                        license=item.get("license", "CC-BY-4.0"),
+                        publisher=item.get("publisher"),
+                        license=item.get("license"),
                         topics=item["topics"],
-                        download_url=item["download_url"],
+                        download_url=(f'{download_base}/{pid}-{item["version"]}.zip'
+                                      if download_base else item["download_url"]),
+                        distribution_status=item.get("distribution_status"),
                     )
                 )
             return items
@@ -60,6 +64,7 @@ def load_authoritative_packs() -> List[KnowledgePackItem]:
 
 
 OFFICIAL_PACKS = load_authoritative_packs()
+PUBLISHED_PACKS = [pack for pack in OFFICIAL_PACKS if pack.distribution_status != "review"]
 
 
 @app.get("/health", tags=["health"])
@@ -74,7 +79,7 @@ def list_packs(
     cursor: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=50),
 ):
-    filtered = OFFICIAL_PACKS
+    filtered = PUBLISHED_PACKS
     if category:
         filtered = [p for p in filtered if p.category.lower() == category.lower()]
     if query:
@@ -101,7 +106,7 @@ def list_packs(
 
 @app.get("/api/v1/packs/{pack_id}", tags=["packs"])
 def get_pack(pack_id: str):
-    for pack in OFFICIAL_PACKS:
+    for pack in PUBLISHED_PACKS:
         if pack.pack_id == pack_id or pack.id == pack_id:
             return pack
     raise HTTPException(status_code=404, detail="Knowledge pack not found")
@@ -109,12 +114,7 @@ def get_pack(pack_id: str):
 
 @app.post("/v1/downloads/{pack_version_id}/url", tags=["downloads"])
 def get_download_url(pack_version_id: str):
-    # Strip any directory traversal attempt
-    safe_name = os.path.basename(pack_version_id).replace("..", "")
-    if not safe_name.endswith(".zip"):
-        safe_name = f"{safe_name}.zip"
-
-    return {
-        "download_url": f"https://github.com/itzdineshx/crux/releases/download/v1.0.0/{safe_name}",
-        "expires_in_seconds": 3600,
-    }
+    for pack in PUBLISHED_PACKS:
+        if pack_version_id in {f"{pack.pack_id}-{pack.version}", f"{pack.pack_id}-{pack.version}.zip"}:
+            return {"download_url": pack.download_url}
+    raise HTTPException(status_code=404, detail="Knowledge pack version not found")

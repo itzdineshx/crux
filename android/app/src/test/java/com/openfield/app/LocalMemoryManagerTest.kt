@@ -19,6 +19,8 @@ class LocalMemoryManagerTest {
 
         override suspend fun getSetting(key: String): String? = map[key]
 
+        override suspend fun deleteSetting(key: String) { map.remove(key) }
+
         override suspend fun setSetting(entity: SettingEntity) {
             map[entity.key] = entity.value
         }

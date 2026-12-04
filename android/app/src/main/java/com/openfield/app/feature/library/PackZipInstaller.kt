@@ -6,6 +6,7 @@ import com.openfield.app.data.local.dao.KnowledgePackDao
 import com.openfield.app.data.local.entity.KnowledgePackArticleEntity
 import com.openfield.app.data.local.entity.KnowledgePackEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,6 +39,10 @@ data class KnowledgePackInstallResult(
 class PackZipInstaller(
     private val dao: KnowledgePackDao
 ) {
+
+    private companion object {
+        const val MAX_ENTRY_BYTES = 8 * 1024 * 1024
+    }
 
     /**
      * Installs a knowledge pack from an input stream (e.g. from network or Android Storage Access Framework).
@@ -92,12 +97,19 @@ class PackZipInstaller(
                 }
 
                 if (!entry.isDirectory) {
-                    val entryBytes = zipInput.readBytes()
-                    totalUncompressedBytes += entryBytes.size
-                    if (totalUncompressedBytes > MAX_UNCOMPRESSED_SIZE) {
-                        throw SecurityException("Security violation: Zip bomb detected (uncompressed size exceeds 100 MB)")
+                    val entryContent = ByteArrayOutputStream()
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val count = zipInput.read(buffer)
+                        if (count == -1) break
+                        totalUncompressedBytes += count
+                        if (totalUncompressedBytes > MAX_UNCOMPRESSED_SIZE ||
+                            entryContent.size() + count > MAX_ENTRY_BYTES) {
+                            throw SecurityException("Knowledge pack exceeds the decompression limit.")
+                        }
+                        entryContent.write(buffer, 0, count)
                     }
-                    val textContent = String(entryBytes, Charsets.UTF_8)
+                    val textContent = entryContent.toString(Charsets.UTF_8.name())
 
                     when {
                         entryName.equals("manifest.json", ignoreCase = true) || entryName.endsWith("/manifest.json", ignoreCase = true) -> {
@@ -231,9 +243,7 @@ class PackZipInstaller(
 
             // Insert pack metadata and all articles (deduplicating duplicate article ids safely)
             val uniqueArticles = articles.distinctBy { it.id }
-            dao.insertAll(listOf(packEntity))
-            dao.deleteArticlesForPack(packId)
-            dao.insertArticles(uniqueArticles)
+            dao.replaceInstalledPack(packEntity, uniqueArticles)
 
             Result.success(
                 KnowledgePackInstallResult(

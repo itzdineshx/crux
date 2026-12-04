@@ -51,19 +51,11 @@ android {
                 if (isReleaseTask) {
                     throw GradleException("Release build requires a configured release keystore via keystore.properties or environment variables (CRUX_KEYSTORE_FILE). Release builds must never use the debug key.")
                 }
-                val debugConfig = getByName("debug")
-                storeFile = debugConfig.storeFile
-                storePassword = debugConfig.storePassword
-                keyAlias = debugConfig.keyAlias
-                keyPassword = debugConfig.keyPassword
             }
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("release")
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -88,7 +80,7 @@ android {
     }
     lint {
         checkReleaseBuilds = false
-        abortOnError = false
+        abortOnError = true
         disable += listOf("UnsafeOptInUsageError", "UnsafeOptInUsageWarning")
     }
 }

@@ -79,16 +79,26 @@ class AiOrchestrator(
     }
 
     fun streamVoiceCompanion(
-        sessionId: String,
         userMessage: String,
-        recentTurns: List<Pair<String, String>> = emptyList()
+        recentTurns: List<Pair<String, String>> = emptyList(),
+        detectedLanguage: String? = null
     ): Flow<String> {
-        val prompt = PromptBuilder.buildVoiceCompanionPrompt(userMessage, recentTurns)
+        val language = detectedLanguage?.let {
+            java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.ENGLISH)
+        }?.takeIf { it.isNotBlank() }
+        val prompt = PromptBuilder.buildVoiceCompanionPrompt(userMessage, recentTurns, language)
+        val languageInstruction = if (language == null) {
+            "Answer in the language of the latest user utterance."
+        } else {
+            "Answer in $language using its normal writing system. Do not translate the reply into English unless the user asks."
+        }
         val config = ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig.copy(
-            maxTokens = 220,
-            temperature = 0.6
+            maxTokens = 170,
+            temperature = 0.5,
+            systemPrompt = "You are CRUX, a friendly live voice assistant. $languageInstruction " +
+                "Speak directly in one or two short natural sentences, without markdown."
         )
-        return aiEngine.generateConversationStream(sessionId, prompt, config)
+        return aiEngine.generateStream(prompt, config)
     }
 
     // -------------------------------------------------------------
