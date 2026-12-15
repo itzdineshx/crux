@@ -238,9 +238,9 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 
 ### Option 1: Install Pre-Built APK (Ready to Use)
 1. Download the latest official release APK from **[GitHub Releases](https://github.com/itzdineshx/crux/releases/latest)**:
-   - **Production APK:** `app-release.apk` (v1.0.1 R8 Minified)
-   - **Size:** `~103.08 MB (108,090,797 bytes)`
-   - **SHA-256 Checksum:** `68701B688595C44F999A650429D28BAC90EBDF59C044C47BE800B664EA8296A6`
+   - **Production APK:** `app-release.apk` (`v1.1.1`, `arm64-v8a`, R8 Minified)
+   - **Size:** `~48.36 MB (50,711,744 bytes)`
+   - **SHA-256 Checksum:** Verify against `checksums.txt` attached to the corresponding [GitHub Release](https://github.com/itzdineshx/crux/releases/latest) (`Get-FileHash app-release.apk -Algorithm SHA256` on Windows or `sha256sum app-release.apk` on Linux/macOS).
 2. Open the APK on your Android device (ensure "Install from unknown sources" is enabled).
 3. On first launch, download or sideload the **Gemma 4 E2B IT** model (~2.58 GB) via the Model Setup screen.
 
@@ -257,7 +257,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 git clone https://github.com/itzdineshx/crux.git
 cd crux/android
 
-# 2. Run unit tests (272 tests)
+# 2. Run unit tests (352 tests)
 .\gradlew.bat testDebugUnitTest
 
 # 3. Run Android Lint verification

@@ -817,7 +817,7 @@ fun SettingsScreen(
             // ── INFO & PRIVACY ─────────────────────────────────────────────
             SettingsSectionHeader("INFO & PRIVACY")
             SettingsCard {
-                SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.1.0 · Apache 2.0", onClick = onNavigateToAbout)
+                SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.1.1 · Apache 2.0", onClick = onNavigateToAbout)
                 SettingsDivider()
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp),

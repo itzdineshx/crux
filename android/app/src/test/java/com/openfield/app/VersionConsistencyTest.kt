@@ -12,12 +12,12 @@ class VersionConsistencyTest {
         val file = File("src/main/java/com/openfield/app/feature/settings/SettingsScreen.kt")
         val content = file.readText()
         assertFalse(
-            "SettingsScreen must not hardcode obsolete version 1.0.1",
-            content.contains("v1.0.1")
+            "SettingsScreen must not hardcode obsolete version 1.0.1 or 1.1.0",
+            content.contains("v1.0.1") || content.contains("v1.1.0")
         )
         assertTrue(
-            "SettingsScreen must display current release version 1.1.0",
-            content.contains("v1.1.0 · Apache 2.0")
+            "SettingsScreen must display current release version 1.1.1",
+            content.contains("v1.1.1 · Apache 2.0")
         )
     }
 
@@ -26,12 +26,12 @@ class VersionConsistencyTest {
         val file = File("src/main/java/com/openfield/app/feature/settings/ProfileMenuSheet.kt")
         val content = file.readText()
         assertFalse(
-            "ProfileMenuSheet must not hardcode obsolete version 1.0.1",
-            content.contains("Version 1.0.1")
+            "ProfileMenuSheet must not hardcode obsolete version 1.0.1 or 1.1.0",
+            content.contains("Version 1.0.1") || content.contains("Version 1.1.0")
         )
         assertTrue(
-            "ProfileMenuSheet must display current release version 1.1.0",
-            content.contains("Version 1.1.0")
+            "ProfileMenuSheet must display current release version 1.1.1",
+            content.contains("Version 1.1.1")
         )
     }
 }

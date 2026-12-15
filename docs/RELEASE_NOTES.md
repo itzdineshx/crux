@@ -2,6 +2,28 @@
 
 The next build keeps the First Aid and Wilderness Survival packs out of new official distribution while their scope and source metadata are under review. Existing user-installed copies stay in the local library. Publisher and license fields may be unavailable for older packs.
 
+## Version 1.1.1 — Voice Companion, RAG Citation & Build Hardening Release
+
+**Release Date:** December 2026
+
+CRUX v1.1.1 builds on the v1.1.0 hardening baseline with multilingual voice companion fixes, stricter RAG/citation validation, and release CI/signing improvements.
+
+### Highlights & Key Improvements
+
+1. **Voice Companion & Multilingual Speech Recognition (BUG-022):**
+   - Multi-select voice language support (`VoiceLanguageManager`) with transparent offline English fallback and speech-recognizer fallback chain hardening.
+   - Resolved error-13 repeated model download prompts, TTS/call-loop race conditions, and download spinner state issues.
+2. **Document & AI Orchestration Reliability (BUG-020 / BUG-021):**
+   - Fixed `PdfTextExtractor` file URI and size resolution and cleanly rejected empty documents.
+   - Handled generating and error states in `AiOrchestrator.awaitReady` and refreshed model readiness on screen entry.
+   - Strengthened `CitationValidator` and Room v9 schema migration coverage.
+3. **CI/CD & Release Pipeline Hardening:**
+   - Enabled `abortOnError = true` for Android Lint (`lintDebug`) and added `assembleDebugAndroidTest lintDebug` to Android CI.
+   - Updated GitHub Release workflow to stage only published knowledge packs, verify SHA-256 digests, and publish `checksums.txt`.
+   - Verified **352 Android JVM unit tests** across **54 test suites** and **9 backend API tests**.
+
+---
+
 ## Version 1.1.0 — Production Hardening & Black-Box Quality Release
 
 **Release Date:** November 2026

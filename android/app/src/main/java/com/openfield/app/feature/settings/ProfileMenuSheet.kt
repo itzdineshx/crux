@@ -217,7 +217,7 @@ fun ProfileMenuSheet(
                 ProfileMenuItem(
                     icon = Icons.Default.Info,
                     title = "About CRUX",
-                    subtitle = "Version 1.1.0, architecture & license",
+                    subtitle = "Version 1.1.1, architecture & license",
                     onClick = {
                         onDismiss()
                         onNavigateToAbout()
