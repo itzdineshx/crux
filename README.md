@@ -4,15 +4,15 @@
 
 # 🌌 CRUX
 
-### **The Private, 100% Offline-First Android AI Companion**
-*Named after the southern celestial cross navigators used to find their way in complete darkness without maps or compasses. CRUX provides autonomous intelligence when you are off-grid, traveling, or offline.*
+### **Offline-First Android AI Companion**
+*Private, on-device AI assistance for everyday questions, learning, document Q&A, image understanding, voice dialogue, writing, and guided problem solving — powered by Gemma 4 E2B IT and Google LiteRT-LM.*
 
 ---
 
-[![Download APK](https://img.shields.io/github/v/release/itzdineshx/crux?label=Download%20APK&logo=android&color=1E88E5&style=for-the-badge)](https://github.com/itzdineshx/crux/releases/latest)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/itzdineshx/crux/android-ci.yml?branch=master&label=Android%20CI&logo=github&style=for-the-badge)](https://github.com/itzdineshx/crux/actions)
+[![Latest Release](https://img.shields.io/badge/Release-v1.1.1-1E88E5?style=for-the-badge&logo=android&logoColor=white)](https://github.com/itzdineshx/crux/releases/latest)
+[![Unit Tests](https://img.shields.io/badge/Tests-352%20Unit%20%2B%209%20API%20Passing-2E7D32?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/itzdineshx/crux/actions)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=for-the-badge)](LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/itzdineshx/crux?style=for-the-badge&color=FFD700)](https://github.com/itzdineshx/crux/stargazers)
+[![ABI](https://img.shields.io/badge/ABI-arm64--v8a-546E7A?style=for-the-badge)](docs/SUPPORTED_DEVICES.md)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=for-the-badge)](CONTRIBUTING.md)
 
 <br/>
@@ -47,13 +47,13 @@ Every major AI assistant today—ChatGPT, Claude, Copilot, Gemini—requires an 
 CRUX brings state-of-the-art **on-device language modeling (Gemma 4 E2B IT)** directly to your Android device via **Google LiteRT-LM**. Everything executes on your phone's processor. No cloud servers, no API tokens, no monthly subscriptions, and zero data leakage.
 
 Whether you are:
-- ✈️ **Traveling in Airplane Mode** with no cellular coverage,
-- 🌲 **Off-grid or in remote field environments** diagnosing machinery or electrical setups,
-- 🏥 **Handling confidential documents** that legally cannot leave your device,
-- 🎓 **Studying or revising textbooks** without internet distractions,
-- 🛡️ **Seeking absolute privacy** without companies training on your personal notes...
+- ✈️ **In Airplane Mode or low-connectivity areas** without reliable cellular coverage,
+- 🔧 **Diagnosing everyday hardware, software, or household issues** with step-by-step guidance,
+- 📄 **Handling personal or confidential documents** that should never leave your device,
+- 🎓 **Studying concepts and practicing with interactive quizzes** without cloud distractions,
+- 🛡️ **Seeking local-by-default privacy** with zero prompt telemetry or cloud inference...
 
-**CRUX is your autonomous, always-ready intelligence companion.**
+**CRUX keeps core AI processing and personal data on your Android device.**
 
 > *Note:* CRUX was formerly developed under the project codename OpenField.
 
@@ -134,12 +134,16 @@ CRUX rejects the "single generic chat transcript" pattern. Each capability is ba
 - Export directly to local Markdown (`.md`) or Plain Text (`.txt`) files on device storage.
 
 ### 7. 📚 My Library — 4-Section Knowledge Hub
-- **Knowledge Packs:** Pre-curated, verified offline domain guides (Linux system administration, electronics soldering/multimeter repair, classical mechanics, periodic table chemistry, Kotlin concurrency, and linguistics).
+- **Knowledge Packs:** Curated, SHA-256 verified offline domain guides (*Field Electronics & Hardware Troubleshooting*, *Programming & Developer Cheat Sheets*, *Computer & Tech*, *Devices & Repairs*, *Learning*, *Programming*, and *Languages*).
 - **My Documents:** Document manager showing extraction status, index health, and page count.
 - **Saved Answers:** Starred answers and snippets with markdown preview and 1-tap deletion.
-- **Downloads & Sideloading:** Live download status with **"Import Pack File (.zip) / Sideload"** supporting SAF and SD cards.
+- **Downloads & Sideloading:** Live download status with **"Import Pack File (.zip) / Sideload"** supporting SAF and local storage.
 
-### 8. 🔢 AI Utilities & Tools
+### 8. 🎙️ Voice Companion — Hands-Free Dialogue
+- Continuous turn-taking voice loop (`LISTENING` → `THINKING` → `SPEAKING`) with instant barge-in interruption.
+- Multi-select voice language support (`VoiceLanguageManager`) with transparent offline English fallback and sentence-pipelined TTS playback.
+
+### 9. 🔢 AI Utilities & Tools
 - **Deterministic Scientific Math Engine:** Evaluate expressions offline without LLM hallucinations ($P = I^2 \cdot R$, trigonometry, logarithm, exponentials).
 - **Fluid Unit Converter:** Length, mass, temperature, speed, data, and energy conversions with spring animations.
 - Offline text utilities: *Summarize*, *Explain*, *Translate*, and *Extract Structured Data*.
@@ -172,7 +176,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 │  Google LiteRT-LM • gemma-4-E2B-it.litertlm (CPU execution)            │
 ├────────────────────────────────────────────────────────────────────────┤
 │                       PERSISTENCE LAYER                                │
-│  Room Database (v8) • App-Private Internal Storage • FileProvider      │
+│  Room Database (v9) • App-Private Internal Storage • FileProvider      │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -225,7 +229,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 | **UI Framework** | Jetpack Compose | 2024.10.01 BOM | Declarative UI, Material 3 Light Theme |
 | **Local AI Engine** | Google LiteRT-LM | 0.19.1 | Low-latency on-device LLM runtime |
 | **Local AI Model** | Gemma 4 E2B IT | `litertlm` artifact | 2.58 GB quantized instruction-tuned model |
-| **Local Database** | Room over SQLite | 2.7.2 | Room v8 with FTS4 full-text search |
+| **Local Database** | Room over SQLite | 2.7.2 | Room v9 with FTS4 full-text search |
 | **Document Parsing**| PDFBox Android | 2.0.27.0 | Page-aware PDF text extraction |
 | **Vision / OCR** | ML Kit Text Recognition| 16.0.1 | 100% on-device offline OCR |
 | **Speech Audio** | Android Native Speech | API 26+ | `SpeechRecognizer` (STT) & `TextToSpeech` (TTS) |
@@ -292,6 +296,17 @@ This generates `.zip` bundles in `catalog/packs/` and updates `catalog/packs.jso
 
 ---
 
+## 📚 Documentation
+
+- **[Release Notes](docs/RELEASE_NOTES.md)** — Changelog for v1.1.1 and earlier releases
+- **[Supported Devices](docs/SUPPORTED_DEVICES.md)** — Minimum hardware, RAM, and Android version requirements
+- **[Privacy Policy](docs/PRIVACY.md)** — Local-by-default data handling and zero-telemetry commitments
+- **[Database Schema](docs/DATABASE.md)** — Room v9 tables, FTS4 indexing, and migration paths
+- **[Voice Capability ADR](docs/ADR_VOICE_CAPABILITY.md)** — On-device STT/TTS architecture and fallback decisions
+- **[FAQ](docs/FAQ.md)** — Common setup, model download, and offline usage questions
+
+---
+
 ## 🤝 Community & Contributing
 
 We welcome contributions from developers, researchers, technical writers, and designers around the world!
@@ -305,9 +320,7 @@ We welcome contributions from developers, researchers, technical writers, and de
 
 ## ⭐ Support CRUX
 
-If you believe in **offline-first, privacy-preserving AI for everyone**, please give this repository a ⭐ on GitHub! It helps more developers, travelers, and field workers discover the project.
-
-[![Star History Chart](https://api.star-history.com/svg?repos=itzdineshx/crux&type=Date)](https://star-history.com/#itzdineshx/crux&Date)
+If you believe in **offline-first, privacy-preserving AI for everyone**, please give this repository a ⭐ on GitHub! It helps more developers and learners discover the project.
 
 ---
 
