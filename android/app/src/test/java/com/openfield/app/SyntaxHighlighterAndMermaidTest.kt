@@ -57,4 +57,30 @@ class SyntaxHighlighterAndMermaidTest {
         assertTrue(extracted.startsWith("<svg"))
         assertTrue(extracted.endsWith("</svg>"))
     }
+
+    @Test
+    fun testParsers_fuzzAndHostileInputs_neverCrashOrHang() {
+        val hostileInputs = listOf(
+            "",
+            "   ",
+            "\u0000\u0000\u0000",
+            "<svg><broken",
+            "graph TD\n" + "A --> B\n".repeat(500),
+            "<svg>" + "<g>".repeat(100) + "</g>".repeat(100) + "</svg>",
+            "fun main() { " + "println('test'); ".repeat(500) + "}",
+            "🔥🚀💻 \uD83D\uDC68\u200D\uD83D\uDCBB עִבְרִית العربية ﷽",
+            "a".repeat(50_000)
+        )
+
+        for ((idx, input) in hostileInputs.withIndex()) {
+            val start = System.currentTimeMillis()
+            MermaidParser.isMermaidCode(input)
+            MermaidParser.parseSteps(input)
+            SvgParser.isSvg(input)
+            SvgParser.extractSvg(input)
+            SyntaxHighlighter.highlight(input, "kotlin")
+            val elapsed = System.currentTimeMillis() - start
+            assertTrue("Fuzz parse for item $idx took too long: ${elapsed}ms", elapsed < 1000)
+        }
+    }
 }

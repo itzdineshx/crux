@@ -9,21 +9,32 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 
 class AiOrchestrator(
-    val aiEngine: LocalAiEngine
+    val aiEngine: LocalAiEngine,
+    private val modelFileProvider: (() -> File?)? = null
 ) {
 
     fun isReady(): Boolean = aiEngine.isReady()
 
-    /** Waits for an in-progress model load (e.g. auto-load at app start) instead of failing immediately. */
+    /** Waits for an in-progress model load (e.g. auto-load at app start) or active generation instead of failing immediately. */
     suspend fun awaitReady(timeoutMs: Long = 120_000): Boolean {
         if (aiEngine.isReady()) return true
-        if (aiEngine.engineState.value !is AiEngineState.Loading) return false
-        val settled = withTimeoutOrNull(timeoutMs) {
-            aiEngine.engineState.first { it !is AiEngineState.Loading }
+        val currentState = aiEngine.engineState.value
+        if (currentState is AiEngineState.Uninitialized || currentState is AiEngineState.Error) {
+            val file = modelFileProvider?.invoke()
+            if (file != null && file.exists() && file.isFile) {
+                aiEngine.initialize(file)
+            }
         }
-        return settled != null && aiEngine.isReady()
+        if (aiEngine.engineState.value is AiEngineState.Loading || aiEngine.engineState.value is AiEngineState.Generating) {
+            val settled = withTimeoutOrNull(timeoutMs) {
+                aiEngine.engineState.first { it !is AiEngineState.Loading && it !is AiEngineState.Generating }
+            }
+            return settled != null && aiEngine.isReady()
+        }
+        return aiEngine.isReady()
     }
 
     fun cancelGeneration() {
@@ -68,16 +79,26 @@ class AiOrchestrator(
     }
 
     fun streamVoiceCompanion(
-        sessionId: String,
         userMessage: String,
-        recentTurns: List<Pair<String, String>> = emptyList()
+        recentTurns: List<Pair<String, String>> = emptyList(),
+        detectedLanguage: String? = null
     ): Flow<String> {
-        val prompt = PromptBuilder.buildVoiceCompanionPrompt(userMessage, recentTurns)
+        val language = detectedLanguage?.let {
+            java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.ENGLISH)
+        }?.takeIf { it.isNotBlank() }
+        val prompt = PromptBuilder.buildVoiceCompanionPrompt(userMessage, recentTurns, language)
+        val languageInstruction = if (language == null) {
+            "Answer in the language of the latest user utterance."
+        } else {
+            "Answer in $language using its normal writing system. Do not translate the reply into English unless the user asks."
+        }
         val config = ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig.copy(
-            maxTokens = 150,
-            temperature = 0.6
+            maxTokens = 170,
+            temperature = 0.5,
+            systemPrompt = "You are CRUX, a friendly live voice assistant. $languageInstruction " +
+                "Speak directly in one or two short natural sentences, without markdown."
         )
-        return aiEngine.generateConversationStream(sessionId, prompt, config)
+        return aiEngine.generateStream(prompt, config)
     }
 
     // -------------------------------------------------------------

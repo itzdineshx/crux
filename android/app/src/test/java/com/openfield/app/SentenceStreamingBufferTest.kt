@@ -100,4 +100,20 @@ class SentenceStreamingBufferTest {
         assertTrue(firstFlags[0])
         assertTrue(!firstFlags[1])
     }
+
+    @Test
+    fun buffer_handlesEllipsisAndQuotesGracefully() {
+        val sentences = mutableListOf<String>()
+        val buffer = SentenceStreamingBuffer { sentence, _ ->
+            sentences.add(sentence)
+        }
+
+        buffer.appendToken("Thinking... ")
+        buffer.appendToken("He said, \"This is ready.\" ")
+        buffer.appendToken("Next topic.")
+        buffer.flush()
+
+        assertTrue(sentences.isNotEmpty())
+        assertEquals("Thinking...", sentences[0])
+    }
 }

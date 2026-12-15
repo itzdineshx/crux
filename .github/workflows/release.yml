@@ -13,6 +13,8 @@ jobs:
   release:
     name: Build & Release CRUX
     runs-on: ubuntu-latest
+    environment: production
+    if: startsWith(github.ref, 'refs/tags/v')
 
     steps:
       - name: Checkout Code
@@ -43,15 +45,53 @@ jobs:
 
       - name: Assemble Release APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        env:
+          CRUX_KEYSTORE_BASE64: ${{ secrets.CRUX_KEYSTORE_BASE64 }}
+          CRUX_KEYSTORE_PASSWORD: ${{ secrets.CRUX_KEYSTORE_PASSWORD }}
+          CRUX_KEY_ALIAS: ${{ secrets.CRUX_KEY_ALIAS }}
+          CRUX_KEY_PASSWORD: ${{ secrets.CRUX_KEY_PASSWORD }}
+        run: |
+          set -eu
+          export CRUX_KEYSTORE_FILE="$RUNNER_TEMP/crux-release.keystore"
+          trap 'rm -f "$CRUX_KEYSTORE_FILE"' EXIT
+          umask 077
+          test -n "$CRUX_KEYSTORE_BASE64"
+          printf '%s' "$CRUX_KEYSTORE_BASE64" | base64 --decode > "$CRUX_KEYSTORE_FILE"
+          unset CRUX_KEYSTORE_BASE64
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Package Knowledge Packs
-        run: python scripts/package_knowledge_packs.py
+      - name: Stage Catalog and Verify Published Packs
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from urllib.parse import quote
+          from pathlib import Path
+          import shutil
+
+          catalog = Path("catalog")
+          target = Path("release-packs")
+          target.mkdir()
+          entries = json.loads((catalog / "packs.json").read_text(encoding="utf-8"))
+          published = [item for item in entries if item.get("distribution_status") != "review"]
+          release_base = (
+              os.environ["GITHUB_SERVER_URL"] + "/" + os.environ["GITHUB_REPOSITORY"]
+              + "/releases/download/" + quote(os.environ["GITHUB_REF_NAME"], safe="")
+          )
+          for item in published:
+              archive = catalog / "packs" / f"{item['id']}-{item['version']}.zip"
+              if hashlib.sha256(archive.read_bytes()).hexdigest() != item["checksum_sha256"]:
+                  raise SystemExit(f"Archive digest mismatch: {archive.name}")
+              shutil.copyfile(archive, target / archive.name)
+              item["download_url"] = release_base + "/" + quote(archive.name, safe="")
+          (target / "packs.json").write_text(json.dumps(published, indent=2), encoding="utf-8")
+          PY
 
       - name: Compute SHA-256 Checksums
         run: |
           sha256sum android/app/build/outputs/apk/release/app-release.apk > checksums.txt
-          sha256sum catalog/packs/*.zip >> checksums.txt
+          sha256sum release-packs/*.zip >> checksums.txt
           cat checksums.txt
 
       - name: Create GitHub Release
@@ -59,8 +99,8 @@ jobs:
         with:
           files: |
             android/app/build/outputs/apk/release/app-release.apk
-            catalog/packs/*.zip
-            catalog/packs.json
+            release-packs/*.zip
+            release-packs/packs.json
             checksums.txt
           generate_release_notes: true
           draft: false

@@ -4,7 +4,7 @@
 **Status:** Verified & Enforced  
 **Last Audited:** November 2026
 
-CRUX is designed from the ground up as an offline-first, private AI assistant. All inference, personal conversations, documents, images, and preferences remain strictly on the local device.
+CRUX is designed from the ground up as an offline-first, private AI assistant. Core AI inference runs on the device. By default, personal conversations, documents, images, preferences, and speech recognition stay local. If you turn off Offline Mode and opt into online speech fallback, Android's recognition provider may process microphone audio online. Explicit exports and sharing use the destination you choose.
 
 ---
 

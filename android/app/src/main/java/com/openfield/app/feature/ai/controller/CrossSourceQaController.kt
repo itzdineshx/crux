@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import java.util.UUID
 
 /**
@@ -43,22 +44,32 @@ class CrossSourceQaController(
     private val _showEvidenceExplorer = MutableStateFlow(false)
     val showEvidenceExplorer: StateFlow<Boolean> = _showEvidenceExplorer.asStateFlow()
 
+    private val evidenceByMessageId = java.util.concurrent.ConcurrentHashMap<String, List<KnowledgeEvidence>>()
+    private val _displayedEvidence = MutableStateFlow<List<KnowledgeEvidence>>(emptyList())
+    val displayedEvidence: StateFlow<List<KnowledgeEvidence>> = _displayedEvidence.asStateFlow()
+
     private var activeJob: Job? = null
 
     fun setScope(sources: List<KnowledgeSource>, collection: KnowledgeCollection? = null) {
+        stopGeneration()
+        _displayedEvidence.value = emptyList()
+        _showEvidenceExplorer.value = false
+        evidenceByMessageId.clear()
         _selectedSources.value = sources
         _activeCollection.value = collection
         _messages.value = emptyList()
         _currentEvidence.value = emptyList()
     }
 
-    fun toggleEvidenceExplorer(show: Boolean) {
-        _showEvidenceExplorer.value = show
+    fun toggleEvidenceExplorer(show: Boolean, messageId: String? = null) {
+        val evidence = if (messageId == null) _currentEvidence.value else evidenceByMessageId[messageId].orEmpty()
+        _displayedEvidence.value = if (show) evidence else emptyList()
+        _showEvidenceExplorer.value = show && evidence.isNotEmpty()
     }
 
     fun askQuestion(query: String) {
         val trimmed = query.trim()
-        if (trimmed.isBlank() || _isGenerating.value) return
+        if (trimmed.isBlank() || _isGenerating.value || _selectedSources.value.isEmpty()) return
 
         val userMessage = ChatMessage(
             id = UUID.randomUUID().toString(),
@@ -81,7 +92,20 @@ class CrossSourceQaController(
             try {
                 val sourceIds = _selectedSources.value.map { it.id }
                 val evidence = crossSourceRetriever.retrieveEvidence(trimmed, sourceIds)
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 _currentEvidence.value = evidence
+                evidenceByMessageId[assistantMessageId] = evidence
+                if (evidence.isEmpty()) {
+                    _messages.value = _messages.value.map { message ->
+                        if (message.id == assistantMessageId) {
+                            message.copy(
+                                text = "The selected sources do not contain sufficient information to answer this question.",
+                                isComplete = true
+                            )
+                        } else message
+                    }
+                    return@launch
+                }
 
                 val scopeTitle = _activeCollection.value?.name ?: "Selected Sources (${_selectedSources.value.size})"
                 val prompt = PromptBuilder.buildCrossSourceQaPrompt(
@@ -101,7 +125,7 @@ class CrossSourceQaController(
                 }
 
                 // Post-generation citation verification
-                val validation = CitationValidator.validate(accumulatedText, evidence)
+                val validation = CitationValidator.validateEvidenceMarkers(accumulatedText, evidence)
                 _messages.value = _messages.value.map { msg ->
                     if (msg.id == assistantMessageId) {
                         msg.copy(

@@ -35,10 +35,11 @@ object ModelCatalog {
         displayName = "Gemma 4 E2B IT",
         description = "Official on-device multimodal model for text reasoning, vision understanding, document Q&A, and troubleshooting.",
         fileName = "gemma-4-E2B-it.litertlm",
-        sizeBytes = 2_770_216_960L, // ~2.58 GB
+        sizeBytes = 2_588_147_712L,
         formattedSize = "2.58 GB",
-        downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
+        downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/2e12bfd869b2962984f97a1f2a26807316d534cc/gemma-4-E2B-it.litertlm",
         repository = "litert-community/gemma-4-E2B-it-litert-lm",
+        sha256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
         supportsVision = true,
         isRecommended = true,
         contextLength = 4096
@@ -47,5 +48,5 @@ object ModelCatalog {
     val ALL_MODELS = listOf(GEMMA_4_E2B)
 
     fun findById(id: String): ModelInfo? = ALL_MODELS.find { it.id == id }
-    fun findByFileName(fileName: String): ModelInfo? = if (fileName.contains("gemma-4", ignoreCase = true) || fileName == GEMMA_4_E2B.fileName) GEMMA_4_E2B else null
+    fun findByFileName(fileName: String): ModelInfo? = if (fileName.equals(GEMMA_4_E2B.fileName, ignoreCase = true)) GEMMA_4_E2B else null
 }

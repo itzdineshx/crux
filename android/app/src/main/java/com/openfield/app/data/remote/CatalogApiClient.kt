@@ -112,7 +112,7 @@ class CatalogApiClient(
                             val downloadUrl = obj.optString("download_url").ifBlank { null }
                             manifests.add(
                                 KnowledgePackManifest(
-                                    packId = obj.getString("pack_id"),
+                                    packId = obj.optString("pack_id").ifBlank { obj.optString("id") },
                                     title = packTitle,
                                     description = packDesc,
                                     category = packCategory,
@@ -165,25 +165,26 @@ class CatalogApiClient(
             // Follow HTTP redirects (GitHub Releases redirects to AWS/Azure/Fastly CDN)
             while (redirectCount < maxRedirects) {
                 val url = URL(currentUrl)
+                require(url.protocol == "https") { "Knowledge pack downloads require HTTPS." }
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
                     readTimeout = 15000
                     instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "OpenField-Android")
+                    setRequestProperty("User-Agent", "CRUX-Android/1.1.0")
                 }
 
                 val responseCode = connection.responseCode
                 if (responseCode in 300..399) {
                     val location = connection.getHeaderField("Location")
                         ?: return@withContext Result.failure(IllegalStateException("Redirect without Location header"))
-                    currentUrl = location
+                    currentUrl = URL(url, location).toString()
                     connection.disconnect()
                     redirectCount++
                 } else if (responseCode == HttpURLConnection.HTTP_OK) {
                     break
                 } else {
-                    return@withContext Result.failure(IllegalStateException("HTTP download failed with code $responseCode"))
+                    return@withContext Result.failure(PackDownloadHttpException(responseCode))
                 }
             }
 
@@ -196,6 +197,7 @@ class CatalogApiClient(
                     val buffer = ByteArray(8192)
                     var read: Int
                     while (input.read(buffer).also { read = it } != -1) {
+                        require(downloadedBytes + read <= 50L * 1024 * 1024) { "Knowledge pack exceeds the download limit." }
                         output.write(buffer, 0, read)
                         downloadedBytes += read
                         if (totalBytes > 0 && onProgress != null) {
@@ -215,3 +217,5 @@ class CatalogApiClient(
         }
     }
 }
+
+class PackDownloadHttpException(val statusCode: Int) : java.io.IOException("Pack download returned HTTP $statusCode")

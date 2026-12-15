@@ -36,14 +36,15 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
         val targetFile = storageManager.getModelFile(model.fileName)
         val tempFile = File(storageManager.modelsDir, "${model.fileName}.download")
 
-        if (!storageManager.hasEnoughSpaceFor(model.sizeBytes)) {
+        if (!storageManager.hasEnoughSpaceFor((model.sizeBytes - tempFile.length()).coerceAtLeast(0))) {
             return@withContext Result.failure(
                 IllegalStateException("Insufficient disk space. Needed: ${model.formattedSize}")
             )
         }
 
         // Resume support — if partial download exists, pick up from there
-        val existingBytes = if (tempFile.exists() && tempFile.isFile) tempFile.length() else 0L
+        if (tempFile.length() >= model.sizeBytes) tempFile.delete()
+        val existingBytes = if (tempFile.isFile) tempFile.length() else 0L
 
         var connection: HttpURLConnection? = null
         var inputStream: InputStream? = null
@@ -53,13 +54,14 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
             // Follow redirects manually so we can honor cross-protocol redirects (http -> https) that
             // HttpURLConnection otherwise drops silently.
             val finalUrl = followRedirects(model.downloadUrl)
+            require(URL(finalUrl).protocol == "https") { "Model downloads require HTTPS." }
 
             connection = (URL(finalUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 30_000
                 readTimeout = 120_000
                 requestMethod = "GET"
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "OpenField-Android/1.0")
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "CRUX-Android/1.1.0")
                 setRequestProperty("Accept", "application/octet-stream, */*")
                 if (existingBytes > 0) {
                     setRequestProperty("Range", "bytes=$existingBytes-")
@@ -76,6 +78,11 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
                 )
             }
 
+            if (isPartial && connection.getHeaderField("Content-Range") !=
+                "bytes $existingBytes-${model.sizeBytes - 1}/${model.sizeBytes}") {
+                tempFile.delete()
+                return@withContext Result.failure(IllegalStateException("Invalid resumed model download range."))
+            }
             // If server ignored Range and returned full stream, restart from zero
             val startBytes = if (isPartial) existingBytes else 0L
             if (!isPartial && existingBytes > 0) {
@@ -102,6 +109,11 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
             while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                 if (cancelRequested) {
                     throw CancellationException("Model download cancelled by user")
+                }
+                if (totalBytesRead + bytesRead > model.sizeBytes) {
+                    outputStream.close()
+                    tempFile.delete()
+                    return@withContext Result.failure(IllegalStateException("Model download exceeds the expected size."))
                 }
                 outputStream.write(buffer, 0, bytesRead)
                 totalBytesRead += bytesRead
@@ -135,33 +147,15 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
             outputStream.flush()
             outputStream.fd.sync()
 
-            // Minimum size guard — real LiteRT models are hundreds of MB; reject error HTML or LFS pointer files
-            val minExpected = (model.sizeBytes / 2L).coerceAtLeast(10_000_000L)
-            if (tempFile.length() < minExpected) {
-                val got = tempFile.length()
+            outputStream.close()
+            if (tempFile.length() != model.sizeBytes) {
+                return@withContext Result.failure(IllegalStateException("Model download is incomplete. Retry to resume."))
+            }
+            if (model.sha256 == null || !storageManager.verifySha256(tempFile, model.sha256)) {
                 tempFile.delete()
-                return@withContext Result.failure(
-                    IllegalStateException(
-                        "Downloaded file is too small (${got / (1024 * 1024)} MB, expected ~${model.sizeBytes / (1024 * 1024)} MB). The URL may require authentication, be rate limited, or the connection dropped."
-                    )
-                )
+                return@withContext Result.failure(IllegalStateException("Model integrity verification failed."))
             }
-
-            if (model.sha256 != null) {
-                val isValid = storageManager.verifySha256(tempFile, model.sha256)
-                if (!isValid) {
-                    tempFile.delete()
-                    return@withContext Result.failure(
-                        IllegalStateException("SHA-256 integrity check failed. The downloaded file is corrupted.")
-                    )
-                }
-            }
-
-            if (targetFile.exists()) targetFile.delete()
-            if (!tempFile.renameTo(targetFile)) {
-                tempFile.copyTo(targetFile, overwrite = true)
-                tempFile.delete()
-            }
+            android.system.Os.rename(tempFile.absolutePath, targetFile.absolutePath)
 
             _downloadProgress.value = null
             Result.success(targetFile)
@@ -176,6 +170,7 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
             _downloadProgress.value = null
             Result.failure(e)
         } finally {
+            _downloadProgress.value = null
             try { outputStream?.close() } catch (ignored: Throwable) {}
             try { inputStream?.close() } catch (ignored: Throwable) {}
             try { connection?.disconnect() } catch (ignored: Throwable) {}
@@ -195,12 +190,13 @@ class ModelDownloadManager(private val storageManager: ModelStorageManager) {
         var current = initialUrl
         var hops = 0
         while (hops < maxHops) {
+            require(URL(current).protocol == "https") { "Model downloads require HTTPS." }
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 30_000
                 readTimeout = 30_000
                 requestMethod = "HEAD"
-                setRequestProperty("User-Agent", "OpenField-Android/1.0")
+                setRequestProperty("User-Agent", "CRUX-Android/1.1.0")
             }
             val code = try { conn.responseCode } catch (t: Throwable) { -1 }
             val location = conn.getHeaderField("Location")

@@ -40,6 +40,9 @@ jobs:
       - name: Assemble Debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
+      - name: Compile Instrumentation Tests and Run Lint
+        run: ./gradlew assembleDebugAndroidTest lintDebug --no-daemon --stacktrace
+
       - name: Archive Debug APK
         uses: actions/upload-artifact@v4
         with:

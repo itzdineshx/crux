@@ -1,0 +1,1172 @@
+﻿  bash arg: -p
+  bash arg: com.openfield.app
+  bash arg: --throttle
+  bash arg: 100
+  bash arg: -s
+  bash arg: 4242
+  bash arg: -v
+  bash arg: 5000
+:Monkey: seed=4242 count=5000
+:AllowPackage: com.openfield.app
+:IncludeCategory: android.intent.category.LAUNCHER
+:IncludeCategory: android.intent.category.MONKEY
+// Event percentages:
+//   0: 15.0%
+//   1: 10.0%
+//   2: 2.0%
+//   3: 15.0%
+//   4: -0.0%
+//   5: -0.0%
+//   6: 25.0%
+//   7: 15.0%
+//   8: 2.0%
+//   9: 2.0%
+//   10: 1.0%
+//   11: 13.0%
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(197.0,367.0)
+:Sending Touch (ACTION_UP): 0:(187.45117,367.17285)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(237.0,1329.0)
+:Sending Touch (ACTION_UP): 0:(237.60059,1328.6719)
+:Sending Touch (ACTION_DOWN): 0:(190.0,25.0)
+:Sending Touch (ACTION_UP): 0:(223.62695,50.848633)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(17.0,1084.0)
+:Sending Touch (ACTION_UP): 0:(12.635742,1080.1807)
+:Sending Touch (ACTION_DOWN): 0:(589.0,1177.0)
+:Sending Touch (ACTION_UP): 0:(586.4258,1174.4434)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,3.0)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(124.0,1446.0)
+:Sending Touch (ACTION_UP): 0:(125.80078,1447.7793)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(594.0,1004.0)
+:Sending Touch (ACTION_UP): 0:(590.4287,1001.0)
+    //[calendar_time:2026-11-23 01:36:40.097  system_uptime:18137798]
+    // Sending event #100
+    //[calendar_time:2026-11-23 01:36:40.219  system_uptime:18137899]
+    // Sending event #100
+:Sending Touch (ACTION_DOWN): 0:(390.0,1423.0)
+:Sending Touch (ACTION_UP): 0:(395.64258,1437.9795)
+:Sending Touch (ACTION_DOWN): 0:(258.0,350.0)
+:Sending Touch (ACTION_UP): 0:(259.83203,356.10938)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,4.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(94.0,1415.0)
+:Sending Touch (ACTION_UP): 0:(97.33008,1403.1885)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,-1.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(455.0,1065.0)
+:Sending Touch (ACTION_UP): 0:(457.33203,1071.7393)
+:Sending Touch (ACTION_DOWN): 0:(543.0,579.0)
+:Sending Touch (ACTION_UP): 0:(543.541,624.6367)
+:Sending Touch (ACTION_DOWN): 0:(627.0,1230.0)
+:Sending Touch (ACTION_UP): 0:(627.2197,1237.0508)
+:Sending Touch (ACTION_DOWN): 0:(660.0,1203.0)
+:Sending Touch (ACTION_UP): 0:(562.2451,1143.5967)
+:Sending Touch (ACTION_DOWN): 0:(617.0,594.0)
+:Sending Touch (ACTION_UP): 0:(622.5332,593.9199)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(365.0,1197.0)
+:Sending Touch (ACTION_UP): 0:(442.20996,1203.2734)
+:Sending Touch (ACTION_DOWN): 0:(664.0,294.0)
+:Sending Touch (ACTION_UP): 0:(651.0635,283.2246)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,4.0)
+    //[calendar_time:2026-11-23 01:36:42.661  system_uptime:18140341]
+    // Sending event #200
+:Sending Touch (ACTION_DOWN): 0:(217.0,969.0)
+:Sending Touch (ACTION_UP): 0:(229.09473,970.0762)
+:Sending Touch (ACTION_DOWN): 0:(625.0,1327.0)
+:Sending Touch (ACTION_UP): 0:(574.16504,1265.6025)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(313.0,130.0)
+:Sending Touch (ACTION_UP): 0:(313.6504,132.22168)
+:Sending Touch (ACTION_DOWN): 0:(495.0,311.0)
+:Sending Touch (ACTION_UP): 0:(406.1836,421.5)
+:Sending Touch (ACTION_DOWN): 0:(198.0,437.0)
+:Sending Touch (ACTION_UP): 0:(152.41406,445.58105)
+:Sending Touch (ACTION_DOWN): 0:(363.0,359.0)
+:Sending Touch (ACTION_UP): 0:(398.12207,366.8877)
+:Sending Touch (ACTION_DOWN): 0:(514.0,212.0)
+:Sending Touch (ACTION_UP): 0:(527.3096,211.19434)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(62.0,1431.0)
+:Sending Touch (ACTION_UP): 0:(59.871094,1429.4092)
+:Sending Touch (ACTION_DOWN): 0:(523.0,196.0)
+:Sending Touch (ACTION_UP): 0:(515.459,203.88477)
+:Sending Touch (ACTION_DOWN): 0:(195.0,127.0)
+    //[calendar_time:2026-11-23 01:36:45.084  system_uptime:18142764]
+    // Sending event #300
+:Sending Touch (ACTION_UP): 0:(148.55273,83.3584)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,2.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(241.0,1148.0)
+:Sending Touch (ACTION_UP): 0:(181.81445,1153.8223)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(522.0,378.0)
+:Sending Touch (ACTION_UP): 0:(532.54785,378.0254)
+:Sending Touch (ACTION_DOWN): 0:(482.0,861.0)
+:Sending Touch (ACTION_UP): 0:(523.459,827.5127)
+:Sending Touch (ACTION_DOWN): 0:(142.0,1262.0)
+:Sending Touch (ACTION_UP): 0:(150.89355,1253.0381)
+:Sending Touch (ACTION_DOWN): 0:(711.0,1147.0)
+:Sending Touch (ACTION_UP): 0:(720.0,1129.7871)
+:Sending Touch (ACTION_DOWN): 0:(323.0,1461.0)
+:Sending Touch (ACTION_UP): 0:(331.1582,1460.9531)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-1.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+    // Rejecting start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.android.settings/.Settings$TetherSettingsActivity } in package com.android.settings
+:Sending Touch (ACTION_DOWN): 0:(165.0,1294.0)
+:Sending Touch (ACTION_UP): 0:(168.125,1308.2998)
+:Sending Touch (ACTION_DOWN): 0:(417.0,919.0)
+:Sending Touch (ACTION_UP): 0:(408.67578,921.6846)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-3.0)
+    //[calendar_time:2026-11-23 01:36:47.813  system_uptime:18145494]
+    // Sending event #400
+:Sending Trackball (ACTION_MOVE): 0:(4.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-1.0)
+:Sending Touch (ACTION_DOWN): 0:(105.0,477.0)
+:Sending Touch (ACTION_UP): 0:(106.427734,482.48047)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-2.0)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(112.0,683.0)
+:Sending Touch (ACTION_UP): 0:(192.61328,788.79785)
+:Sending Touch (ACTION_DOWN): 0:(555.0,944.0)
+:Sending Touch (ACTION_UP): 0:(553.4365,914.0713)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(398.0,1336.0)
+:Sending Touch (ACTION_UP): 0:(392.92773,1336.5176)
+:Sending Touch (ACTION_DOWN): 0:(407.0,906.0)
+:Sending Touch (ACTION_UP): 0:(437.76855,947.7588)
+    //[calendar_time:2026-11-23 01:36:50.761  system_uptime:18148441]
+    // Sending event #500
+:Sending Touch (ACTION_DOWN): 0:(701.0,1405.0)
+:Sending Touch (ACTION_UP): 0:(720.0,1405.3643)
+:Sending Touch (ACTION_DOWN): 0:(223.0,908.0)
+:Sending Touch (ACTION_UP): 0:(238.62598,913.7178)
+:Sending Touch (ACTION_DOWN): 0:(516.0,105.0)
+:Sending Touch (ACTION_UP): 0:(518.31055,111.33789)
+    // Rejecting start of Intent { act=android.settings.WIRELESS_SETTINGS cmp=com.android.settings/.Settings$NetworkDashboardActivity } in package com.android.settings
+:Sending Trackball (ACTION_MOVE): 0:(2.0,1.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,3.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(184.0,407.0)
+:Sending Touch (ACTION_UP): 0:(193.38086,431.26465)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,2.0)
+    //[calendar_time:2026-11-23 01:36:53.948  system_uptime:18151628]
+    // Sending event #600
+:Sending Touch (ACTION_DOWN): 0:(248.0,269.0)
+:Sending Touch (ACTION_UP): 0:(260.77344,267.78027)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(442.0,596.0)
+:Sending Touch (ACTION_UP): 0:(435.70996,594.7422)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(637.0,1157.0)
+:Sending Touch (ACTION_UP): 0:(639.34863,1152.3438)
+:Sending Touch (ACTION_DOWN): 0:(136.0,685.0)
+:Sending Touch (ACTION_UP): 0:(136.22559,683.0508)
+:Sending Touch (ACTION_DOWN): 0:(366.0,692.0)
+:Sending Touch (ACTION_UP): 0:(478.0869,643.99414)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(591.0,787.0)
+:Sending Touch (ACTION_UP): 0:(552.8789,825.375)
+:Sending Touch (ACTION_DOWN): 0:(349.0,115.0)
+:Sending Touch (ACTION_UP): 0:(356.46094,114.5293)
+:Sending Touch (ACTION_DOWN): 0:(695.0,786.0)
+:Sending Touch (ACTION_UP): 0:(700.99316,788.16016)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,1.0)
+    //[calendar_time:2026-11-23 01:36:56.655  system_uptime:18154334]
+    // Sending event #700
+:Sending Touch (ACTION_DOWN): 0:(525.0,275.0)
+:Sending Touch (ACTION_UP): 0:(529.0762,285.5996)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(457.0,1029.0)
+:Sending Touch (ACTION_UP): 0:(532.3076,978.4414)
+:Sending Touch (ACTION_DOWN): 0:(404.0,1438.0)
+:Sending Touch (ACTION_UP): 0:(339.63477,1424.0264)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(170.0,656.0)
+:Sending Touch (ACTION_UP): 0:(182.11133,659.13184)
+:Sending Touch (ACTION_DOWN): 0:(684.0,1288.0)
+:Sending Touch (ACTION_UP): 0:(672.2969,1293.2207)
+:Sending Flip keyboardOpen=false
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,0.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(327.0,69.0)
+:Sending Touch (ACTION_UP): 0:(358.33984,14.474609)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-5.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,2.0)
+    //[calendar_time:2026-11-23 01:36:59.849  system_uptime:18157528]
+    // Sending event #800
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(59.0,1344.0)
+:Sending Touch (ACTION_UP): 0:(67.990234,1393.5586)
+:Sending Flip keyboardOpen=true
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Touch (ACTION_DOWN): 0:(445.0,1171.0)
+:Sending Touch (ACTION_UP): 0:(429.78906,1153.96)
+    // Rejecting start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.google.android.calendar/com.android.calendar.AllInOneActivity } in package com.google.android.calendar
+:Sending Touch (ACTION_DOWN): 0:(108.0,209.0)
+:Sending Touch (ACTION_UP): 0:(107.413086,208.79102)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(3.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(647.0,1463.0)
+:Sending Touch (ACTION_UP): 0:(720.0,1485.0674)
+    // activityResuming(com.openfield.app)
+:Sending Touch (ACTION_DOWN): 0:(215.0,110.0)
+:Sending Touch (ACTION_UP): 0:(199.52344,114.256836)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,-3.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,-2.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(129.0,851.0)
+:Sending Touch (ACTION_UP): 0:(127.19531,848.03516)
+:Sending Touch (ACTION_DOWN): 0:(473.0,1461.0)
+:Sending Touch (ACTION_UP): 0:(475.01758,1461.833)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,2.0)
+    //[calendar_time:2026-11-23 01:37:02.919  system_uptime:18160599]
+    // Sending event #900
+:Sending Touch (ACTION_DOWN): 0:(593.0,12.0)
+:Sending Touch (ACTION_UP): 0:(589.12695,4.4121094)
+:Sending Flip keyboardOpen=false
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Touch (ACTION_DOWN): 0:(594.0,1364.0)
+:Sending Touch (ACTION_UP): 0:(580.9238,1366.918)
+:Sending Touch (ACTION_DOWN): 0:(624.0,202.0)
+:Sending Touch (ACTION_UP): 0:(625.4404,196.7998)
+:Sending Touch (ACTION_DOWN): 0:(148.0,1434.0)
+:Sending Touch (ACTION_UP): 0:(204.85547,1441.5332)
+:Sending Touch (ACTION_DOWN): 0:(450.0,1302.0)
+:Sending Touch (ACTION_UP): 0:(426.33984,1228.6562)
+:Sending Touch (ACTION_DOWN): 0:(65.0,906.0)
+:Sending Touch (ACTION_UP): 0:(61.83008,902.82715)
+:Sending Touch (ACTION_DOWN): 0:(417.0,1170.0)
+:Sending Touch (ACTION_UP): 0:(407.14062,1170.9609)
+:Sending Touch (ACTION_DOWN): 0:(229.0,737.0)
+:Sending Touch (ACTION_UP): 0:(212.32715,734.0586)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(657.0,1503.0)
+:Sending Touch (ACTION_UP): 0:(669.20215,1507.0)
+:Sending Touch (ACTION_DOWN): 0:(673.0,845.0)
+:Sending Touch (ACTION_UP): 0:(707.5176,826.0625)
+:Sending Touch (ACTION_DOWN): 0:(85.0,0.0)
+:Sending Touch (ACTION_UP): 0:(0.0,38.604492)
+:Sending Touch (ACTION_DOWN): 0:(438.0,1478.0)
+:Sending Touch (ACTION_UP): 0:(442.74023,1476.5049)
+    //[calendar_time:2026-11-23 01:37:06.136  system_uptime:18163816]
+    // Sending event #1000
+    //[calendar_time:2026-11-23 01:37:06.237  system_uptime:18163917]
+    // Sending event #1000
+:Sending Trackball (ACTION_MOVE): 0:(4.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(115.0,419.0)
+:Sending Touch (ACTION_UP): 0:(117.35449,421.14844)
+:Sending Touch (ACTION_DOWN): 0:(168.0,1329.0)
+:Sending Touch (ACTION_UP): 0:(186.1914,1344.8496)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,3.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-4.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(648.0,733.0)
+:Sending Touch (ACTION_UP): 0:(650.1328,735.374)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-5.0)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(35.0,1376.0)
+:Sending Touch (ACTION_UP): 0:(38.529297,1375.8555)
+:Sending Touch (ACTION_DOWN): 0:(308.0,351.0)
+:Sending Touch (ACTION_UP): 0:(309.26172,348.93945)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(151.0,791.0)
+    //[calendar_time:2026-11-23 01:37:07.927  system_uptime:18165607]
+    // Sending event #1100
+:Sending Touch (ACTION_UP): 0:(126.984375,782.38086)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(648.0,871.0)
+:Sending Touch (ACTION_UP): 0:(654.71875,877.0703)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(609.0,1102.0)
+:Sending Touch (ACTION_UP): 0:(601.31836,1095.4365)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-3.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(280.0,1255.0)
+:Sending Touch (ACTION_UP): 0:(285.6787,1259.2158)
+:Sending Touch (ACTION_DOWN): 0:(205.0,554.0)
+:Sending Touch (ACTION_UP): 0:(230.91602,601.5166)
+:Sending Touch (ACTION_DOWN): 0:(506.0,1485.0)
+:Sending Touch (ACTION_UP): 0:(502.77246,1447.6182)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-1.0)
+:Sending Touch (ACTION_DOWN): 0:(395.0,1016.0)
+:Sending Touch (ACTION_UP): 0:(383.48926,1012.8994)
+:Sending Touch (ACTION_DOWN): 0:(451.0,1067.0)
+:Sending Touch (ACTION_UP): 0:(434.34082,1068.7295)
+    //[calendar_time:2026-11-23 01:37:10.859  system_uptime:18168539]
+    // Sending event #1200
+:Sending Touch (ACTION_DOWN): 0:(53.0,307.0)
+:Sending Touch (ACTION_UP): 0:(87.93164,253.9961)
+:Sending Touch (ACTION_DOWN): 0:(553.0,1004.0)
+:Sending Touch (ACTION_UP): 0:(557.7031,1006.1094)
+:Sending Touch (ACTION_DOWN): 0:(566.0,589.0)
+:Sending Touch (ACTION_UP): 0:(586.5869,593.88184)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-3.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-3.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(168.0,190.0)
+:Sending Touch (ACTION_UP): 0:(201.5039,106.481445)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,3.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(432.0,1310.0)
+:Sending Touch (ACTION_UP): 0:(424.01465,1296.0303)
+:Sending Touch (ACTION_DOWN): 0:(212.0,393.0)
+:Sending Touch (ACTION_UP): 0:(215.69629,411.85156)
+:Sending Touch (ACTION_DOWN): 0:(182.0,417.0)
+:Sending Touch (ACTION_UP): 0:(183.12012,416.41895)
+:Sending Touch (ACTION_DOWN): 0:(226.0,1173.0)
+:Sending Touch (ACTION_UP): 0:(212.45312,1174.0791)
+:Sending Touch (ACTION_DOWN): 0:(570.0,154.0)
+:Sending Touch (ACTION_UP): 0:(567.57324,165.27246)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-5.0)
+    //[calendar_time:2026-11-23 01:37:12.649  system_uptime:18170328]
+    // Sending event #1300
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,4.0)
+    // activityResuming(com.openfield.app)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(664.0,15.0)
+:Sending Touch (ACTION_UP): 0:(662.9365,20.573242)
+:Sending Touch (ACTION_DOWN): 0:(12.0,1018.0)
+:Sending Touch (ACTION_UP): 0:(15.607422,1017.9346)
+:Sending Touch (ACTION_DOWN): 0:(36.0,1213.0)
+:Sending Touch (ACTION_UP): 0:(20.867188,1215.9961)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(3.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(231.0,986.0)
+:Sending Touch (ACTION_UP): 0:(237.09961,932.83105)
+:Sending Touch (ACTION_DOWN): 0:(353.0,181.0)
+:Sending Touch (ACTION_UP): 0:(348.13574,192.15332)
+:Sending Flip keyboardOpen=true
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Trackball (ACTION_MOVE): 0:(1.0,-4.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,4.0)
+    //[calendar_time:2026-11-23 01:37:16.532  system_uptime:18174212]
+    // Sending event #1400
+:Sending Touch (ACTION_DOWN): 0:(244.0,706.0)
+:Sending Touch (ACTION_UP): 0:(231.99414,699.2705)
+:Sending Touch (ACTION_DOWN): 0:(510.0,1156.0)
+:Sending Touch (ACTION_UP): 0:(515.2656,1160.0322)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,1.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(422.0,286.0)
+:Sending Touch (ACTION_UP): 0:(414.9004,273.74316)
+:Sending Touch (ACTION_DOWN): 0:(110.0,217.0)
+:Sending Touch (ACTION_UP): 0:(109.33203,215.67969)
+:Sending Touch (ACTION_DOWN): 0:(135.0,365.0)
+:Sending Touch (ACTION_UP): 0:(135.04102,366.20898)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,1.0)
+:Sending Touch (ACTION_DOWN): 0:(558.0,443.0)
+:Sending Touch (ACTION_UP): 0:(597.5,378.56543)
+:Sending Touch (ACTION_DOWN): 0:(152.0,186.0)
+:Sending Touch (ACTION_UP): 0:(189.81934,233.6123)
+:Sending Flip keyboardOpen=false
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Touch (ACTION_DOWN): 0:(623.0,659.0)
+:Sending Touch (ACTION_UP): 0:(623.56934,645.37695)
+:Sending Touch (ACTION_DOWN): 0:(541.0,1145.0)
+:Sending Touch (ACTION_UP): 0:(540.43164,1139.5977)
+    //[calendar_time:2026-11-23 01:37:19.586  system_uptime:18177266]
+    // Sending event #1500
+:Sending Touch (ACTION_DOWN): 0:(138.0,717.0)
+:Sending Touch (ACTION_UP): 0:(135.20117,710.66895)
+:Sending Touch (ACTION_DOWN): 0:(154.0,267.0)
+:Sending Touch (ACTION_UP): 0:(141.26367,197.77344)
+:Sending Touch (ACTION_DOWN): 0:(469.0,555.0)
+:Sending Touch (ACTION_UP): 0:(497.4961,521.7578)
+:Sending Touch (ACTION_DOWN): 0:(15.0,236.0)
+:Sending Touch (ACTION_UP): 0:(102.99219,250.72559)
+    // activityResuming(com.openfield.app)
+:Sending Touch (ACTION_DOWN): 0:(359.0,326.0)
+:Sending Touch (ACTION_UP): 0:(298.50488,422.16797)
+:Sending Touch (ACTION_DOWN): 0:(8.0,1180.0)
+:Sending Touch (ACTION_UP): 0:(16.824219,1188.2686)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,2.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(572.0,278.0)
+:Sending Touch (ACTION_UP): 0:(567.16113,273.11914)
+:Sending Touch (ACTION_DOWN): 0:(99.0,342.0)
+:Sending Touch (ACTION_UP): 0:(102.80469,351.02148)
+:Sending Touch (ACTION_DOWN): 0:(452.0,639.0)
+:Sending Touch (ACTION_UP): 0:(357.77734,727.584)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,4.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,2.0)
+    //[calendar_time:2026-11-23 01:37:22.176  system_uptime:18179856]
+    // Sending event #1600
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,0.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(678.0,1360.0)
+:Sending Touch (ACTION_UP): 0:(603.88574,1415.0293)
+    // activityResuming(com.openfield.app)
+:Sending Touch (ACTION_DOWN): 0:(448.0,1197.0)
+:Sending Touch (ACTION_UP): 0:(395.3496,1226.7578)
+:Sending Touch (ACTION_DOWN): 0:(67.0,847.0)
+:Sending Touch (ACTION_UP): 0:(49.885742,882.2363)
+:Sending Flip keyboardOpen=true
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Touch (ACTION_DOWN): 0:(119.0,1216.0)
+:Sending Touch (ACTION_UP): 0:(118.16406,1216.0078)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(145.0,801.0)
+:Sending Touch (ACTION_UP): 0:(149.66992,798.11816)
+:Sending Touch (ACTION_DOWN): 0:(368.0,92.0)
+:Sending Touch (ACTION_UP): 0:(365.39453,76.98047)
+:Sending Touch (ACTION_DOWN): 0:(99.0,21.0)
+:Sending Touch (ACTION_UP): 0:(70.93359,63.11914)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,2.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(265.0,981.0)
+:Sending Touch (ACTION_UP): 0:(261.80957,971.48047)
+:Sending Touch (ACTION_DOWN): 0:(449.0,170.0)
+:Sending Touch (ACTION_UP): 0:(444.10156,173.5918)
+    //[calendar_time:2026-11-23 01:37:24.765  system_uptime:18182445]
+    // Sending event #1700
+    //[calendar_time:2026-11-23 01:37:24.866  system_uptime:18182546]
+    // Sending event #1700
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(399.0,178.0)
+:Sending Touch (ACTION_UP): 0:(393.20117,191.0918)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-1.0)
+:Sending Touch (ACTION_DOWN): 0:(326.0,70.0)
+:Sending Touch (ACTION_UP): 0:(316.67285,58.4541)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-5.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(615.0,302.0)
+:Sending Touch (ACTION_UP): 0:(681.6162,285.0254)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,1.0)
+:Sending Touch (ACTION_DOWN): 0:(110.0,433.0)
+:Sending Touch (ACTION_UP): 0:(112.65527,438.35156)
+:Sending Touch (ACTION_DOWN): 0:(522.0,1214.0)
+    //[calendar_time:2026-11-23 01:37:27.356  system_uptime:18185036]
+    // Sending event #1800
+:Sending Touch (ACTION_UP): 0:(442.44434,1196.2305)
+:Sending Touch (ACTION_DOWN): 0:(240.0,1228.0)
+:Sending Touch (ACTION_UP): 0:(170.59961,1279.3428)
+:Sending Touch (ACTION_DOWN): 0:(669.0,1008.0)
+:Sending Touch (ACTION_UP): 0:(678.7012,1002.3076)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,1.0)
+:Sending Touch (ACTION_DOWN): 0:(160.0,1286.0)
+:Sending Touch (ACTION_UP): 0:(154.04102,1286.9688)
+:Sending Touch (ACTION_DOWN): 0:(142.0,717.0)
+:Sending Touch (ACTION_UP): 0:(138.5625,749.9336)
+    // Rejecting start of Intent { act=android.speech.action.WEB_SEARCH cmp=com.google.android.googlequicksearchbox/com.google.android.voicesearch.handsfree.HandsFreeActivity } in package com.google.android.googlequicksearchbox
+:Sending Touch (ACTION_DOWN): 0:(457.0,1021.0)
+:Sending Touch (ACTION_UP): 0:(458.88086,1023.25977)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(100.0,538.0)
+:Sending Touch (ACTION_UP): 0:(13.314453,512.71875)
+:Sending Touch (ACTION_DOWN): 0:(533.0,672.0)
+:Sending Touch (ACTION_UP): 0:(515.2744,672.501)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(3.0,3.0)
+    //[calendar_time:2026-11-23 01:37:31.210  system_uptime:18188891]
+    // Sending event #1900
+:Sending Touch (ACTION_DOWN): 0:(693.0,529.0)
+:Sending Touch (ACTION_UP): 0:(687.7246,542.5)
+:Sending Touch (ACTION_DOWN): 0:(367.0,813.0)
+:Sending Touch (ACTION_UP): 0:(305.2461,902.2119)
+:Sending Touch (ACTION_DOWN): 0:(447.0,1318.0)
+:Sending Touch (ACTION_UP): 0:(445.08203,1324.5791)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-3.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(74.0,1398.0)
+:Sending Touch (ACTION_UP): 0:(72.32422,1397.7861)
+:Sending Touch (ACTION_DOWN): 0:(66.0,289.0)
+:Sending Touch (ACTION_UP): 0:(62.995117,282.27246)
+:Sending Touch (ACTION_DOWN): 0:(319.0,650.0)
+:Sending Touch (ACTION_UP): 0:(336.09766,651.44434)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-1.0)
+    //[calendar_time:2026-11-23 01:37:33.797  system_uptime:18191476]
+    // Sending event #2000
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,0.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(639.0,731.0)
+:Sending Touch (ACTION_UP): 0:(638.7822,731.90234)
+:Sending Touch (ACTION_DOWN): 0:(706.0,563.0)
+:Sending Touch (ACTION_UP): 0:(705.21387,546.6621)
+:Sending Touch (ACTION_DOWN): 0:(144.0,144.0)
+:Sending Touch (ACTION_UP): 0:(58.586914,38.320312)
+:Sending Touch (ACTION_DOWN): 0:(475.0,1378.0)
+:Sending Touch (ACTION_UP): 0:(480.6377,1378.1445)
+:Sending Touch (ACTION_DOWN): 0:(591.0,879.0)
+:Sending Touch (ACTION_UP): 0:(588.78613,880.58887)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,1.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(577.0,1445.0)
+:Sending Touch (ACTION_UP): 0:(576.4199,1448.2627)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,3.0)
+    //[calendar_time:2026-11-23 01:37:36.451  system_uptime:18194130]
+    // Sending event #2100
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(58.0,890.0)
+:Sending Touch (ACTION_UP): 0:(38.433594,880.0039)
+:Sending Touch (ACTION_DOWN): 0:(76.0,801.0)
+:Sending Touch (ACTION_UP): 0:(57.94043,761.1572)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(278.0,969.0)
+:Sending Touch (ACTION_UP): 0:(294.1631,973.03906)
+:Sending Touch (ACTION_DOWN): 0:(688.0,676.0)
+:Sending Touch (ACTION_UP): 0:(679.1387,666.58203)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-4.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,1.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,4.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-4.0)
+    //[calendar_time:2026-11-23 01:37:38.517  system_uptime:18196197]
+    // Sending event #2200
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(209.0,1147.0)
+:Sending Touch (ACTION_UP): 0:(217.09473,1140.3701)
+:Sending Touch (ACTION_DOWN): 0:(715.0,511.0)
+:Sending Touch (ACTION_UP): 0:(720.0,510.68164)
+:Sending Touch (ACTION_DOWN): 0:(516.0,1313.0)
+:Sending Touch (ACTION_UP): 0:(524.7451,1307.874)
+:Sending Touch (ACTION_DOWN): 0:(635.0,780.0)
+:Sending Touch (ACTION_UP): 0:(645.80664,796.15137)
+:Sending Touch (ACTION_DOWN): 0:(527.0,1346.0)
+:Sending Touch (ACTION_UP): 0:(520.61035,1350.8896)
+:Sending Touch (ACTION_DOWN): 0:(322.0,1487.0)
+:Sending Touch (ACTION_UP): 0:(314.69043,1487.8516)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(635.0,1461.0)
+:Sending Touch (ACTION_UP): 0:(615.6914,1461.208)
+:Sending Touch (ACTION_DOWN): 0:(609.0,1009.0)
+:Sending Touch (ACTION_UP): 0:(607.8633,1014.4922)
+:Sending Touch (ACTION_DOWN): 0:(443.0,585.0)
+:Sending Touch (ACTION_UP): 0:(430.2041,598.4795)
+:Sending Touch (ACTION_DOWN): 0:(403.0,521.0)
+:Sending Touch (ACTION_UP): 0:(404.91797,520.4844)
+:Sending Touch (ACTION_DOWN): 0:(702.0,1017.0)
+:Sending Touch (ACTION_UP): 0:(701.6533,1021.6367)
+:Sending Touch (ACTION_DOWN): 0:(187.0,1279.0)
+:Sending Touch (ACTION_UP): 0:(184.7793,1294.4209)
+:Sending Touch (ACTION_DOWN): 0:(398.0,205.0)
+:Sending Touch (ACTION_UP): 0:(409.14453,204.83496)
+:Sending Touch (ACTION_DOWN): 0:(292.0,318.0)
+:Sending Touch (ACTION_UP): 0:(319.96875,250.1709)
+:Sending Touch (ACTION_DOWN): 0:(401.0,541.0)
+    //[calendar_time:2026-11-23 01:37:42.462  system_uptime:18200142]
+    // Sending event #2300
+:Sending Touch (ACTION_UP): 0:(406.02734,533.21094)
+:Sending Touch (ACTION_DOWN): 0:(321.0,1036.0)
+:Sending Touch (ACTION_UP): 0:(315.44043,1048.2178)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-1.0)
+:Sending Touch (ACTION_DOWN): 0:(193.0,649.0)
+:Sending Touch (ACTION_UP): 0:(191.67969,646.74023)
+:Sending Touch (ACTION_DOWN): 0:(379.0,484.0)
+:Sending Touch (ACTION_UP): 0:(382.55176,477.7881)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-3.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(669.0,1246.0)
+:Sending Touch (ACTION_UP): 0:(670.20996,1249.2734)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(678.0,1352.0)
+:Sending Touch (ACTION_UP): 0:(627.458,1448.9912)
+:Sending Touch (ACTION_DOWN): 0:(588.0,60.0)
+:Sending Touch (ACTION_UP): 0:(587.5049,45.60742)
+    //[calendar_time:2026-11-23 01:37:45.726  system_uptime:18203406]
+    // Sending event #2400
+:Sending Touch (ACTION_DOWN): 0:(206.0,534.0)
+:Sending Touch (ACTION_UP): 0:(202.35547,531.66406)
+:Sending Touch (ACTION_DOWN): 0:(261.0,1225.0)
+:Sending Touch (ACTION_UP): 0:(266.2168,1245.0859)
+:Sending Touch (ACTION_DOWN): 0:(411.0,1053.0)
+:Sending Touch (ACTION_UP): 0:(416.7588,1049.458)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,3.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,1.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-5.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,2.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(230.0,1411.0)
+:Sending Touch (ACTION_UP): 0:(232.21094,1411.4805)
+:Sending Flip keyboardOpen=false
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(608.0,800.0)
+:Sending Touch (ACTION_UP): 0:(615.16113,814.125)
+:Sending Touch (ACTION_DOWN): 0:(632.0,1136.0)
+:Sending Touch (ACTION_UP): 0:(653.48926,1120.8916)
+:Sending Touch (ACTION_DOWN): 0:(299.0,101.0)
+:Sending Touch (ACTION_UP): 0:(293.8125,101.208984)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(520.0,1018.0)
+:Sending Touch (ACTION_UP): 0:(528.30176,1019.1865)
+:Sending Touch (ACTION_DOWN): 0:(275.0,1027.0)
+    //[calendar_time:2026-11-23 01:37:48.470  system_uptime:18206150]
+    // Sending event #2500
+:Sending Touch (ACTION_UP): 0:(303.7871,1052.8115)
+:Sending Touch (ACTION_DOWN): 0:(222.0,496.0)
+:Sending Touch (ACTION_UP): 0:(195.41113,465.2539)
+:Sending Touch (ACTION_DOWN): 0:(273.0,443.0)
+:Sending Touch (ACTION_UP): 0:(308.23145,440.1338)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,1.0)
+:Sending Touch (ACTION_DOWN): 0:(82.0,1227.0)
+:Sending Touch (ACTION_UP): 0:(161.07324,1244.8584)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(482.0,503.0)
+:Sending Touch (ACTION_UP): 0:(524.8008,537.86035)
+:Sending Touch (ACTION_DOWN): 0:(447.0,683.0)
+:Sending Touch (ACTION_UP): 0:(454.19824,677.95996)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-4.0)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,1.0)
+    //[calendar_time:2026-11-23 01:37:51.333  system_uptime:18209014]
+    // Sending event #2600
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-2.0)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-4.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,1.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(170.0,442.0)
+:Sending Touch (ACTION_UP): 0:(212.76367,543.209)
+:Sending Touch (ACTION_DOWN): 0:(407.0,1499.0)
+:Sending Touch (ACTION_UP): 0:(346.56445,1507.0)
+:Sending Touch (ACTION_DOWN): 0:(642.0,884.0)
+:Sending Touch (ACTION_UP): 0:(643.19336,890.63965)
+:Sending Touch (ACTION_DOWN): 0:(487.0,61.0)
+:Sending Touch (ACTION_UP): 0:(496.04102,57.83496)
+    //[calendar_time:2026-11-23 01:37:53.544  system_uptime:18211223]
+    // Sending event #2700
+    //[calendar_time:2026-11-23 01:37:53.645  system_uptime:18211324]
+    // Sending event #2700
+:Sending Trackball (ACTION_MOVE): 0:(1.0,3.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(164.0,820.0)
+:Sending Touch (ACTION_UP): 0:(212.94238,761.86523)
+:Sending Touch (ACTION_DOWN): 0:(717.0,32.0)
+:Sending Touch (ACTION_UP): 0:(720.0,36.12793)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(316.0,185.0)
+:Sending Touch (ACTION_UP): 0:(364.26953,171.08594)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,-4.0)
+    //[calendar_time:2026-11-23 01:37:56.265  system_uptime:18213945]
+    // Sending event #2800
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(104.0,410.0)
+:Sending Touch (ACTION_UP): 0:(71.56348,366.08398)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-1.0)
+:Sending Touch (ACTION_DOWN): 0:(609.0,1436.0)
+:Sending Touch (ACTION_UP): 0:(622.38965,1437.2627)
+:Sending Touch (ACTION_DOWN): 0:(417.0,521.0)
+:Sending Touch (ACTION_UP): 0:(296.51172,514.9209)
+:Sending Touch (ACTION_DOWN): 0:(282.0,692.0)
+:Sending Touch (ACTION_UP): 0:(352.27637,753.66113)
+:Sending Touch (ACTION_DOWN): 0:(57.0,1093.0)
+:Sending Touch (ACTION_UP): 0:(44.15918,1026.458)
+:Sending Touch (ACTION_DOWN): 0:(332.0,1370.0)
+:Sending Touch (ACTION_UP): 0:(307.17578,1394.8975)
+:Sending Touch (ACTION_DOWN): 0:(518.0,397.0)
+    //[calendar_time:2026-11-23 01:37:59.802  system_uptime:18217482]
+    // Sending event #2900
+:Sending Touch (ACTION_UP): 0:(531.0957,403.2705)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(32.0,285.0)
+:Sending Touch (ACTION_UP): 0:(32.566406,294.29492)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,-3.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(3.0,-2.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-3.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(342.0,18.0)
+:Sending Touch (ACTION_UP): 0:(340.13086,3.1142578)
+:Sending Touch (ACTION_DOWN): 0:(36.0,29.0)
+:Sending Touch (ACTION_UP): 0:(37.296875,39.651367)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(144.0,1.0)
+:Sending Touch (ACTION_UP): 0:(279.39062,122.91699)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,-1.0)
+    //[calendar_time:2026-11-23 01:38:02.429  system_uptime:18220109]
+    // Sending event #3000
+:Sending Touch (ACTION_DOWN): 0:(363.0,1282.0)
+:Sending Touch (ACTION_UP): 0:(429.16504,1280.8359)
+:Sending Touch (ACTION_DOWN): 0:(340.0,520.0)
+:Sending Touch (ACTION_UP): 0:(368.94727,512.48926)
+:Sending Touch (ACTION_DOWN): 0:(339.0,662.0)
+:Sending Touch (ACTION_UP): 0:(277.08203,715.8037)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(651.0,1358.0)
+:Sending Touch (ACTION_UP): 0:(682.27344,1313.2607)
+:Sending Touch (ACTION_DOWN): 0:(461.0,9.0)
+:Sending Touch (ACTION_UP): 0:(420.80176,37.98828)
+:Sending Touch (ACTION_DOWN): 0:(390.0,1164.0)
+:Sending Touch (ACTION_UP): 0:(379.2871,1166.9385)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,2.0)
+    //[calendar_time:2026-11-23 01:38:04.826  system_uptime:18222506]
+    // Sending event #3100
+:Sending Trackball (ACTION_MOVE): 0:(4.0,1.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(260.0,351.0)
+:Sending Touch (ACTION_UP): 0:(258.6494,349.98828)
+:Sending Touch (ACTION_DOWN): 0:(376.0,1399.0)
+:Sending Touch (ACTION_UP): 0:(378.07324,1394.9414)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,-5.0)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-1.0)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(185.0,315.0)
+:Sending Touch (ACTION_UP): 0:(267.6709,283.72754)
+:Sending Touch (ACTION_DOWN): 0:(109.0,282.0)
+:Sending Touch (ACTION_UP): 0:(115.80664,279.1338)
+:Sending Touch (ACTION_DOWN): 0:(500.0,942.0)
+:Sending Touch (ACTION_UP): 0:(501.13184,932.3447)
+:Sending Touch (ACTION_DOWN): 0:(681.0,1032.0)
+:Sending Touch (ACTION_UP): 0:(683.65234,1029.4062)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-4.0)
+:Sending Touch (ACTION_DOWN): 0:(235.0,1476.0)
+    //[calendar_time:2026-11-23 01:38:06.400  system_uptime:18224080]
+    // Sending event #3200
+:Sending Touch (ACTION_UP): 0:(103.668945,1507.0)
+:Sending Touch (ACTION_DOWN): 0:(587.0,319.0)
+:Sending Touch (ACTION_UP): 0:(712.6875,209.56836)
+:Sending Touch (ACTION_DOWN): 0:(258.0,1215.0)
+:Sending Touch (ACTION_UP): 0:(252.5,1219.9336)
+:Sending Touch (ACTION_DOWN): 0:(645.0,29.0)
+:Sending Touch (ACTION_UP): 0:(638.7529,43.567383)
+:Sending Touch (ACTION_DOWN): 0:(296.0,56.0)
+:Sending Touch (ACTION_UP): 0:(293.48926,66.55176)
+:Sending Touch (ACTION_DOWN): 0:(644.0,672.0)
+:Sending Touch (ACTION_UP): 0:(690.06055,648.14355)
+:Sending Touch (ACTION_DOWN): 0:(292.0,835.0)
+:Sending Touch (ACTION_UP): 0:(295.68945,919.3047)
+:Sending Touch (ACTION_DOWN): 0:(171.0,172.0)
+:Sending Touch (ACTION_UP): 0:(119.34766,164.74219)
+:Sending Touch (ACTION_DOWN): 0:(21.0,113.0)
+:Sending Touch (ACTION_UP): 0:(36.708008,107.85254)
+:Sending Touch (ACTION_DOWN): 0:(539.0,1254.0)
+:Sending Touch (ACTION_UP): 0:(362.74316,1303.4463)
+:Sending Touch (ACTION_DOWN): 0:(27.0,806.0)
+:Sending Touch (ACTION_UP): 0:(15.591797,839.02344)
+:Sending Touch (ACTION_DOWN): 0:(162.0,270.0)
+:Sending Touch (ACTION_UP): 0:(157.88086,273.82227)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(566.0,1379.0)
+:Sending Touch (ACTION_UP): 0:(573.96484,1369.3799)
+:Sending Touch (ACTION_DOWN): 0:(579.0,249.0)
+    //[calendar_time:2026-11-23 01:38:08.817  system_uptime:18226497]
+    // Sending event #3300
+:Sending Touch (ACTION_UP): 0:(596.7988,233.81934)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,1.0)
+:Sending Touch (ACTION_DOWN): 0:(84.0,227.0)
+:Sending Touch (ACTION_UP): 0:(66.7832,336.82227)
+:Sending Touch (ACTION_DOWN): 0:(557.0,1420.0)
+:Sending Touch (ACTION_UP): 0:(547.8926,1357.5703)
+:Sending Touch (ACTION_DOWN): 0:(102.0,1103.0)
+:Sending Touch (ACTION_UP): 0:(101.62207,1101.5762)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,3.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,1.0)
+    // Rejecting start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.android.settings/.Settings$TetherSettingsActivity } in package com.android.settings
+:Sending Touch (ACTION_DOWN): 0:(70.0,909.0)
+:Sending Touch (ACTION_UP): 0:(76.82715,912.71875)
+:Sending Touch (ACTION_DOWN): 0:(135.0,278.0)
+:Sending Touch (ACTION_UP): 0:(151.99707,271.53418)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,-2.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-2.0)
+:Sending Touch (ACTION_DOWN): 0:(690.0,1448.0)
+:Sending Touch (ACTION_UP): 0:(671.6797,1470.3867)
+:Sending Touch (ACTION_DOWN): 0:(544.0,337.0)
+    //[calendar_time:2026-11-23 01:38:10.795  system_uptime:18228475]
+    // Sending event #3400
+:Sending Touch (ACTION_UP): 0:(468.07715,200.2539)
+:Sending Touch (ACTION_DOWN): 0:(3.0,566.0)
+:Sending Touch (ACTION_UP): 0:(0.0,570.2178)
+:Sending Touch (ACTION_DOWN): 0:(446.0,1356.0)
+:Sending Touch (ACTION_UP): 0:(446.80762,1354.5078)
+:Sending Touch (ACTION_DOWN): 0:(453.0,649.0)
+:Sending Touch (ACTION_UP): 0:(458.49414,634.72656)
+:Sending Touch (ACTION_DOWN): 0:(1.0,919.0)
+:Sending Touch (ACTION_UP): 0:(1.5566406,919.13086)
+:Sending Touch (ACTION_DOWN): 0:(565.0,1355.0)
+:Sending Touch (ACTION_UP): 0:(551.3047,1373.2686)
+:Sending Touch (ACTION_DOWN): 0:(446.0,913.0)
+:Sending Touch (ACTION_UP): 0:(434.2881,909.5635)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-1.0)
+:Sending Touch (ACTION_DOWN): 0:(604.0,1001.0)
+:Sending Touch (ACTION_UP): 0:(598.83203,1131.4395)
+:Sending Touch (ACTION_DOWN): 0:(416.0,461.0)
+:Sending Touch (ACTION_UP): 0:(415.45996,454.2871)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,0.0)
+    //[calendar_time:2026-11-23 01:38:14.479  system_uptime:18232159]
+    // Sending event #3500
+:Sending Touch (ACTION_DOWN): 0:(629.0,38.0)
+:Sending Touch (ACTION_UP): 0:(711.69727,14.316406)
+:Sending Touch (ACTION_DOWN): 0:(395.0,1017.0)
+:Sending Touch (ACTION_UP): 0:(386.87207,1010.74805)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(251.0,591.0)
+:Sending Touch (ACTION_UP): 0:(252.53809,610.1846)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,-3.0)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(678.0,1453.0)
+:Sending Touch (ACTION_UP): 0:(627.3867,1453.2246)
+:Sending Touch (ACTION_DOWN): 0:(470.0,1402.0)
+:Sending Touch (ACTION_UP): 0:(509.79102,1398.1973)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-4.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,-2.0)
+    //[calendar_time:2026-11-23 01:38:16.089  system_uptime:18233769]
+    // Sending event #3600
+:Sending Touch (ACTION_DOWN): 0:(551.0,790.0)
+:Sending Touch (ACTION_UP): 0:(432.11133,926.81934)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,4.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-1.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(271.0,911.0)
+:Sending Touch (ACTION_UP): 0:(279.2002,864.0029)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,2.0)
+    // Rejecting start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.google.android.contacts/com.android.contacts.activities.PeopleActivity } in package com.google.android.contacts
+:Sending Touch (ACTION_DOWN): 0:(465.0,1261.0)
+:Sending Touch (ACTION_UP): 0:(472.78613,1251.4609)
+:Sending Touch (ACTION_DOWN): 0:(411.0,1143.0)
+    //[calendar_time:2026-11-23 01:38:18.412  system_uptime:18236091]
+    // Sending event #3700
+:Sending Touch (ACTION_UP): 0:(414.5547,1134.7646)
+:Sending Touch (ACTION_DOWN): 0:(229.0,954.0)
+:Sending Touch (ACTION_UP): 0:(179.00977,981.43555)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-5.0)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,1.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(259.0,336.0)
+:Sending Touch (ACTION_UP): 0:(261.20703,331.3662)
+:Sending Touch (ACTION_DOWN): 0:(369.0,166.0)
+:Sending Touch (ACTION_UP): 0:(368.6582,162.43555)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-2.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-2.0)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-4.0)
+    //[calendar_time:2026-11-23 01:38:20.638  system_uptime:18238318]
+    // Sending event #3800
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(678.0,220.0)
+:Sending Touch (ACTION_UP): 0:(678.95703,213.88086)
+:Sending Touch (ACTION_DOWN): 0:(177.0,1233.0)
+:Sending Touch (ACTION_UP): 0:(188.52832,1233.8711)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(6.0,464.0)
+:Sending Touch (ACTION_UP): 0:(0.0,493.1494)
+:Sending Touch (ACTION_DOWN): 0:(519.0,471.0)
+:Sending Touch (ACTION_UP): 0:(552.8008,448.5371)
+:Sending Touch (ACTION_DOWN): 0:(493.0,1475.0)
+:Sending Touch (ACTION_UP): 0:(497.4795,1471.2812)
+:Sending Touch (ACTION_DOWN): 0:(259.0,323.0)
+:Sending Touch (ACTION_UP): 0:(258.90918,324.37207)
+:Sending Flip keyboardOpen=true
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Touch (ACTION_DOWN): 0:(99.0,258.0)
+:Sending Touch (ACTION_UP): 0:(110.26172,254.64941)
+:Sending Touch (ACTION_DOWN): 0:(70.0,756.0)
+:Sending Touch (ACTION_UP): 0:(0.0,718.9346)
+:Sending Touch (ACTION_DOWN): 0:(380.0,616.0)
+    //[calendar_time:2026-11-23 01:38:23.701  system_uptime:18241380]
+    // Sending event #3900
+:Sending Touch (ACTION_UP): 0:(441.29297,506.5332)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(50.0,259.0)
+:Sending Touch (ACTION_UP): 0:(35.16211,249.47754)
+:Sending Touch (ACTION_DOWN): 0:(531.0,370.0)
+:Sending Touch (ACTION_UP): 0:(539.6748,378.67676)
+:Sending Touch (ACTION_DOWN): 0:(227.0,1415.0)
+:Sending Touch (ACTION_UP): 0:(238.37988,1419.5088)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(513.0,314.0)
+:Sending Touch (ACTION_UP): 0:(573.1133,370.14746)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(629.0,1367.0)
+:Sending Touch (ACTION_UP): 0:(593.1074,1388.751)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(533.0,1302.0)
+:Sending Touch (ACTION_UP): 0:(533.8916,1303.4863)
+:Sending Touch (ACTION_DOWN): 0:(473.0,538.0)
+:Sending Touch (ACTION_UP): 0:(515.02734,534.8994)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,1.0)
+    //[calendar_time:2026-11-23 01:38:26.625  system_uptime:18244304]
+    // Sending event #4000
+:Sending Touch (ACTION_DOWN): 0:(76.0,393.0)
+:Sending Touch (ACTION_UP): 0:(105.90234,393.56055)
+:Sending Touch (ACTION_DOWN): 0:(482.0,179.0)
+:Sending Touch (ACTION_UP): 0:(469.60645,181.22363)
+:Sending Touch (ACTION_DOWN): 0:(552.0,1436.0)
+:Sending Touch (ACTION_UP): 0:(545.876,1430.2217)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-5.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-1.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(473.0,638.0)
+:Sending Touch (ACTION_UP): 0:(477.67578,637.5654)
+:Sending Touch (ACTION_DOWN): 0:(409.0,551.0)
+:Sending Touch (ACTION_UP): 0:(405.20605,536.68945)
+:Sending Touch (ACTION_DOWN): 0:(617.0,567.0)
+:Sending Touch (ACTION_UP): 0:(668.79785,583.9297)
+:Sending Touch (ACTION_DOWN): 0:(193.0,1492.0)
+:Sending Touch (ACTION_UP): 0:(192.40723,1494.6133)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+    //[calendar_time:2026-11-23 01:38:30.748  system_uptime:18248428]
+    // Sending event #4100
+:Sending Touch (ACTION_DOWN): 0:(228.0,1414.0)
+:Sending Touch (ACTION_UP): 0:(235.93066,1414.8818)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-5.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(696.0,532.0)
+:Sending Touch (ACTION_UP): 0:(701.36816,576.167)
+:Sending Touch (ACTION_DOWN): 0:(411.0,1098.0)
+:Sending Touch (ACTION_UP): 0:(402.69238,1097.0029)
+:Sending Touch (ACTION_DOWN): 0:(642.0,1331.0)
+:Sending Touch (ACTION_UP): 0:(646.81445,1328.3154)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(126.0,220.0)
+:Sending Touch (ACTION_UP): 0:(119.02637,233.1709)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-1.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+    //[calendar_time:2026-11-23 01:38:33.460  system_uptime:18251139]
+    // Sending event #4200
+    //[calendar_time:2026-11-23 01:38:33.561  system_uptime:18251241]
+    // Sending event #4200
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(342.0,1018.0)
+:Sending Touch (ACTION_UP): 0:(342.32324,1009.67676)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,1.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-5.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(459.0,1421.0)
+:Sending Touch (ACTION_UP): 0:(503.1953,1394.4121)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(216.0,1273.0)
+:Sending Touch (ACTION_UP): 0:(212.35254,1242.4492)
+:Sending Touch (ACTION_DOWN): 0:(708.0,862.0)
+:Sending Touch (ACTION_UP): 0:(694.2471,862.8203)
+    //[calendar_time:2026-11-23 01:38:36.400  system_uptime:18254080]
+    // Sending event #4300
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(640.0,1223.0)
+:Sending Touch (ACTION_UP): 0:(642.4131,1271.5449)
+:Sending Touch (ACTION_DOWN): 0:(591.0,423.0)
+:Sending Touch (ACTION_UP): 0:(618.0293,394.0127)
+:Sending Touch (ACTION_DOWN): 0:(43.0,889.0)
+:Sending Touch (ACTION_UP): 0:(53.07715,873.58496)
+:Sending Touch (ACTION_DOWN): 0:(521.0,734.0)
+:Sending Touch (ACTION_UP): 0:(521.5664,730.8125)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,2.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(672.0,529.0)
+:Sending Touch (ACTION_UP): 0:(677.43945,546.43945)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-3.0)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-3.0)
+    //[calendar_time:2026-11-23 01:38:39.098  system_uptime:18256778]
+    // Sending event #4400
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-4.0)
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,4.0)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(2.0,4.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(330.0,332.0)
+:Sending Touch (ACTION_UP): 0:(313.67188,341.57812)
+:Sending Touch (ACTION_DOWN): 0:(127.0,1426.0)
+:Sending Touch (ACTION_UP): 0:(58.958984,1422.1445)
+:Sending Flip keyboardOpen=false
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Touch (ACTION_DOWN): 0:(36.0,92.0)
+:Sending Touch (ACTION_UP): 0:(24.45996,87.41406)
+:Sending Touch (ACTION_DOWN): 0:(302.0,921.0)
+:Sending Touch (ACTION_UP): 0:(282.02734,906.30176)
+:Sending Flip keyboardOpen=true
+Got IOException performing flipjava.io.FileNotFoundException: /dev/input/event0: open failed: EACCES (Permission denied)
+    // Injection Failed
+:Sending Touch (ACTION_DOWN): 0:(339.0,560.0)
+:Sending Touch (ACTION_UP): 0:(370.10645,572.167)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(4.0,-3.0)
+    //[calendar_time:2026-11-23 01:38:42.032  system_uptime:18259712]
+    // Sending event #4500
+:Sending Touch (ACTION_DOWN): 0:(562.0,178.0)
+:Sending Touch (ACTION_UP): 0:(559.40625,168.58594)
+:Sending Trackball (ACTION_MOVE): 0:(4.0,0.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(594.0,112.0)
+:Sending Touch (ACTION_UP): 0:(596.10547,125.65723)
+:Sending Touch (ACTION_DOWN): 0:(589.0,1104.0)
+:Sending Touch (ACTION_UP): 0:(591.8877,1092.9707)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(2.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(643.0,1101.0)
+:Sending Touch (ACTION_UP): 0:(646.24805,1113.1025)
+:Sending Touch (ACTION_DOWN): 0:(283.0,52.0)
+:Sending Touch (ACTION_UP): 0:(292.69434,50.591797)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(591.0,117.0)
+:Sending Touch (ACTION_UP): 0:(590.5625,116.84082)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-4.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(414.0,790.0)
+:Sending Touch (ACTION_UP): 0:(429.8164,797.9746)
+:Sending Touch (ACTION_DOWN): 0:(257.0,1032.0)
+    //[calendar_time:2026-11-23 01:38:45.027  system_uptime:18262707]
+    // Sending event #4600
+:Sending Touch (ACTION_UP): 0:(230.5791,1052.3896)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,-5.0)
+:Sending Touch (ACTION_DOWN): 0:(687.0,267.0)
+:Sending Touch (ACTION_UP): 0:(666.7334,265.3369)
+:Sending Touch (ACTION_DOWN): 0:(585.0,253.0)
+:Sending Touch (ACTION_UP): 0:(451.90918,274.7959)
+:Sending Touch (ACTION_DOWN): 0:(575.0,438.0)
+:Sending Touch (ACTION_UP): 0:(566.63086,431.38477)
+:Sending Touch (ACTION_DOWN): 0:(481.0,1109.0)
+:Sending Touch (ACTION_UP): 0:(478.81738,1097.4336)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,4.0)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,1.0)
+:Sending Touch (ACTION_DOWN): 0:(26.0,1325.0)
+:Sending Touch (ACTION_UP): 0:(26.063477,1327.2744)
+:Sending Touch (ACTION_DOWN): 0:(286.0,872.0)
+:Sending Touch (ACTION_UP): 0:(286.0371,883.08887)
+:Sending Touch (ACTION_DOWN): 0:(343.0,53.0)
+:Sending Touch (ACTION_UP): 0:(304.85742,71.868164)
+:Sending Touch (ACTION_DOWN): 0:(84.0,1052.0)
+:Sending Touch (ACTION_UP): 0:(72.72363,1064.3535)
+:Sending Touch (ACTION_DOWN): 0:(565.0,28.0)
+:Sending Touch (ACTION_UP): 0:(563.0137,24.507812)
+:Sending Touch (ACTION_DOWN): 0:(146.0,369.0)
+    //[calendar_time:2026-11-23 01:38:47.243  system_uptime:18264923]
+    // Sending event #4700
+:Sending Touch (ACTION_UP): 0:(156.51953,427.37305)
+:Sending Touch (ACTION_DOWN): 0:(391.0,296.0)
+:Sending Touch (ACTION_UP): 0:(397.3496,284.05664)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-5.0)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,3.0)
+:Sending Touch (ACTION_DOWN): 0:(28.0,873.0)
+:Sending Touch (ACTION_UP): 0:(36.75586,867.7588)
+:Sending Touch (ACTION_DOWN): 0:(207.0,792.0)
+:Sending Touch (ACTION_UP): 0:(110.8584,841.4375)
+:Sending Touch (ACTION_DOWN): 0:(503.0,1204.0)
+:Sending Touch (ACTION_UP): 0:(497.55957,1184.291)
+:Sending Trackball (ACTION_MOVE): 0:(3.0,1.0)
+:Sending Trackball (ACTION_MOVE): 0:(-3.0,3.0)
+:Sending Trackball (ACTION_MOVE): 0:(2.0,4.0)
+:Sending Touch (ACTION_DOWN): 0:(32.0,1434.0)
+:Sending Touch (ACTION_UP): 0:(23.765625,1423.5107)
+:Sending Touch (ACTION_DOWN): 0:(409.0,1462.0)
+:Sending Touch (ACTION_UP): 0:(408.7666,1468.3135)
+    //[calendar_time:2026-11-23 01:38:49.757  system_uptime:18267437]
+    // Sending event #4800
+    //[calendar_time:2026-11-23 01:38:49.858  system_uptime:18267538]
+    // Sending event #4800
+:Sending Touch (ACTION_DOWN): 0:(356.0,687.0)
+:Sending Touch (ACTION_UP): 0:(331.8379,757.44727)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,3.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Touch (ACTION_DOWN): 0:(433.0,109.0)
+:Sending Touch (ACTION_UP): 0:(438.04395,109.29785)
+:Sending Touch (ACTION_DOWN): 0:(631.0,1493.0)
+:Sending Touch (ACTION_UP): 0:(626.93945,1489.5293)
+:Sending Trackball (ACTION_MOVE): 0:(1.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(440.0,1237.0)
+:Sending Touch (ACTION_UP): 0:(421.2256,1190.293)
+:Sending Touch (ACTION_DOWN): 0:(220.0,1317.0)
+:Sending Touch (ACTION_UP): 0:(111.97754,1399.7666)
+:Sending Touch (ACTION_DOWN): 0:(420.0,832.0)
+:Sending Touch (ACTION_UP): 0:(419.8711,830.10645)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Trackball (ACTION_MOVE): 0:(-4.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(347.0,165.0)
+:Sending Touch (ACTION_UP): 0:(370.6748,147.28906)
+:Sending Touch (ACTION_DOWN): 0:(672.0,727.0)
+:Sending Touch (ACTION_UP): 0:(672.6572,721.667)
+:Switch: #Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;launchFlags=0x10200000;component=com.openfield.app/.MainActivity;end
+    // Allowing start of Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.openfield.app/.MainActivity } in package com.openfield.app
+:Sending Touch (ACTION_DOWN): 0:(469.0,34.0)
+    //[calendar_time:2026-11-23 01:38:53.804  system_uptime:18271484]
+    // Sending event #4900
+:Sending Touch (ACTION_UP): 0:(498.89648,1.265625)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,1.0)
+:Sending Trackball (ACTION_UP): 0:(0.0,0.0)
+:Sending Trackball (ACTION_MOVE): 0:(-1.0,2.0)
+:Sending Trackball (ACTION_MOVE): 0:(-5.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(284.0,959.0)
+:Sending Touch (ACTION_UP): 0:(259.26758,910.47266)
+:Sending Trackball (ACTION_MOVE): 0:(0.0,-3.0)
+:Sending Touch (ACTION_DOWN): 0:(443.0,96.0)
+:Sending Touch (ACTION_UP): 0:(441.51172,105.82031)
+:Sending Touch (ACTION_DOWN): 0:(593.0,908.0)
+:Sending Touch (ACTION_UP): 0:(594.7373,913.51074)
+:Sending Trackball (ACTION_MOVE): 0:(-2.0,2.0)
+:Sending Touch (ACTION_DOWN): 0:(68.0,850.0)
+:Sending Touch (ACTION_UP): 0:(66.78223,843.44727)
+Events injected: 5000
+:Sending rotation degree=0, persist=false
+:Dropped: keys=0 pointers=0 trackballs=0 flips=10 rotations=0
+## Network stats: elapsed time=139278ms (0ms mobile, 0ms wifi, 139278ms not connected)
+// Monkey finished

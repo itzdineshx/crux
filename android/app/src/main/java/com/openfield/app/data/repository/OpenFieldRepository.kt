@@ -1,7 +1,10 @@
 package com.openfield.app.data.repository
 
+import android.annotation.SuppressLint
+
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.openfield.app.core.components.StepItem
 import com.openfield.app.core.model.AiToolItem
 import com.openfield.app.core.model.ChatMessage
@@ -113,7 +116,10 @@ class OpenFieldRepository(
     val problemSolverUseCase = ProblemSolverUseCase(aiEngine)
 
     // Shared AI Orchestration & Mode Controllers
-    val orchestrator = AiOrchestrator(aiEngine)
+    val orchestrator = AiOrchestrator(
+        aiEngine = aiEngine,
+        modelFileProvider = { modelRepository.getActiveModelFile() }
+    )
     val crossSourceRetriever = CrossSourceRetriever(
         database.documentDao(),
         database.knowledgePackDao(),
@@ -133,6 +139,9 @@ class OpenFieldRepository(
     val troubleshootingController = TroubleshootingController(orchestrator, database.modeSessionDao(), scope)
     val learningController = LearningController(orchestrator, database.modeSessionDao(), scope)
     val writingController = WritingController(orchestrator, database.modeSessionDao(), scope, database.collectionDao())
+
+    val voiceLanguageManager = com.openfield.app.feature.voice.VoiceLanguageManager(context)
+    val voiceInputManager = com.openfield.app.feature.voice.VoiceInputManager(context, voiceLanguageManager)
     val knowledgePackManager = KnowledgePackManager(database.knowledgePackDao(), database.collectionDao())
 
     // Phase 3 Unified Personal Knowledge System
@@ -359,8 +368,6 @@ class OpenFieldRepository(
         }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private val _messagesBySession = MutableStateFlow<Map<String, List<ChatMessage>>>(emptyMap())
-    val messagesBySession: StateFlow<Map<String, List<ChatMessage>>> = _messagesBySession.asStateFlow()
 
     private val _currentImageAnalysis = MutableStateFlow<ImageAnalysisResult?>(null)
     val currentImageAnalysis: StateFlow<ImageAnalysisResult?> = _currentImageAnalysis.asStateFlow()
@@ -408,7 +415,7 @@ class OpenFieldRepository(
 
     val knowledgePacks: StateFlow<List<KnowledgePack>> = database.knowledgePackDao().getKnowledgePacksFlow()
         .map { entities ->
-            entities.map { entity ->
+            entities.filter { it.isInstalled || KnowledgePackManager.isAvailableInCatalog(it.id) }.map { entity ->
                 val manifest = KnowledgePackManager.CURATED_CATALOG.find { it.packId == entity.id }
                 KnowledgePack(
                     id = entity.id,
@@ -428,13 +435,13 @@ class OpenFieldRepository(
     val savedAnswers: StateFlow<List<SavedAnswerEntity>> = database.savedAnswerDao().getSavedAnswersFlow()
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private val _settings = MutableStateFlow(AppSettings())
+    private val _settings = MutableStateFlow(AppSettings(offlineMode = voiceLanguageManager.offlineMode.value))
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
     init {
         initTools()
-        monitorActiveChatSession()
         autoLoadModelIfInstalled()
+        monitorInstalledModel()
         scope.launch(Dispatchers.IO) {
             val savedTheme = database.settingsDao().getSetting("pref_theme_mode")
             if (!savedTheme.isNullOrBlank()) {
@@ -444,43 +451,23 @@ class OpenFieldRepository(
         }
     }
 
+    private fun monitorInstalledModel() {
+        scope.launch {
+            modelRepository.installationState.collect { state ->
+                if (state is com.openfield.app.feature.ai.model.ModelInstallationState.Installed) {
+                    if (!aiEngine.isReady() && aiEngine.engineState.value !is com.openfield.app.feature.ai.engine.AiEngineState.Loading) {
+                        aiEngine.initialize(state.activeFile)
+                    }
+                }
+            }
+        }
+    }
+
     private fun autoLoadModelIfInstalled() {
         scope.launch {
             val file = modelRepository.getActiveModelFile() ?: return@launch
             if (!aiEngine.isReady()) {
                 aiEngine.initialize(file)
-            }
-        }
-    }
-
-    private fun monitorActiveChatSession() {
-        scope.launch {
-            sessions.collect { sessionList ->
-                for (session in sessionList) {
-                    launch {
-                        database.chatDao().getMessagesFlow(session.id).collect { msgEntities ->
-                            val chatMsgs = msgEntities.map { entity ->
-                                val isModeTag = entity.stepsJson?.startsWith("MODE:") == true
-                                val mode = if (isModeTag) entity.stepsJson.orEmpty().removePrefix("MODE:") else null
-                                val steps = if (!isModeTag) parseSteps(entity.stepsJson) else emptyList()
-                                val (cleanSourcePage, validation) = com.openfield.app.feature.document.rag.CitationValidationResult.decodeFromSourcePage(entity.sourcePage)
-                                ChatMessage(
-                                    id = entity.id,
-                                    isUser = entity.isUser,
-                                    text = entity.text,
-                                    timestamp = formatTimestamp(entity.timestamp),
-                                    steps = steps,
-                                    imageUri = entity.imageUri,
-                                    sourcePage = cleanSourcePage,
-                                    citationValidation = validation,
-                                    isComplete = entity.isComplete,
-                                    mode = mode
-                                )
-                            }
-                            _messagesBySession.update { it + (session.id to chatMsgs) }
-                        }
-                    }
-                }
             }
         }
     }
@@ -608,28 +595,8 @@ class OpenFieldRepository(
     // CHAT
     // -------------------------------------------------------------
 
-    fun getSessionMessages(sessionId: String): Flow<List<ChatMessage>> {
-        return database.chatDao().getMessagesFlow(sessionId).map { entities ->
-            entities.map { entity ->
-                val isModeTag = entity.stepsJson?.startsWith("MODE:") == true
-                val mode = if (isModeTag) entity.stepsJson.orEmpty().removePrefix("MODE:") else null
-                val steps = if (!isModeTag) parseSteps(entity.stepsJson) else emptyList()
-                val (cleanSourcePage, validation) = com.openfield.app.feature.document.rag.CitationValidationResult.decodeFromSourcePage(entity.sourcePage)
-                ChatMessage(
-                    id = entity.id,
-                    isUser = entity.isUser,
-                    text = entity.text,
-                    timestamp = formatTimestamp(entity.timestamp),
-                    steps = steps,
-                    imageUri = entity.imageUri,
-                    sourcePage = cleanSourcePage,
-                    citationValidation = validation,
-                    isComplete = entity.isComplete,
-                    mode = mode
-                )
-            }
-        }
-    }
+    fun getSessionMessages(sessionId: String): Flow<List<ChatMessage>> =
+        chatController.getMessagesFlow(sessionId, ::parseSteps)
 
     fun sendMessage(
         sessionId: String,
@@ -679,26 +646,6 @@ class OpenFieldRepository(
         )
     }
 
-    fun createNewSession(title: String): String {
-        val newId = UUID.randomUUID().toString()
-        val entity = ChatSessionEntity(
-            id = newId,
-            title = title.ifBlank { "New chat" }.take(60),
-            preview = "New conversation",
-            lastUpdated = System.currentTimeMillis(),
-            messageCount = 0
-        )
-        // Dispatch the insert to IO but wait for it so the row exists before the caller navigates.
-        kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-            database.chatDao().insertSession(entity)
-        }
-        return newId
-    }
-
-    /**
-     * Creates a new chat session synchronously (blocking Room insert) so callers can navigate
-     * immediately without racing the writer coroutine.
-     */
     suspend fun createNewSessionNow(title: String): String {
         val newId = UUID.randomUUID().toString()
         val entity = ChatSessionEntity(
@@ -1025,20 +972,45 @@ class OpenFieldRepository(
     // -------------------------------------------------------------
 
     suspend fun clearAllUserData() = withContext(Dispatchers.IO) {
-        // Factory reset across Room SQLite tables
-        database.chatDao().clearAllMessages()
-        database.chatDao().clearAllSessions()
-        database.documentDao().clearAllChunks()
-        database.documentDao().clearAllDocuments()
-        database.modeSessionDao().clearAllWritingDrafts()
-        database.modeSessionDao().clearAllTroubleshootSessions()
-        database.modeSessionDao().clearAllLearningSessions()
-        database.taskDao().clearAll()
-        database.taskSessionDao().clearAll()
-        database.collectionDao().clearAllCrossRefs()
-        database.collectionDao().clearAllCollections()
-        database.savedAnswerDao().clearAllSavedAnswers()
+        chatController.clearForReset()
+        documentQaController.cancelIndexing()
+        documentQaController.stopAnswer()
+        documentQaController.clearMessages()
+        documentQaController.clearDocumentSelection()
+        crossSourceQaController.setScope(emptyList())
+        imageAnalysisController.reset()
+        troubleshootingController.reset()
+        learningController.reset()
+        writingController.clearAll()
+        sharedContextManager.clearPendingHandoff()
+        aiEngine.unload()
+        localMemoryManager.clearForReset {
+            database.withTransaction {
+                database.chatDao().clearAllMessages()
+                database.chatDao().clearAllSessions()
+                database.documentDao().clearAllChunks()
+                database.documentDao().clearAllDocuments()
+                database.modeSessionDao().clearAllWritingDrafts()
+                database.modeSessionDao().clearAllTroubleshootSessions()
+                database.modeSessionDao().clearAllLearningSessions()
+                database.taskDao().clearAll()
+                database.taskSessionDao().clearAll()
+                database.collectionDao().clearAllCrossRefs()
+                database.collectionDao().clearAllCollections()
+                database.savedAnswerDao().clearAllSavedAnswers()
+                database.settingsDao().deleteSetting(com.openfield.app.feature.ai.context.LocalMemoryExtractor.KEY_MEMORIES)
+                database.settingsDao().deleteSetting(com.openfield.app.feature.ai.memory.LocalMemoryManager.SETTINGS_KEY)
+            }
+        }
         clearUserCustomMemory()
+        for (permission in context.contentResolver.persistedUriPermissions) {
+            if (permission.isReadPermission) {
+                context.contentResolver.releasePersistableUriPermission(
+                    permission.uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+        clearAppCache(context)
     }
 
     // -------------------------------------------------------------
@@ -1046,6 +1018,7 @@ class OpenFieldRepository(
     // -------------------------------------------------------------
 
     fun updateOfflineMode(enabled: Boolean) {
+        voiceLanguageManager.setOfflineMode(enabled)
         _settings.update { it.copy(offlineMode = enabled) }
     }
 
@@ -1138,6 +1111,7 @@ class OpenFieldRepository(
     }
 
     companion object {
+        @SuppressLint("StaticFieldLeak")
         @Volatile
         private var INSTANCE: OpenFieldRepository? = null
 

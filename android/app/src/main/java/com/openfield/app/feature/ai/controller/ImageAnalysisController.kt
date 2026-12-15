@@ -5,7 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import com.openfield.app.core.model.ChatMessage
 import com.openfield.app.core.text.Markdown
@@ -295,7 +295,6 @@ class ImageAnalysisController(
     }
 
     fun stopAnalysis() {
-        if (_isAnalyzing.value || _isAnswering.value) orchestrator.cancelGeneration()
         activeJob?.cancel()
     }
 

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.StatFs
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
@@ -25,10 +26,10 @@ class ModelStorageManager(private val context: Context) {
 
     fun isModelFilePresent(
         fileName: String = ModelCatalog.GEMMA_4_E2B.fileName,
-        minSizeBytes: Long = 1_500_000_000L // Min 1.5 GB for valid Gemma 4 E2B
+        minSizeBytes: Long = ModelCatalog.GEMMA_4_E2B.sizeBytes
     ): Boolean {
         val file = getModelFile(fileName)
-        return file.exists() && file.isFile && file.length() >= minSizeBytes && file.extension == "litertlm"
+        return file.exists() && file.isFile && file.length() == minSizeBytes && file.extension == "litertlm"
     }
 
     fun listInstalledModelFiles(): List<File> {
@@ -37,7 +38,8 @@ class ModelStorageManager(private val context: Context) {
                 file.extension.equals("litertlm", ignoreCase = true) &&
                 !file.name.endsWith(".download", ignoreCase = true) &&
                 !file.name.endsWith(".importing", ignoreCase = true) &&
-                file.length() >= 100_000_000L
+                file.name == ModelCatalog.GEMMA_4_E2B.fileName &&
+                file.length() == ModelCatalog.GEMMA_4_E2B.sizeBytes
         }?.toList() ?: emptyList()
     }
 
@@ -58,6 +60,8 @@ class ModelStorageManager(private val context: Context) {
         uri: Uri,
         onProgress: (bytesCopied: Long, totalBytes: Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
+        val model = ModelCatalog.GEMMA_4_E2B
+        var stagedFile: File? = null
         try {
             var originalName = ""
             var reportedSize = 0L
@@ -78,22 +82,14 @@ class ModelStorageManager(private val context: Context) {
                 )
             }
 
-            // Validate file size (Gemma 4 E2B is ~2.58 GB, must be at least 1.5 GB)
-            val minExpectedBytes = 1_500_000_000L
-            if (reportedSize in 1 until minExpectedBytes) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("File is too small (${reportedSize / (1024 * 1024)} MB). A genuine Gemma 4 E2B IT artifact is approximately 2.58 GB.")
-                )
+            require(reportedSize <= 0 || reportedSize == model.sizeBytes) {
+                "The selected model does not match the expected artifact size."
             }
+            check(hasEnoughSpaceFor(model.sizeBytes)) { "Insufficient storage to import the model." }
 
-            if (reportedSize > 0 && !hasEnoughSpaceFor(reportedSize)) {
-                return@withContext Result.failure(
-                    IllegalStateException("Insufficient storage space. Available: ${getAvailableDiskSpaceBytes() / (1024 * 1024)} MB, Required: ${reportedSize / (1024 * 1024)} MB + 500 MB buffer.")
-                )
-            }
-
-            val targetFile = File(modelsDir, ModelCatalog.GEMMA_4_E2B.fileName)
-            val tempFile = File(modelsDir, "${ModelCatalog.GEMMA_4_E2B.fileName}.importing")
+            val targetFile = getModelFile(model.fileName)
+            val tempFile = File.createTempFile("gemma-import-", ".tmp", modelsDir)
+            stagedFile = tempFile
 
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
                 FileOutputStream(tempFile).use { outputStream ->
@@ -102,6 +98,8 @@ class ModelStorageManager(private val context: Context) {
                     var totalCopied = 0L
 
                     while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                        coroutineContext.ensureActive()
+                        require(totalCopied + bytesRead <= model.sizeBytes) { "Model file exceeds the expected size." }
                         outputStream.write(buffer, 0, bytesRead)
                         totalCopied += bytesRead
                         onProgress(totalCopied, reportedSize)
@@ -110,23 +108,19 @@ class ModelStorageManager(private val context: Context) {
                 }
             } ?: return@withContext Result.failure(IllegalStateException("Could not open input stream from selected URI"))
 
-            if (tempFile.length() < minExpectedBytes) {
-                val sizeCopied = tempFile.length()
-                tempFile.delete()
-                return@withContext Result.failure(
-                    IllegalStateException("Imported model file size (${sizeCopied / (1024 * 1024)} MB) is below the minimum threshold for Gemma 4 E2B IT (~2.58 GB). The file may be truncated.")
-                )
+            require(tempFile.length() == model.sizeBytes &&
+                verifySha256(tempFile, requireNotNull(model.sha256))) {
+                "The selected model failed integrity verification."
             }
-
-            if (targetFile.exists()) targetFile.delete()
-            if (!tempFile.renameTo(targetFile)) {
-                tempFile.copyTo(targetFile, overwrite = true)
-                tempFile.delete()
-            }
-
+            coroutineContext.ensureActive()
+            android.system.Os.rename(tempFile.absolutePath, targetFile.absolutePath)
             Result.success(targetFile)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
+        } finally {
+            stagedFile?.delete()
         }
     }
 
@@ -137,12 +131,15 @@ class ModelStorageManager(private val context: Context) {
                 val buffer = ByteArray(64 * 1024)
                 var bytesRead: Int
                 while (fis.read(buffer).also { bytesRead = it } != -1) {
+                    coroutineContext.ensureActive()
                     digest.update(buffer, 0, bytesRead)
                 }
             }
             val hashBytes = digest.digest()
             val hexString = hashBytes.joinToString("") { "%02x".format(it) }
             hexString.equals(expectedSha256.trim(), ignoreCase = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }

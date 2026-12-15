@@ -19,6 +19,7 @@ class SpeechToTextLifecycleTest {
 
         override val rmsDb: StateFlow<Float> = MutableStateFlow(0f).asStateFlow()
         override val partialText: StateFlow<String> = MutableStateFlow("").asStateFlow()
+        override val isUsingOnlineFallback: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
 
         var isStarted = false
         var isStopped = false

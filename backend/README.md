@@ -18,3 +18,5 @@ uvicorn app.main:app --reload
 Next: configuration, PostgreSQL connection, migrations, pack schema, pagination, checksum-backed artifact storage, publisher permissions, tests, and rate/size limits.
 
 Do not add chat inference endpoints in Phase 1 unless the PRD is explicitly changed.
+
+For deployed pack hosting, set `CRUX_PACK_DOWNLOAD_BASE_URL` to the HTTPS directory that serves the published archives, such as the tagged GitHub release download directory. Pack IDs, archive versions, and checksums still come from the catalog.

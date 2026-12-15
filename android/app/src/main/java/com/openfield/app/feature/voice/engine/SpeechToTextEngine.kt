@@ -2,7 +2,6 @@ package com.openfield.app.feature.voice.engine
 
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -11,10 +10,10 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
 import com.openfield.app.feature.voice.VoiceInputState
+import com.openfield.app.feature.voice.VoiceLanguageManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.File
 import java.util.Locale
 
 /**
@@ -25,6 +24,8 @@ interface SpeechToTextEngine {
     val state: StateFlow<VoiceInputState>
     val rmsDb: StateFlow<Float>
     val partialText: StateFlow<String>
+    val isUsingOnlineFallback: StateFlow<Boolean>
+    val detectedLanguageTag: String? get() = null
     fun isAvailable(): Boolean
     fun startListening(locale: Locale = Locale.getDefault(), onResult: (String) -> Unit)
     fun stopListening()
@@ -33,16 +34,28 @@ interface SpeechToTextEngine {
 }
 
 /**
- * Android system speech-to-text adapter.
- * Attempts on-device offline recognition first (PREFER_OFFLINE = true).
- * If the device lacks the local acoustic/language pack (error 13/14), it triggers
- * background model download (API 33+) and gracefully falls back to the system speech
- * service so dictation works reliably in all environments.
+ * Android system speech-to-text adapter (offline-first).
+ * - Uses the on-device recognizer unless the user explicitly enables online fallback.
+ * - Offline recognition requires an available on-device Android service.
+ * - For English, tries available offline English variants before reporting missing.
+ * - When `VoiceLanguageManager.allowOnlineFallback` is enabled and no offline pack exists on
+ *   the device (e.g., pending English or languages without an offline pack like Tamil), falls
+ *   back transparently to standard Android speech recognition (surfaced via `isUsingOnlineFallback`).
  */
-class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngine {
+class SystemSpeechToTextEngine(
+    private val context: Context,
+    private val languageManager: VoiceLanguageManager? = null
+) : SpeechToTextEngine {
 
     private val tag = "OpenFieldVoice"
     private var speechRecognizer: SpeechRecognizer? = null
+    private var attemptId = 0
+    private var autoSwitchDisabled = false
+    private var autoSwitchRequested = false
+    override var detectedLanguageTag: String? = null
+        private set
+    private var hasRetriedStartup = false
+
     private val _state = MutableStateFlow<VoiceInputState>(VoiceInputState.Idle)
     override val state: StateFlow<VoiceInputState> = _state.asStateFlow()
 
@@ -52,33 +65,137 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
     private val _partialText = MutableStateFlow("")
     override val partialText: StateFlow<String> = _partialText.asStateFlow()
 
+    private val _isUsingOnlineFallback = MutableStateFlow(false)
+    override val isUsingOnlineFallback: StateFlow<Boolean> = _isUsingOnlineFallback.asStateFlow()
+
     private var onTextCallback: ((String) -> Unit)? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var accumulatedSpeech = ""
     private var isListeningSessionActive = false
     private var currentLocale: Locale = Locale.getDefault()
+    private var requestedLocale: Locale = Locale.getDefault()
+    private var requestedTag: String = "en-IN"
+    private var workingEnglishTag: String? = null
+    private val triedEnglishTags = mutableSetOf<String>()
+    private var hasTriedOnlineFallback = false
     private var currentPreferOffline = true
-    private var commitRunnable: Runnable? = null
+    private var hasRetriedBusy = false
 
-    override fun isAvailable(): Boolean {
-        return SpeechRecognizer.isRecognitionAvailable(context)
+    companion object {
+        private val ENGLISH_FALLBACK_TAGS = listOf("en-IN", "en-US", "en-GB", "en")
     }
 
-    private fun recreateRecognizer(): SpeechRecognizer {
-        try {
-            speechRecognizer?.destroy()
-        } catch (ignored: Exception) {}
+    private var commitRunnable: Runnable? = null
+    private var watchdogRunnable: Runnable? = null
+    private var recognizerCallbackReceived = false
 
-        val recognizer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-            Log.i(tag, "Initializing on-device speech recognizer")
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-        } else {
-            Log.i(tag, "Initializing standard speech recognizer")
-            SpeechRecognizer.createSpeechRecognizer(context)
+    override fun isAvailable(): Boolean =
+        (android.os.Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) ||
+            (languageManager?.canUseOnlineRecognition() == true && SpeechRecognizer.isRecognitionAvailable(context))
+
+    private fun recreateRecognizer(preferOffline: Boolean = currentPreferOffline): SpeechRecognizer {
+        destroyRecognizer()
+        val recognizer = when {
+            !preferOffline -> {
+                check(languageManager?.canUseOnlineRecognition() == true) {
+                    "Online speech recognition is disabled."
+                }
+                SpeechRecognizer.createSpeechRecognizer(context)
+            }
+            android.os.Build.VERSION.SDK_INT >= 31 &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(context) -> {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            }
+            else -> error("On-device speech recognition is unavailable on this device.")
         }
         speechRecognizer = recognizer
         return recognizer
+    }
+
+    private fun destroyRecognizer() {
+        attemptId++
+        try {
+            speechRecognizer?.destroy()
+        } catch (e: Exception) {
+            Log.w(tag, "Exception destroying SpeechRecognizer", e)
+        }
+        speechRecognizer = null
+    }
+
+    // -----------------------------------------------------------------
+    // Watchdog
+    // -----------------------------------------------------------------
+
+    private fun scheduleWatchdog() {
+        recognizerCallbackReceived = false
+        watchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        watchdogRunnable = Runnable {
+            if (!recognizerCallbackReceived && isListeningSessionActive) {
+                Log.w(tag, "Speech recognizer startup timed out")
+                retryStartup()
+            }
+        }
+        mainHandler.postDelayed(watchdogRunnable!!, 5000L)
+    }
+
+    private fun retryStartup() {
+        if (currentPreferOffline && !hasRetriedStartup) {
+            hasRetriedStartup = true
+            val locale = if (currentLocale.language == "en" && currentLocale.country != "US") Locale.US else currentLocale
+            if (locale.language == "en") triedEnglishTags.add(locale.toLanguageTag())
+            startAttempt(locale, preferOffline = true)
+        } else if (!tryOnlineRecovery()) {
+            failStartup()
+        }
+    }
+
+    private fun tryOnlineRecovery(): Boolean {
+        if (!currentPreferOffline || hasTriedOnlineFallback ||
+            languageManager?.canUseOnlineRecognition() != true ||
+            languageManager.getNetworkState() == com.openfield.app.feature.voice.VoiceNetworkState.DISCONNECTED ||
+            !SpeechRecognizer.isRecognitionAvailable(context)) return false
+
+        hasTriedOnlineFallback = true
+        languageManager?.recordOfflineFailure(requestedLocale)
+        startAttempt(requestedLocale, preferOffline = false)
+        return true
+    }
+
+    private fun failStartup() {
+        cancelWatchdog()
+        isListeningSessionActive = false
+        destroyRecognizer()
+        _state.value = VoiceInputState.Error("Speech service did not start. Check voice settings and try again.")
+    }
+
+    private fun startAttempt(locale: Locale, preferOffline: Boolean) {
+        if (!isListeningSessionActive) return
+        currentLocale = locale
+        detectedLanguageTag = null
+        currentPreferOffline = preferOffline
+        _isUsingOnlineFallback.value = !preferOffline
+        _state.value = VoiceInputState.Starting
+        try {
+            val recognizer = recreateRecognizer(preferOffline)
+            recognizer.setRecognitionListener(buildListener(locale))
+            scheduleWatchdog()
+            recognizer.startListening(createRecognizerIntent(locale, preferOffline))
+        } catch (e: Exception) {
+            Log.w(tag, "Speech recognizer could not start", e)
+            if (!tryOnlineRecovery()) failStartup()
+        }
+    }
+
+    private inline fun onMain(crossinline action: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) action()
+        else mainHandler.post { action() }
+    }
+
+    private fun cancelWatchdog() {
+        recognizerCallbackReceived = true
+        watchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        watchdogRunnable = null
     }
 
     private fun cancelCommitTimer() {
@@ -88,342 +205,343 @@ class SystemSpeechToTextEngine(private val context: Context) : SpeechToTextEngin
 
     private fun scheduleCommit(delayMs: Long = 850L) {
         cancelCommitTimer()
-        commitRunnable = Runnable {
-            commitAccumulatedSpeech()
-        }
+        commitRunnable = Runnable { commitAccumulatedSpeech() }
         mainHandler.postDelayed(commitRunnable!!, delayMs)
     }
 
     private fun commitAccumulatedSpeech() {
         cancelCommitTimer()
         if (!isListeningSessionActive) return
-        isListeningSessionActive = false
-
         val finalResult = accumulatedSpeech.trim()
-        accumulatedSpeech = ""
-        _partialText.value = ""
-        _rmsDb.value = 0f
-        _state.value = VoiceInputState.Idle
-
-        try {
-            speechRecognizer?.stopListening()
-        } catch (ignored: Exception) {}
-
-        if (finalResult.isNotBlank()) {
-            Log.i(tag, "Committed complete speech: '$finalResult'")
-            onTextCallback?.invoke(finalResult)
-        }
+        val callback = onTextCallback
+        cancelSession()
+        if (finalResult.isNotBlank()) callback?.invoke(finalResult)
     }
+
+    // -----------------------------------------------------------------
+    // Speech merging
+    // -----------------------------------------------------------------
 
     private fun mergeSpeechSegments(existing: String, incoming: String): String {
-        val cleanExisting = existing.trim()
-        val cleanIncoming = incoming.trim()
-        if (cleanExisting.isBlank()) return cleanIncoming
-        if (cleanIncoming.isBlank()) return cleanExisting
+        val e = existing.trim()
+        val i = incoming.trim()
+        if (e.isBlank()) return i
+        if (i.isBlank()) return e
 
-        val lowerExisting = cleanExisting.lowercase()
-        val lowerIncoming = cleanIncoming.lowercase()
+        val lE = e.lowercase()
+        val lI = i.lowercase()
 
-        // If incoming already starts with existing (e.g. existing="How", incoming="How are you")
-        if (lowerIncoming.startsWith(lowerExisting)) {
-            return cleanIncoming
-        }
-        // If existing ends with or equals incoming (duplicate emission)
-        if (lowerExisting.endsWith(lowerIncoming) || lowerExisting == lowerIncoming) {
-            return cleanExisting
-        }
-        // Word boundary overlap check (e.g. "What is", "is the time")
-        val existingWords = cleanExisting.split("\\s+".toRegex())
-        val incomingWords = cleanIncoming.split("\\s+".toRegex())
-        if (existingWords.isNotEmpty() && incomingWords.isNotEmpty()) {
-            val lastWord = existingWords.last().lowercase()
-            val firstWord = incomingWords.first().lowercase()
-            if (lastWord == firstWord) {
-                val tail = incomingWords.drop(1).joinToString(" ")
-                return if (tail.isNotBlank()) "$cleanExisting $tail" else cleanExisting
-            }
-        }
+        if (lI.startsWith(lE)) return i
+        if (lE.endsWith(lI) || lE == lI) return e
 
-        return "$cleanExisting $cleanIncoming"
+        val eWords = e.split("\\s+".toRegex())
+        val iWords = i.split("\\s+".toRegex())
+        if (eWords.isNotEmpty() && iWords.isNotEmpty() && eWords.last().lowercase() == iWords.first().lowercase()) {
+            val tail = iWords.drop(1).joinToString(" ")
+            return if (tail.isNotBlank()) "$e $tail" else e
+        }
+        return "$e $i"
     }
 
-    private fun createRecognizerIntent(locale: Locale, preferOffline: Boolean): Intent {
+    // -----------------------------------------------------------------
+    // Intent construction — STRICTLY OFFLINE ONLY
+    // -----------------------------------------------------------------
+
+    fun createRecognizerIntent(locale: Locale, preferOffline: Boolean = true): Intent {
+        val languageTag = locale.toLanguageTag()
         return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            // Generous conversational pause tolerance so breath pauses between words don't close input
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2000L)
-            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-            if (preferOffline) {
-                putExtra("android.speech.extra.PREFER_OFFLINE", true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
+            autoSwitchRequested = false
+            if (android.os.Build.VERSION.SDK_INT >= 34 && !autoSwitchDisabled) {
+                val candidates = languageManager?.selectedLanguageTags?.value.orEmpty()
+                    .filter { !preferOffline || languageManager?.getStatus(it) is com.openfield.app.feature.voice.VoiceLanguageStatus.Installed }
+                val languages = (candidates + languageTag).distinct()
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                if (languages.map { Locale.forLanguageTag(it).language }.distinct().size > 1) {
+                    val tags = ArrayList(languages)
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, tags)
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, tags)
+                    putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                    autoSwitchRequested = true
+                }
             }
         }
     }
 
-    override fun startListening(locale: Locale, onResult: (String) -> Unit) {
+    // -----------------------------------------------------------------
+    // Public API
+    // -----------------------------------------------------------------
+
+    override fun startListening(locale: Locale, onResult: (String) -> Unit) = onMain {
         if (!isAvailable()) {
-            _state.value = VoiceInputState.Error("Speech recognition is not available on this device.")
-            return
+            Log.e(tag, "isRecognitionAvailable()=false")
+            _state.value = VoiceInputState.NoSpeechService
+            return@onMain
         }
 
         cancelCommitTimer()
         accumulatedSpeech = ""
         isListeningSessionActive = true
-        currentLocale = locale
-        currentPreferOffline = true
+        hasRetriedBusy = false
+        hasRetriedStartup = false
+        autoSwitchDisabled = false
+        _partialText.value = ""
+        _rmsDb.value = 0f
+        hasTriedOnlineFallback = false
         onTextCallback = onResult
+        requestedLocale = locale
+        requestedTag = locale.toLanguageTag()
+        triedEnglishTags.clear()
 
-        // First attempt: Prefer on-device offline recognition
-        startListeningAttempt(locale, preferOffline = true)
+        val canUseOnlineFallback = languageManager?.canUseOnlineRecognition() == true &&
+            languageManager.getNetworkState() != com.openfield.app.feature.voice.VoiceNetworkState.DISCONNECTED
+        val knownStatus = languageManager?.getStatus(VoiceLanguageManager.findByTag(requestedTag).tag)
+
+        // If device has no offline pack at all for this language (Unsupported) and online fallback is enabled,
+        // skip the guaranteed error-13 offline probe and start directly in standard mode.
+        val onDeviceAvailable = android.os.Build.VERSION.SDK_INT >= 31 &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        if (!onDeviceAvailable && !canUseOnlineFallback) {
+            isListeningSessionActive = false
+            _state.value = VoiceInputState.Error("On-device speech recognition is unavailable on this device.")
+            return@onMain
+        }
+        val startPreferOffline = onDeviceAvailable &&
+            !(canUseOnlineFallback && (languageManager?.shouldTryOnlineFirst(locale) == true ||
+                knownStatus is com.openfield.app.feature.voice.VoiceLanguageStatus.Unsupported))
+        currentPreferOffline = startPreferOffline
+        _isUsingOnlineFallback.value = !startPreferOffline
+
+        val initialLocale = if (startPreferOffline && locale.language.equals("en", ignoreCase = true) && workingEnglishTag != null) {
+            Locale.forLanguageTag(workingEnglishTag!!)
+        } else {
+            locale
+        }
+        currentLocale = initialLocale
+        if (initialLocale.language.equals("en", ignoreCase = true)) {
+            triedEnglishTags.add(initialLocale.toLanguageTag())
+        }
+
+        Log.i(tag, "startListening: requested=$requestedTag active=${initialLocale.toLanguageTag()} preferOffline=$startPreferOffline")
+
+        startAttempt(initialLocale, startPreferOffline)
     }
 
-    private fun startListeningAttempt(locale: Locale, preferOffline: Boolean) {
-        mainHandler.post {
+    override fun stopListening() = onMain {
+        if (_state.value is VoiceInputState.Starting || !isListeningSessionActive) {
+            cancelSession()
+            return@onMain
+        }
+        if (accumulatedSpeech.isNotBlank()) {
+            commitAccumulatedSpeech()
+        } else {
+            _state.value = VoiceInputState.Processing
             try {
-                val recognizer = recreateRecognizer()
-                recognizer.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        _state.value = VoiceInputState.Listening
-                        if (accumulatedSpeech.isBlank()) {
-                            _partialText.value = ""
-                        }
-                        _rmsDb.value = 0f
-                    }
-
-                    override fun onBeginningOfSpeech() {
-                        _state.value = VoiceInputState.Listening
-                        cancelCommitTimer()
-                    }
-
-                    override fun onRmsChanged(rmsdB: Float) {
-                        _rmsDb.value = rmsdB
-                    }
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-
-                    override fun onEndOfSpeech() {
-                        _state.value = VoiceInputState.Processing
-                        _rmsDb.value = 0f
-                    }
-
-                    override fun onError(error: Int) {
-                        Log.w(tag, "SpeechRecognizer onError: code=$error (preferOffline=$currentPreferOffline, locale=$currentLocale)")
-                        _rmsDb.value = 0f
-
-                        // Trailing silence: if speech was already spoken (e.g. user said "how are you" and stopped),
-                        // trailing silence causes Android to throw ERROR_NO_MATCH or ERROR_SPEECH_TIMEOUT.
-                        // Commit the accumulated complete speech!
-                        if (accumulatedSpeech.isNotBlank() && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
-                            Log.i(tag, "Trailing silence detected after speech, committing: '$accumulatedSpeech'")
-                            commitAccumulatedSpeech()
-                            return
-                        }
-
-                        // Error 13 = ERROR_LANGUAGE_NOT_SUPPORTED, Error 14 = ERROR_LANGUAGE_UNAVAILABLE
-                        // If offline model is missing for requested locale, retry with standard recognizer seamlessly
-                        if (currentPreferOffline && (error == 13 || error == 14 || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) {
-                            Log.i(tag, "Offline model missing for ${currentLocale.toLanguageTag()} (code $error), falling back to standard recognizer...")
-                            currentPreferOffline = false
-                            startListeningAttempt(currentLocale, preferOffline = false)
-                            return
-                        }
-
-                        // If session is active and user hasn't spoken anything yet, restart listening loop smoothly on timeout
-                        if (isListeningSessionActive && accumulatedSpeech.isBlank() && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
-                            mainHandler.postDelayed({
-                                if (isListeningSessionActive && accumulatedSpeech.isBlank()) {
-                                    try {
-                                        val intent = createRecognizerIntent(currentLocale, currentPreferOffline)
-                                        speechRecognizer?.startListening(intent)
-                                        _state.value = VoiceInputState.Listening
-                                    } catch (_: Exception) {}
-                                }
-                            }, 300L)
-                            return
-                        }
-
-                        // Real error occurred: cancel and notify
-                        isListeningSessionActive = false
-                        cancelCommitTimer()
-                        accumulatedSpeech = ""
-                        _partialText.value = ""
-
-                        val message = when (error) {
-                            SpeechRecognizer.ERROR_AUDIO -> "Audio recording error."
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required."
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service is busy. Please try again."
-                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                                "Network required for speech when offline model is not installed."
-                            13 -> "Language pack missing on device."
-                            else -> "Speech recognition error ($error)."
-                        }
-                        _state.value = VoiceInputState.Error(message)
-                    }
-
-                    override fun onResults(results: Bundle?) {
-                        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        val segment = matches?.firstOrNull()?.trim() ?: ""
-                        val merged = if (segment.isNotBlank()) {
-                            mergeSpeechSegments(accumulatedSpeech, segment)
-                        } else {
-                            _partialText.value.trim()
-                        }
-
-                        if (merged.isNotBlank()) {
-                            accumulatedSpeech = merged
-                            _partialText.value = merged
-                        }
-                        _rmsDb.value = 0f
-
-                        if (!isListeningSessionActive) {
-                            commitAccumulatedSpeech()
-                            return
-                        }
-
-                        // Wait 850ms of silence for complete thought. If no new speech, commits the utterance!
-                        scheduleCommit(850L)
-
-                        // Immediately cycle listening so the next words (e.g. "...are you") are captured seamlessly!
-                        if (isListeningSessionActive) {
-                            mainHandler.post {
-                                if (isListeningSessionActive) {
-                                    try {
-                                        val intent = createRecognizerIntent(currentLocale, currentPreferOffline)
-                                        speechRecognizer?.startListening(intent)
-                                        _state.value = VoiceInputState.Listening
-                                    } catch (e: Exception) {
-                                        Log.w(tag, "Failed to cycle continuous listening", e)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    override fun onPartialResults(partialResults: Bundle?) {
-                        val partialMatches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        val partial = partialMatches?.firstOrNull()?.trim()
-                        if (!partial.isNullOrBlank()) {
-                            val livePreview = mergeSpeechSegments(accumulatedSpeech, partial)
-                            _partialText.value = livePreview
-                            // Cancel commit timer while speech is actively flowing in partials
-                            cancelCommitTimer()
-                        }
-                    }
-
-                    override fun onEvent(eventType: Int, params: Bundle?) {}
-                })
-
-                val intent = createRecognizerIntent(locale, preferOffline)
-                recognizer.startListening(intent)
-                _state.value = VoiceInputState.Listening
-            } catch (e: Exception) {
-                Log.e(tag, "Failed to start listening", e)
-                _state.value = VoiceInputState.Error(e.message ?: "Failed to start speech recognition")
+                speechRecognizer?.stopListening()
+            } catch (_: Exception) {
+                failStartup()
+                return@onMain
             }
+            scheduleResultTimeout()
         }
     }
 
-    private fun triggerModelDownload(locale: Locale) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            try {
-                val downloadIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
+    private fun scheduleResultTimeout() {
+        cancelWatchdog()
+        watchdogRunnable = Runnable {
+            if (accumulatedSpeech.isNotBlank()) commitAccumulatedSpeech()
+            else if (isListeningSessionActive) failStartup()
+        }
+        mainHandler.postDelayed(watchdogRunnable!!, 5000L)
+    }
+
+    override fun cancelListening() = onMain { cancelSession() }
+
+    override fun release() = onMain { cancelSession() }
+
+    private fun cancelSession() {
+        cancelWatchdog()
+        cancelCommitTimer()
+        accumulatedSpeech = ""
+        onTextCallback = null
+        _partialText.value = ""
+        _rmsDb.value = 0f
+        _isUsingOnlineFallback.value = false
+        isListeningSessionActive = false
+        destroyRecognizer()
+        _state.value = VoiceInputState.Idle
+    }
+
+    // -----------------------------------------------------------------
+    // RecognitionListener
+    // -----------------------------------------------------------------
+
+    private fun buildListener(locale: Locale, listenerAttempt: Int = attemptId): RecognitionListener = object : RecognitionListener {
+
+        override fun onReadyForSpeech(params: Bundle?) {
+            if (!isListeningSessionActive || listenerAttempt != attemptId) return
+            cancelWatchdog()
+            val activeTag = locale.toLanguageTag()
+            Log.i(tag, "onReadyForSpeech: locale=$activeTag preferOffline=$currentPreferOffline")
+            if (currentPreferOffline) languageManager?.clearOfflineFailure(requestedLocale)
+            _state.value = VoiceInputState.Listening
+            if (accumulatedSpeech.isBlank()) _partialText.value = ""
+            _rmsDb.value = 0f
+        }
+
+        override fun onBeginningOfSpeech() {
+            if (!isListeningSessionActive || listenerAttempt != attemptId) return
+            cancelWatchdog()
+            if (currentPreferOffline) {
+                val activeTag = locale.toLanguageTag()
+                if (locale.language.equals("en", ignoreCase = true)) {
+                    workingEnglishTag = activeTag
+                    languageManager?.recordWorkingEnglishTag(activeTag)
                 }
-                speechRecognizer?.triggerModelDownload(downloadIntent)
-                Log.i(tag, "Triggered model download for ${locale.toLanguageTag()}")
-            } catch (e: Exception) {
-                Log.w(tag, "Could not trigger model download: ${e.message}")
+                languageManager?.recordRuntimeObservation(requestedTag, isInstalled = true)
             }
+            _state.value = VoiceInputState.Listening
+            cancelCommitTimer()
         }
-    }
 
-    override fun stopListening() {
-        mainHandler.post {
-            if (accumulatedSpeech.isNotBlank()) {
+        override fun onRmsChanged(rmsdB: Float) {
+            if (!isListeningSessionActive || listenerAttempt != attemptId) return
+            if (_state.value is VoiceInputState.Starting) {
+                cancelWatchdog()
+                _state.value = VoiceInputState.Listening
+            }
+            _rmsDb.value = rmsdB
+        }
+
+        override fun onBufferReceived(buffer: ByteArray?) {}
+
+        override fun onEndOfSpeech() {
+            if (!isListeningSessionActive || listenerAttempt != attemptId) return
+            _state.value = VoiceInputState.Processing
+            _rmsDb.value = 0f
+            scheduleResultTimeout()
+        }
+
+        override fun onError(error: Int) {
+            if (!isListeningSessionActive || listenerAttempt != attemptId) return
+            cancelWatchdog()
+            Log.w(tag, "onError: code=$error locale=${locale.toLanguageTag()}")
+            _rmsDb.value = 0f
+
+            // Trailing silence after user spoke — commit accumulated speech
+            if (accumulatedSpeech.isNotBlank() &&
+                (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+            ) {
+                commitAccumulatedSpeech()
+                return
+            }
+
+            if (autoSwitchRequested && (error == 12 || error == 13 ||
+                    error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_SERVER)) {
+                autoSwitchDisabled = true
+                startAttempt(locale, currentPreferOffline)
+                return
+            }
+
+            // Error 12 (ERROR_LANGUAGE_NOT_SUPPORTED) or 13 (ERROR_LANGUAGE_UNAVAILABLE)
+            if (error == 12 || error == 13) {
+                if (currentPreferOffline && locale.language.equals("en", ignoreCase = true)) {
+                    val nextCandidate = ENGLISH_FALLBACK_TAGS.firstOrNull { candidate ->
+                        triedEnglishTags.none { it.equals(candidate, ignoreCase = true) }
+                    }
+                    if (nextCandidate != null && isListeningSessionActive) {
+                        triedEnglishTags.add(nextCandidate)
+                        startAttempt(Locale.forLanguageTag(nextCandidate), preferOffline = true)
+                        return
+                    }
+                    workingEnglishTag = null
+                    languageManager?.clearWorkingEnglishTag()
+                }
+
+                if (currentPreferOffline) {
+                    languageManager?.recordRuntimeObservation(requestedTag, isInstalled = false)
+                }
+
+                if (tryOnlineRecovery()) return
+
+                val voiceLang = VoiceLanguageManager.findByTag(requestedTag)
+                isListeningSessionActive = false
+                destroyRecognizer()
+                _state.value = VoiceInputState.PackMissing(voiceLang.tag, voiceLang.displayName)
+                return
+            }
+
+            if ((error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == 10) && !hasRetriedBusy) {
+                hasRetriedBusy = true
+                mainHandler.postDelayed({
+                    if (isListeningSessionActive && listenerAttempt == attemptId) {
+                        startAttempt(locale, currentPreferOffline)
+                    }
+                }, 450L)
+                return
+            }
+            if (error == SpeechRecognizer.ERROR_SERVER || error == SpeechRecognizer.ERROR_CLIENT || error == 11) {
+                if (tryOnlineRecovery()) return
+            }
+
+            isListeningSessionActive = false
+            destroyRecognizer()
+
+            val errorMessage = when (error) {
+                SpeechRecognizer.ERROR_AUDIO -> "Audio recording error. Check microphone access."
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required."
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                SpeechRecognizer.ERROR_SERVER, 11 -> "Speech service problem, try again"
+                SpeechRecognizer.ERROR_CLIENT -> "Speech recognizer state error. Please try again."
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                    "I did not catch that. Please speak again."
+                else -> "Speech recognition error ($error). Please try again."
+            }
+            _state.value = VoiceInputState.Error(errorMessage)
+        }
+
+        override fun onResults(results: Bundle?) {
+            if (!isListeningSessionActive || listenerAttempt != attemptId) return
+            cancelWatchdog()
+            val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            val topMatch = matches?.firstOrNull()?.trim().orEmpty()
+
+            if (topMatch.isNotBlank()) {
+                accumulatedSpeech = mergeSpeechSegments(accumulatedSpeech, topMatch)
+                _partialText.value = accumulatedSpeech
+                commitAccumulatedSpeech()
+            } else if (accumulatedSpeech.isNotBlank()) {
                 commitAccumulatedSpeech()
             } else {
-                isListeningSessionActive = false
-                cancelCommitTimer()
-                try {
-                    speechRecognizer?.stopListening()
-                } catch (ignored: Exception) {}
-                _state.value = VoiceInputState.Idle
-                _partialText.value = ""
-                _rmsDb.value = 0f
+                cancelSession()
             }
         }
-    }
 
-    override fun cancelListening() {
-        mainHandler.post {
-            isListeningSessionActive = false
-            cancelCommitTimer()
-            accumulatedSpeech = ""
-            _partialText.value = ""
-            _rmsDb.value = 0f
-            try {
-                speechRecognizer?.cancel()
-            } catch (ignored: Exception) {}
-            _state.value = VoiceInputState.Idle
+        override fun onPartialResults(partialResults: Bundle?) {
+            if (!isListeningSessionActive || listenerAttempt != attemptId) return
+            cancelWatchdog()
+            val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            val partial = matches?.firstOrNull()?.trim().orEmpty()
+            if (partial.isNotBlank()) {
+                val preview = mergeSpeechSegments(accumulatedSpeech, partial)
+                _partialText.value = preview
+                _state.value = VoiceInputState.Listening
+                scheduleCommit(delayMs = 1100L)
+            }
         }
-    }
 
-    override fun release() {
-        mainHandler.post {
-            isListeningSessionActive = false
-            cancelCommitTimer()
-            accumulatedSpeech = ""
-            try {
-                speechRecognizer?.destroy()
-            } catch (ignored: Exception) {}
-            speechRecognizer = null
-            _state.value = VoiceInputState.Idle
+        override fun onLanguageDetection(results: Bundle) {
+            if (android.os.Build.VERSION.SDK_INT >= 34 &&
+                isListeningSessionActive && listenerAttempt == attemptId &&
+                results.getInt(SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL) >=
+                SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_CONFIDENT) {
+                detectedLanguageTag = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)
+            }
         }
-    }
-}
 
-/**
- * Model-asset-based offline speech recognizer adapter.
- * Uses locally installed acoustic and language model files in app-private storage.
- */
-class LocalModelSpeechToTextEngine(
-    private val context: Context,
-    private val modelDirectory: File
-) : SpeechToTextEngine {
-
-    private val _state = MutableStateFlow<VoiceInputState>(VoiceInputState.Idle)
-    override val state: StateFlow<VoiceInputState> = _state.asStateFlow()
-
-    override val rmsDb: StateFlow<Float> = MutableStateFlow(0f).asStateFlow()
-    override val partialText: StateFlow<String> = MutableStateFlow("").asStateFlow()
-
-    override fun isAvailable(): Boolean {
-        return modelDirectory.exists() && modelDirectory.isDirectory && (modelDirectory.list()?.isNotEmpty() == true)
-    }
-
-    override fun startListening(locale: Locale, onResult: (String) -> Unit) {
-        if (!isAvailable()) {
-            _state.value = VoiceInputState.Error("Offline speech model not installed in ${modelDirectory.name}.")
-            return
-        }
-        _state.value = VoiceInputState.Listening
-        // Acoustic decoding lifecycle hook
-    }
-
-    override fun stopListening() {
-        if (_state.value is VoiceInputState.Listening) {
-            _state.value = VoiceInputState.Idle
-        }
-    }
-
-    override fun cancelListening() {
-        _state.value = VoiceInputState.Idle
-    }
-
-    override fun release() {
-        _state.value = VoiceInputState.Idle
+        override fun onEvent(eventType: Int, params: Bundle?) {}
     }
 }

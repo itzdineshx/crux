@@ -22,7 +22,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "OpenField/LiteRtLm"
 
@@ -43,7 +42,7 @@ class LiteRtLmEngine : LocalAiEngine {
     private val inferenceMutex = Mutex()
 
     // Cache of active conversations per session
-    private val sessionConversations = ConcurrentHashMap<String, Conversation>()
+    private val sessionConversations = LinkedHashMap<String, Conversation>(4, 0.75f, true)
     private var activeConversation: Conversation? = null
 
     override fun isReady(): Boolean = _engineState.value is AiEngineState.Ready
@@ -204,7 +203,13 @@ class LiteRtLmEngine : LocalAiEngine {
 
         val conversation = engine.createConversation(convConfig)
         if (sessionId != null) {
-            sessionConversations[sessionId] = conversation
+            sessionConversations.put(sessionId, conversation)?.close()
+            if (sessionConversations.size > 2) {
+                val oldest = sessionConversations.entries.iterator()
+                val evicted = oldest.next().value
+                oldest.remove()
+                evicted.close()
+            }
         }
         return conversation
     }
@@ -375,9 +380,11 @@ class LiteRtLmEngine : LocalAiEngine {
     }
 
     override suspend fun unload() = initMutex.withLock {
-        withContext(Dispatchers.Default) {
-            unloadInternal()
-            _engineState.value = AiEngineState.Uninitialized
+        inferenceMutex.withLock {
+            withContext(Dispatchers.Default) {
+                unloadInternal()
+                _engineState.value = AiEngineState.Uninitialized
+            }
         }
     }
 

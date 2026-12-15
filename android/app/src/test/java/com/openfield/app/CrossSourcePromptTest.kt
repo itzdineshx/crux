@@ -36,12 +36,12 @@ class CrossSourcePromptTest {
             scopeName = "Device Guides"
         )
 
-        assertTrue(prompt.contains("[Source: Manual.pdf (Page 3)]:"))
+        assertTrue(prompt.contains("[E1] [Source: Manual.pdf (Page 3)]:"))
         assertTrue(prompt.contains("Press power button for 3 seconds."))
-        assertTrue(prompt.contains("[Source: FixPack (Power)]:"))
+        assertTrue(prompt.contains("[E2] [Source: FixPack (Power)]:"))
         assertTrue(prompt.contains("Ensure battery is charged before power on."))
         assertTrue(prompt.contains("Device Guides"))
-        assertTrue(prompt.contains("cite the source using: [Source: <Title> (Page <P>)]"))
+        assertTrue(prompt.contains("cite the exact evidence marker"))
     }
 
     @Test

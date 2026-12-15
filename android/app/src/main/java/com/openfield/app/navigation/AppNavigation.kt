@@ -299,12 +299,18 @@ fun AppNavigation(
                         VoiceCallManager(
                             context = context,
                             orchestrator = repository.orchestrator,
-                            voiceInputManager = VoiceInputManager(context),
+                            voiceInputManager = VoiceInputManager(context, repository.voiceLanguageManager),
                             speechSynthesisManager = SpeechSynthesisManager(context)
                         )
                     }
-                    androidx.compose.runtime.DisposableEffect(Unit) {
+                    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    androidx.compose.runtime.DisposableEffect(lifecycleOwner, voiceCallManager) {
+                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) voiceCallManager.endCall()
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
                         onDispose {
+                            lifecycleOwner.lifecycle.removeObserver(observer)
                             voiceCallManager.release()
                         }
                     }

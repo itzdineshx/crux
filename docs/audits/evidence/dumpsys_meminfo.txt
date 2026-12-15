@@ -1,0 +1,66 @@
+﻿Applications Memory Usage (in Kilobytes):
+Uptime: 18499210 Realtime: 18561575
+
+** MEMINFO in pid 11207 [com.openfield.app] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   118923   118892        0       29   121004   136368   121527    11104
+  Dalvik Heap   167460   167356        4       76   172128   170908    72604    98304
+ Dalvik Other     6866     2788        0        2    11440                           
+        Stack     1124     1124        0        0     1128                           
+       Ashmem       25        0        0        0      580                           
+    Other dev       12        0       12        0      460                           
+     .so mmap     4946      464      220       28    59040                           
+    .jar mmap     2110        0      128        0    35916                           
+    .apk mmap      381        0       20        0     2140                           
+    .ttf mmap      404        0       20        0     1352                           
+    .dex mmap    13088        0    13068        0    13768                           
+    .oat mmap      518        0        0        0    14736                           
+    .art mmap     3341     2888       28       70    22080                           
+   Other mmap      211       40       56        0     1636                           
+    GL mtrack    12308    12308        0        0    12308                           
+      Unknown      790      684      100        2     1464                           
+        TOTAL   332714   306544    13656      207   471180   307276   194131   109408
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:   170272                         194208
+         Native Heap:   118892                         121004
+                Code:    13928                         135112
+               Stack:     1124                           1128
+            Graphics:    12308                          12308
+       Private Other:     3676
+              System:    12514
+             Unknown:                                    7420
+ 
+           TOTAL PSS:   332714            TOTAL RSS:   471180       TOTAL SWAP PSS:      207
+ 
+ Objects
+               Views:      450         ViewRootImpl:       36
+         AppContexts:      105           Activities:       39
+              Assets:       41        AssetManagers:        0
+       Local Binders:      192        Proxy Binders:      210
+       Parcel memory:        9         Parcel count:       36
+    Death Recipients:        0             WebViews:        0
+ 
+ SQL
+         MEMORY_USED:      888
+  PAGECACHE_OVERFLOW:      295          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104            123     9    44    10  /data/user/0/com.openfield.app/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             45     6    23     5  /data/user/0/com.openfield.app/no_backup/androidx.work.workdb (1)
+         4      252            113   659   490    20  /data/user/0/com.openfield.app/databases/openfield.db
+         4       20                    0     0     0    (attached) temp
+         4      252             86  6215   113     5  /data/user/0/com.openfield.app/databases/openfield.db (2)
+         4      252            123  6012    32     9  /data/user/0/com.openfield.app/databases/openfield.db (3)
+         4      252            123  5921    76    10  /data/user/0/com.openfield.app/databases/openfield.db (1)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             15            71            86  /data/user/0/com.openfield.app/no_backup/androidx.work.workdb
+          10132           562         10694  /data/user/0/com.openfield.app/databases/openfield.db

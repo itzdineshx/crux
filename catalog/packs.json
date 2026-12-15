@@ -7,7 +7,7 @@
     "version": "1.1.0",
     "size": "21.6 KB",
     "icon_color_hex": 4293212469,
-    "checksum_sha256": "830d6db24da54d2f7a562ada86106b5743114afeedc40b990167199d63d26656",
+    "checksum_sha256": "7c880789f8bd84306def9de63afb038620be6d270d3ad9757f747f3930b2d21a",
     "provenance": "CRUX Curated Corpus (AHA / ERC / TCCC Guidelines)",
     "topics": [
       "CPR & Resuscitation",
@@ -18,7 +18,8 @@
       "Environmental Shock",
       "Venom & Bites"
     ],
-    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/first_aid-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/first_aid-1.1.0.zip",
+    "distribution_status": "review"
   },
   {
     "id": "field_electronics",
@@ -28,7 +29,7 @@
     "version": "1.1.0",
     "size": "14.5 KB",
     "icon_color_hex": 4294942720,
-    "checksum_sha256": "b606a1ba33067f971d562ede41e17d2be841cdc502dd599d377462358839a604",
+    "checksum_sha256": "75a85a521d2768395c73785508bf39bf9310b4fbfdbb3b65051239339ca08603",
     "provenance": "CRUX Curated Corpus (IPC-A-610 / IEEE Standards)",
     "topics": [
       "Multimeter Diagnostics",
@@ -48,7 +49,7 @@
     "version": "1.1.0",
     "size": "11.3 KB",
     "icon_color_hex": 4281236786,
-    "checksum_sha256": "f9b5d3e23a5b41278c0ead07b8814850b974b217e20e3f8304bda4e92e1e4fbd",
+    "checksum_sha256": "fda168a956b346b8d58099d55e8e930c47da194798ab0a8c570add176d4a0c29",
     "provenance": "CRUX Curated Corpus (US Army FM 3-05.70 Standards)",
     "topics": [
       "Water Sourcing & Purification",
@@ -58,7 +59,8 @@
       "Ground-to-Air Signaling",
       "Bushcraft Knots"
     ],
-    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/wilderness_survival-1.1.0.zip"
+    "download_url": "https://github.com/itzdineshx/crux/releases/download/v1.0.0/wilderness_survival-1.1.0.zip",
+    "distribution_status": "review"
   },
   {
     "id": "dev_cheatsheets",
@@ -68,7 +70,7 @@
     "version": "1.1.0",
     "size": "8.7 KB",
     "icon_color_hex": 4278356177,
-    "checksum_sha256": "d14af2ddf03987b832c76ca9243804d6ba5e6d721712efbafca2241f053565d9",
+    "checksum_sha256": "1a8d09b36eae45ac9e7215746f37319193e9d665fd14951a828639a9cec5529a",
     "provenance": "CRUX Curated Corpus (JetBrains / Git / POSIX Standards)",
     "topics": [
       "Kotlin Concurrency",
@@ -88,7 +90,7 @@
     "version": "1.3.0",
     "size": "4.3 KB",
     "icon_color_hex": 4282622023,
-    "checksum_sha256": "4848b59b3986af6b43366656651d8432c5c631dcec91046f68e9e4f0b17d1824",
+    "checksum_sha256": "8ea9f4dfa418574dc7b95ce432556c7cd997ac5d81d818fa767246748400dc87",
     "provenance": "CRUX Curated Corpus (POSIX / Linux Standards)",
     "topics": [
       "Linux Permissions",
@@ -108,7 +110,7 @@
     "version": "1.4.0",
     "size": "3.7 KB",
     "icon_color_hex": 4282622023,
-    "checksum_sha256": "522e90c5e9f10149a31a4c1023c25301ef04e6fc113ad24431398b1f42300aaf",
+    "checksum_sha256": "2299bfb3f14a7dae04522ef64a1a5085ce6a67407b89d873518b783cf29a8ae8",
     "provenance": "CRUX Curated Corpus (IPC-A-610 Workmanship)",
     "topics": [
       "Soldering",
@@ -127,7 +129,7 @@
     "version": "1.1.0",
     "size": "2.9 KB",
     "icon_color_hex": 4286470082,
-    "checksum_sha256": "67a4e8e6e651aa964aa5a54ed70c088e9d77921281206bb8e311537be271ad36",
+    "checksum_sha256": "2a580e8112b3226ed052f172178996310d71d072e99be71e1ffab2e0855f6dc1",
     "provenance": "CRUX Curated Corpus (IUPAC / Scientific Standards)",
     "topics": [
       "Physics Formulas",
@@ -146,7 +148,7 @@
     "version": "1.2.0",
     "size": "2.5 KB",
     "icon_color_hex": 4280191205,
-    "checksum_sha256": "98ccdcf7d61e5bd18f841db67dde5eb97701b2cbfb675c245fa14ca7717ad8ee",
+    "checksum_sha256": "7b43d0b12929b228b037edec784aa5224eaff671e108ba6eff6416bcfa64b69e",
     "provenance": "CRUX Curated Corpus (JetBrains / Google Android)",
     "topics": [
       "Kotlin Coroutines",
@@ -164,7 +166,7 @@
     "version": "1.1.0",
     "size": "2.0 KB",
     "icon_color_hex": 4278234305,
-    "checksum_sha256": "6421a124bbf70de969069e0d2a8dfd0668043df772b99810308f0d6bd2434a53",
+    "checksum_sha256": "1982a26786a41d7e3c221dd62e25c9de908ddbd83a413a37994d4686d6a32650",
     "provenance": "CRUX Curated Corpus (IPA / ISO 639 Standards)",
     "topics": [
       "Typology",

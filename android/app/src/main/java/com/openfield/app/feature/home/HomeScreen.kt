@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -51,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +61,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,12 +119,12 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var activeSessionId by remember(initialSessionId) { mutableStateOf(initialSessionId) }
+    var activeSessionId by rememberSaveable(initialSessionId) { mutableStateOf(initialSessionId) }
 
-    val allMessages by repository.messagesBySession.collectAsState()
-    val messages = remember(allMessages, activeSessionId) {
-        activeSessionId?.let { allMessages[it] } ?: emptyList()
+    val messageFlow = remember(repository, activeSessionId) {
+        activeSessionId?.let(repository::getSessionMessages) ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }
+    val messages by messageFlow.collectAsState(initial = emptyList())
     val conversationMode = remember(messages) {
         messages.lastOrNull { !it.isUser && it.mode != null }?.mode
     }
@@ -131,8 +134,12 @@ fun HomeScreen(
     val modelState by repository.modelRepository.installationState.collectAsState()
     val engineState by repository.aiEngine.engineState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        repository.modelRepository.refreshState()
+    }
+
     val listState = rememberLazyListState()
-    var inputMessage by remember { mutableStateOf("") }
+    var inputMessage by rememberSaveable { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showModelDialog by remember { mutableStateOf(false) }
@@ -373,6 +380,7 @@ fun HomeScreen(
                 },
                 onVoiceClick = voice.toggle,
                 isListening = voice.isListening,
+                voiceRecordingHint = voice.recordingHint,
                 onStopListening = voice.stop,
                 onCancelListening = voice.cancel,
                 isGenerating = isGenerating,
@@ -415,6 +423,7 @@ fun HomeScreen(
                             sourcePage = msg.sourcePage,
                             citationValidation = msg.citationValidation,
                             isComplete = msg.isComplete,
+                            generationStatus = msg.generationStatus,
                             mode = msg.mode,
                             onEditClick = if (msg.isUser) {
                                 { inputMessage = msg.text }
@@ -512,7 +521,9 @@ fun HomeScreen(
                         )
                     }
                 }
+            }
 
+            if (messages.isNotEmpty()) {
                 AnimatedVisibility(
                     visible = showScrollToBottom,
                     enter = fadeIn() + slideInVertically { it / 2 },

@@ -296,9 +296,9 @@ EXECUTIVE SUMMARY:
         scopeName: String = "Selected Sources"
     ): String {
         val evidenceBuilder = StringBuilder()
-        for (item in evidenceList) {
+        for ((index, item) in evidenceList.withIndex()) {
             val pageTag = if (item.pageNumber != null) " (Page ${item.pageNumber})" else if (item.section != null) " (${item.section})" else ""
-            evidenceBuilder.append("[Source: ${item.sourceTitle}$pageTag]:\n")
+            evidenceBuilder.append("[E${index + 1}] [Source: ${item.sourceTitle}$pageTag]:\n")
             evidenceBuilder.append(item.text.trim())
             evidenceBuilder.append("\n\n")
         }
@@ -310,7 +310,7 @@ Answer the following question about '$scopeName' ($sourceNames) using ONLY the p
 
 RULES:
 1. Ground your answer strictly on the facts in the provided evidence.
-2. For EVERY claim, cite the source using: [Source: <Title> (Page <P>)] or [Source: <Title>].
+2. For every factual claim, cite the exact evidence marker shown beside its passage, such as [E1].
 3. If sources present conflicting information, explicitly point out the discrepancy.
 4. If the provided evidence is insufficient to answer the question, state: "The selected sources do not contain sufficient information to answer this question."
 5. Never invent sources, page numbers, or external facts.
@@ -732,7 +732,8 @@ Rules:
 
     fun buildVoiceCompanionPrompt(
         userMessage: String,
-        recentTurns: List<Pair<String, String>> = emptyList()
+        recentTurns: List<Pair<String, String>> = emptyList(),
+        detectedLanguage: String? = null
     ): String {
         val historyBuilder = StringBuilder()
         if (recentTurns.isNotEmpty()) {
@@ -748,11 +749,13 @@ Rules:
 You are CRUX, an offline-first on-device AI voice companion engaged in an active, hands-free spoken phone call.
 
 VOICE RESPONSE RULES:
-1. Speak naturally, warmly, and concisely in 1 to 3 short sentences.
-2. NEVER use markdown formatting (no asterisks, bold, italics, headers, bullets, or numbering).
-3. NEVER produce tables, code snippets, formulas, or URLs.
-4. Answer the user's question directly without unnecessary conversational preamble or meta-commentary.
-5. Speak as if talking to a friend over the phone.
+1. Reply in the language of the latest utterance, even if earlier turns used another language. Follow explicit requests to change languages. A speech-language hint is optional and can be wrong.
+Speech language hint: ${detectedLanguage ?: "infer from the transcript"}
+2. Speak naturally, warmly, and concisely in 1 to 3 short sentences.
+3. NEVER use markdown formatting (no asterisks, bold, italics, headers, bullets, or numbering).
+4. NEVER produce tables, code snippets, formulas, or URLs.
+5. Answer the user's question directly without unnecessary conversational preamble or meta-commentary.
+6. Sound like a helpful person in a live conversation. Acknowledge greetings simply. Ask one short clarifying question if speech seems unclear. Avoid repeating a greeting or offering generic follow-ups every turn.
 
 ${historyBuilder.toString().trim()}
 

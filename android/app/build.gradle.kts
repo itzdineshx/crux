@@ -1,3 +1,6 @@
+import java.util.Properties
+import java.io.FileInputStream
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -19,12 +22,44 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystoreConfigFile = rootProject.file("keystore.properties")
+            if (keystoreConfigFile.exists()) {
+                val props = Properties().apply {
+                    FileInputStream(keystoreConfigFile).use { load(it) }
+                }
+                storeFile = file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+            } else if (System.getenv("CRUX_KEYSTORE_FILE") != null) {
+                storeFile = file(System.getenv("CRUX_KEYSTORE_FILE"))
+                storePassword = System.getenv("CRUX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CRUX_KEY_ALIAS")
+                keyPassword = System.getenv("CRUX_KEY_PASSWORD")
+            } else {
+                val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+                if (isReleaseTask) {
+                    throw GradleException("Release build requires a configured release keystore via keystore.properties or environment variables (CRUX_KEYSTORE_FILE). Release builds must never use the debug key.")
+                }
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
-            signingConfig = signingConfigs.getByName("debug")
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -45,11 +80,13 @@ android {
     }
     lint {
         checkReleaseBuilds = false
-        abortOnError = false
+        abortOnError = true
+        disable += listOf("UnsafeOptInUsageError", "UnsafeOptInUsageWarning")
     }
 }
 
 dependencies {
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -87,7 +124,14 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
 ksp {

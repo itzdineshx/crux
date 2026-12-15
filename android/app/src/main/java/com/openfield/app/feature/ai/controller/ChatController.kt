@@ -100,7 +100,7 @@ class ChatController(
         switchMessageVersion(null, messageId, newIndex)
     }
 
-    fun getMessagesFlow(sessionId: String): Flow<List<ChatMessage>> {
+    fun getMessagesFlow(sessionId: String, parseSteps: (String?) -> List<com.openfield.app.core.components.StepItem>): Flow<List<ChatMessage>> {
         return combine(chatDao.getMessagesFlow(sessionId), _streamingMessage, activeVersionIndices) { entities, streaming, versionIndices ->
             val hasStreaming = streaming != null && streaming.sessionId == sessionId
             val list = ArrayList<ChatMessage>(entities.size + (if (hasStreaming && entities.none { it.id == streaming?.messageId }) 1 else 0))
@@ -111,12 +111,10 @@ class ChatController(
                 val isThisStreaming = hasStreaming && streaming?.messageId == entity.id
                 if (isThisStreaming) matchedStreaming = true
 
-                val storedVersions = messageVersions.getOrPut(entity.id) { mutableListOf(entity.text) }
-                if (entity.text.isNotBlank() && !storedVersions.contains(entity.text)) {
-                    storedVersions.add(entity.text)
-                }
-                val activeIdx = (versionIndices[entity.id] ?: (storedVersions.size - 1)).coerceIn(0, maxOf(0, storedVersions.size - 1))
-                val displayText = if (isThisStreaming && streaming != null) streaming.text else storedVersions.getOrElse(activeIdx) { entity.text }
+                val storedVersions = messageVersions[entity.id]?.toList().orEmpty().ifEmpty { listOf(entity.text) }
+                val activeIdx = (versionIndices[entity.id] ?: storedVersions.lastIndex).coerceIn(storedVersions.indices)
+                val displayText = if (isThisStreaming) streaming!!.text else entity.text
+                val mode = entity.stepsJson?.takeIf { it.startsWith("MODE:") }?.removePrefix("MODE:")
 
                 list.add(
                     ChatMessage(
@@ -124,13 +122,17 @@ class ChatController(
                         isUser = entity.isUser,
                         text = displayText,
                         timestamp = formatTimestamp(entity.timestamp),
-                        steps = emptyList(),
+                        steps = if (mode == null) parseSteps(entity.stepsJson) else emptyList(),
+                        mode = mode,
                         imageUri = entity.imageUri,
                         sourcePage = cleanSourcePage,
                         citationValidation = validation,
                         isComplete = if (isThisStreaming && streaming != null) streaming.isComplete else entity.isComplete,
                         versions = storedVersions.toList(),
-                        currentVersionIndex = activeIdx
+                        currentVersionIndex = activeIdx,
+                        generationStatus = if (!entity.isComplete && !isThisStreaming) {
+                            entity.generationStatus ?: "INTERRUPTED"
+                        } else null
                     )
                 )
             }
@@ -200,15 +202,18 @@ class ChatController(
         knowledgeScopeId: String? = null,
         knowledgeScopeTitle: String? = null,
         mode: String? = null,
-        targetAssistantMsgId: String? = null
+        targetAssistantMsgId: String? = null,
+        retryPromptTimestamp: Long? = null
     ) {
         val assistantMsgId = targetAssistantMsgId ?: UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
 
-        activeGenerationJob?.cancel()
+        val previousJob = activeGenerationJob
+        previousJob?.cancel()
         _isGenerating.value = true
         activeGenerationJob = scope.launch(Dispatchers.IO) {
             val thisJob = coroutineContext.job
+            previousJob?.join()
             val userMsgId = UUID.randomUUID().toString()
             if (insertUserMessage) {
                 chatDao.insertMessage(
@@ -230,7 +235,8 @@ class ChatController(
                 }
             }
 
-            val history = chatDao.getMessages(sessionId).filter { it.id != assistantMsgId && it.id != userMsgId }
+            val history = chatDao.getMessages(sessionId).filter { it.isComplete && it.id != assistantMsgId && it.id != userMsgId &&
+                (insertUserMessage || it.timestamp < (retryPromptTimestamp ?: Long.MAX_VALUE)) }
             val resolvedIntent = com.openfield.app.feature.ai.context.ConversationContextPipeline.resolveIntent(userPrompt, mode, history)
             val resolvedMode = when {
                 !imageUri.isNullOrBlank() -> "IMAGE"
@@ -277,16 +283,6 @@ class ChatController(
                 )
             }
 
-            if (!orchestrator.awaitReady()) {
-                chatDao.updateMessageContent(
-                    assistantMsgId,
-                    "The on-device AI model isn't loaded yet. Open **AI Model Management** to download or load the model, then try again.",
-                    isComplete = true
-                )
-                _isGenerating.value = false
-                return@launch
-            }
-
             _streamingMessage.value = StreamingAssistantState(
                 sessionId = sessionId,
                 messageId = assistantMsgId,
@@ -298,7 +294,12 @@ class ChatController(
             var lastCheckpoint = System.currentTimeMillis()
             var activeEvidence: List<com.openfield.app.core.model.KnowledgeEvidence>? = null
             var baseCitationLabel: String? = null
+            var status = "FAILED"
             try {
+                if (!orchestrator.awaitReady()) {
+                    status = "MODEL_UNAVAILABLE"
+                    return@launch
+                }
                 val flow: Flow<String> = when {
                     !imageUri.isNullOrBlank() -> {
                         orchestrator.streamImageAnalysis(
@@ -308,13 +309,12 @@ class ChatController(
                     }
                     resolvedMode.equals("IMAGE", ignoreCase = true) -> {
                         val prompt = "You are an expert visual diagnosis assistant. The user is asking about visual diagnosis, image details, or camera observations:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.ANALYZE_IMAGE).defaultGenConfig)
+                        orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.ANALYZE_IMAGE).defaultGenConfig)
                     }
                     !knowledgeScopeId.isNullOrBlank() && crossSourceRetriever != null -> {
                         val evidence = crossSourceRetriever.retrieveEvidence(userPrompt, listOf(knowledgeScopeId), maxTotalChunks = 5)
                         if (evidence.isNotEmpty()) {
                             activeEvidence = evidence
-                            val excerpts = evidence.map { Pair(it.pageNumber ?: 1, it.text) }
                             val pages = evidence.mapNotNull { it.pageNumber }.distinct().sorted().joinToString(", ") { "p. $it" }
                             val citation = if (pages.isNotBlank()) {
                                 "${knowledgeScopeTitle ?: evidence.first().sourceTitle} • $pages"
@@ -323,35 +323,28 @@ class ChatController(
                             }
                             baseCitationLabel = citation
                             chatDao.updateMessageSourcePage(assistantMsgId, citation)
-                            orchestrator.streamDocumentQa(
-                                documentName = knowledgeScopeTitle ?: evidence.first().sourceTitle,
-                                excerptsWithPages = excerpts,
-                                question = userPrompt
+                            orchestrator.streamCrossSourceQa(
+                                com.openfield.app.feature.ai.mode.PromptBuilder.buildCrossSourceQaPrompt(
+                                    userPrompt, evidence, knowledgeScopeTitle ?: evidence.first().sourceTitle
+                                )
                             )
                         } else {
-                            orchestrator.streamAskAi(
-                                sessionId = sessionId,
-                                userPrompt = userPrompt,
-                                language = language,
-                                responseLength = responseLength,
-                                explanationLevel = explanationLevel,
-                                measurementUnits = measurementUnits,
-                                customMemory = customMemory
-                            )
+                            status = "NO_EVIDENCE"
+                            return@launch
                         }
                     }
                     resolvedMode.equals("WRITE", ignoreCase = true) -> {
                         val prompt = "You are a professional writing assistant in Create & Write studio. Produce a clear, polished, well-structured draft for the following request. Include an engaging title and clear sections:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.CREATE_WRITE).defaultGenConfig)
+                        orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.CREATE_WRITE).defaultGenConfig)
                     }
                     resolvedMode.equals("SUMMARIZE", ignoreCase = true) -> {
                         val prompt = "Provide a structured executive summary and key takeaways of the following content:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig)
+                        orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig)
                     }
                     resolvedMode.equals("TRANSLATE", ignoreCase = true) -> {
                         val targetLang = language ?: "Spanish"
                         val prompt = "Translate the following text accurately into $targetLang. Output only the clear translation without chat filler:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateConversationStream(sessionId, prompt, ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig)
+                        orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig)
                     }
                     else -> {
                         val level = when {
@@ -388,7 +381,7 @@ class ChatController(
                             else -> baseGenConfig.maxTokens
                         }
                         val genConfig = baseGenConfig.copy(maxTokens = dynamicMaxTokens)
-                        orchestrator.aiEngine.generateConversationStream(sessionId, prompt, genConfig)
+                        orchestrator.aiEngine.generateStream(prompt, genConfig)
                     }
                 }
 
@@ -406,29 +399,34 @@ class ChatController(
                         chatDao.updateMessageContent(assistantMsgId, accumulated.toString(), isComplete = false)
                     }
                 }
+                if (accumulated.isNotBlank()) status = "COMPLETE"
             } catch (e: CancellationException) {
-                // Stopped by the user — keep whatever was generated.
-            } catch (e: Exception) {
-                if (accumulated.isBlank()) accumulated.append("Sorry, something went wrong while generating a reply: ${e.message}")
+                status = "CANCELLED"
+                throw e
+            } catch (_: Exception) {
+                status = "FAILED"
             } finally {
                 withContext(NonCancellable) {
-                    val finalText = accumulated.toString().trim().ifEmpty { "_Response stopped._" }
-                    chatDao.updateMessageContent(assistantMsgId, finalText, isComplete = true)
-                    val versions = messageVersions.getOrPut(assistantMsgId) { mutableListOf() }
-                    if (!versions.contains(finalText)) versions.add(finalText)
-                    activeVersionIndices.value = activeVersionIndices.value + (assistantMsgId to (versions.size - 1))
-                    _streamingMessage.value = null
+                    val finalText = accumulated.toString().trim()
+                    val complete = status == "COMPLETE"
+                    chatDao.finishAttempt(assistantMsgId, finalText, complete, status.takeUnless { complete })
+                    if (complete) {
+                        val versions = messageVersions.getOrPut(assistantMsgId) { mutableListOf() }
+                        if (!versions.contains(finalText)) versions.add(finalText)
+                        activeVersionIndices.value = activeVersionIndices.value + (assistantMsgId to versions.indexOf(finalText))
+                    }
+                    if (_streamingMessage.value?.messageId == assistantMsgId) _streamingMessage.value = null
 
                     val evidenceList = activeEvidence
                     val citationLabel = baseCitationLabel
-                    if (!evidenceList.isNullOrEmpty() && citationLabel != null) {
-                        val validation = com.openfield.app.feature.document.rag.CitationValidator.validate(finalText, evidenceList)
+                    if (complete && !evidenceList.isNullOrEmpty() && citationLabel != null) {
+                        val validation = com.openfield.app.feature.document.rag.CitationValidator.validateEvidenceMarkers(finalText, evidenceList)
                         val encodedSourcePage = validation.encodeToSourcePage(citationLabel)
                         chatDao.updateMessageSourcePage(assistantMsgId, encodedSourcePage)
                     }
 
                     chatDao.getSession(sessionId)?.let { session ->
-                        chatDao.updateSession(session.copy(preview = Markdown.preview(finalText, 60)))
+                        if (complete) chatDao.updateSession(session.copy(preview = Markdown.preview(finalText, 60)))
                     }
                     if (activeGenerationJob === thisJob) _isGenerating.value = false
                 }
@@ -511,20 +509,27 @@ class ChatController(
         scope.launch(Dispatchers.IO) {
             val messages = chatDao.getMessages(sessionId)
             val lastUserMsg = messages.lastOrNull { it.isUser } ?: return@launch
-            val assistantMessages = messages.filter { !it.isUser && it.timestamp > lastUserMsg.timestamp }
-            for (msg in assistantMessages) {
-                if (msg.text.isNotBlank()) {
-                    val versions = messageVersions.getOrPut(msg.id) { mutableListOf() }
-                    if (!versions.contains(msg.text)) versions.add(msg.text)
-                }
-                chatDao.deleteMessage(msg.id)
-            }
-            startGeneration(sessionId, lastUserMsg.text, insertUserMessage = false)
+            val previous = messages.lastOrNull { !it.isUser && it.timestamp > lastUserMsg.timestamp }
+            startGeneration(
+                sessionId,
+                lastUserMsg.text,
+                insertUserMessage = false,
+                imageUri = lastUserMsg.imageUri,
+                mode = previous?.stepsJson?.takeIf { it.startsWith("MODE:") }?.removePrefix("MODE:"),
+                retryPromptTimestamp = lastUserMsg.timestamp
+            )
         }
     }
 
+    suspend fun clearForReset() {
+        activeGenerationJob?.cancel()
+        activeGenerationJob?.join()
+        _streamingMessage.value = null
+        messageVersions.clear()
+        activeVersionIndices.value = emptyMap()
+    }
+
     fun stopGeneration() {
-        orchestrator.cancelGeneration()
         activeGenerationJob?.cancel()
         _streamingMessage.value = null
     }

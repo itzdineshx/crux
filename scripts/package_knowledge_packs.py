@@ -1306,12 +1306,18 @@ def main():
             orderIndex = {i + 1}
         )""")
 
-        # Build Zip with standard reproducible compression
+        # Build Zip with standard reproducible compression (fixed timestamp for deterministic SHA256)
         with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("manifest.json", json.dumps(manifest, indent=2))
-            zf.writestr("articles.json", json.dumps(articles_data, indent=2))
+            def write_reproducible(arcname: str, data: str):
+                zinfo = zipfile.ZipInfo(arcname, date_time=(2026, 11, 20, 0, 0, 0))
+                zinfo.compress_type = zipfile.ZIP_DEFLATED
+                zinfo.external_attr = 0o644 << 16
+                zf.writestr(zinfo, data)
+
+            write_reproducible("manifest.json", json.dumps(manifest, indent=2))
+            write_reproducible("articles.json", json.dumps(articles_data, indent=2))
             for art in pack["articles"]:
-                zf.writestr(f"articles/{art['id']}.md", art["content"].strip())
+                write_reproducible(f"articles/{art['id']}.md", art["content"].strip())
 
         zip_bytes = zip_path.read_bytes()
         sha256_hash = hashlib.sha256(zip_bytes).hexdigest()
@@ -1331,7 +1337,8 @@ def main():
             "checksum_sha256": sha256_hash,
             "provenance": pack["provenance"],
             "topics": pack["topics"],
-            "download_url": download_url
+            "download_url": download_url,
+            **({"distribution_status": "review"} if pack_id in {"first_aid", "wilderness_survival"} else {})
         })
 
     # 1. Write catalog/packs.json

@@ -7,6 +7,10 @@
 
 ---
 
+## Current enforcement
+
+CRUX uses Android's dedicated on-device recognizer for offline speech recognition. If the device has no compatible service, dictation is unavailable by default. An optional online fallback requires two explicit settings changes and uses Android's configured provider. Gemma inference remains local in either case. The microphone stops when the activity moves to the background, and text-to-speech requires a voice that the provider marks offline.
+
 ## 1. Context & Objective
 Gate 4 requires evaluating offline voice intelligence capabilities alongside image understanding. We audited the exact capabilities of the single approved local model (`Gemma 4 E2B IT`, `gemma-4-E2B-it.litertlm`) and Google LiteRT-LM runtime (`com.google.ai.edge.litertlm:litertlm-android:0.19.1`).
 

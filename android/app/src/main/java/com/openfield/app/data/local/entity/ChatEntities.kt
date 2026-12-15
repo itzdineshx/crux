@@ -35,6 +35,7 @@ data class ChatMessageEntity(
     val stepsJson: String? = null,
     val imageUri: String? = null,
     val sourcePage: String? = null,
-    val isComplete: Boolean = true
+    val isComplete: Boolean = true,
+    val generationStatus: String? = null
 )
 

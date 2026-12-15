@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.openfield.app.data.local.entity.KnowledgePackArticleEntity
 import com.openfield.app.data.local.entity.KnowledgePackEntity
 import com.openfield.app.data.local.entity.SavedAnswerEntity
@@ -12,6 +13,19 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface KnowledgePackDao {
+
+    @Transaction
+    suspend fun replaceInstalledPack(pack: KnowledgePackEntity, articles: List<KnowledgePackArticleEntity>) {
+        insertAll(listOf(pack))
+        deleteArticlesForPack(pack.id)
+        insertArticles(articles)
+    }
+
+    @Transaction
+    suspend fun uninstallPack(id: String) {
+        updateInstallation(id, false)
+        deleteArticlesForPack(id)
+    }
 
     @Query("SELECT * FROM knowledge_packs")
     fun getKnowledgePacksFlow(): Flow<List<KnowledgePackEntity>>
@@ -89,6 +103,9 @@ interface SettingsDao {
 
     @Query("SELECT value FROM app_settings WHERE `key` = :key LIMIT 1")
     suspend fun getSetting(key: String): String?
+
+    @Query("DELETE FROM app_settings WHERE `key` = :key")
+    suspend fun deleteSetting(key: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun setSetting(entity: SettingEntity)

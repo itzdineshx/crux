@@ -49,6 +49,7 @@ object SyntaxHighlighter {
 
     fun highlight(code: String, language: String? = null): AnnotatedString {
         if (code.isBlank()) return AnnotatedString(code)
+        if (code.length > 20_000) return AnnotatedString(code)
 
         val lang = language?.lowercase()?.trim()
         val isJson = lang == "json" || (code.trim().startsWith("{") && code.trim().endsWith("}"))

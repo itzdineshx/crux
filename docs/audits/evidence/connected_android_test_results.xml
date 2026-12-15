@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="6" failures="0" errors="0" skipped="0" time="5.82" timestamp="2026-11-22T22:14:04" hostname="localhost">
+  <testsuite name="com.openfield.app.CruxUiAndAccessibilityTest" tests="4" failures="0" errors="0" skipped="0" time="4.101" timestamp="2026-11-22T22:14:04" hostname="localhost">
+    <properties>
+      <property name="device" value="LAVA LXX503 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="activityLaunches_andColdStartSucceeds" classname="com.openfield.app.CruxUiAndAccessibilityTest" time="1.78" />
+    <testcase name="navigationElements_areRenderedAndAccessible" classname="com.openfield.app.CruxUiAndAccessibilityTest" time="0.763" />
+    <testcase name="verifyIconButtonAccessibilityAndTouchTargets" classname="com.openfield.app.CruxUiAndAccessibilityTest" time="0.815" />
+    <testcase name="testNavigateBetweenTabs_andCheckEmptyAndErrorStates" classname="com.openfield.app.CruxUiAndAccessibilityTest" time="0.743" />
+  </testsuite>
+  <testsuite name="com.openfield.app.RoomDeviceMigrationTest" tests="2" failures="0" errors="0" skipped="0" time="0.215" timestamp="2026-11-22T22:14:04" hostname="localhost">
+    <properties>
+      <property name="device" value="LAVA LXX503 - 14" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testMigrations_stepByStep_from3To8_onDevice" classname="com.openfield.app.RoomDeviceMigrationTest" time="0.125" />
+    <testcase name="testMigrations_jumpFrom3To8_inOneGo_onDevice" classname="com.openfield.app.RoomDeviceMigrationTest" time="0.09" />
+  </testsuite>
+</testsuites>

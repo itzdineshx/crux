@@ -227,6 +227,7 @@ fun DocumentQAScreen(
                     onAttach = openPicker,
                     onVoiceClick = voice.toggle,
                     isListening = voice.isListening,
+                    voiceRecordingHint = voice.recordingHint,
                     onStopListening = voice.stop,
                     onCancelListening = voice.cancel,
                     isGenerating = isQuerying,

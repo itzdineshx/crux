@@ -26,38 +26,53 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.filled.ShortText
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.openfield.app.feature.voice.VoiceLanguageManager
+import com.openfield.app.feature.voice.VoiceLanguageStatus
+import com.openfield.app.feature.voice.VoiceNetworkState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,12 +107,12 @@ import com.openfield.app.feature.voice.SpeechSynthesisManager
 import com.openfield.app.feature.voice.VoicePersona
 import com.openfield.app.feature.voice.ui.VoicePersonaSelectorSheet
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.ShortText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -120,6 +135,10 @@ fun SettingsScreen(
     val modelState by repository.modelRepository.installationState.collectAsState()
     val metrics by PerformanceTracker.metrics.collectAsState()
 
+    LaunchedEffect(Unit) {
+        repository.modelRepository.refreshState()
+    }
+
     var showModelDialog by remember { mutableStateOf(false) }
     var showMemoryDialog by remember { mutableStateOf(false) }
     var showVoiceSettingsSheet by remember { mutableStateOf(false) }
@@ -130,6 +149,7 @@ fun SettingsScreen(
     var showAddMemoryDialog by remember { mutableStateOf(false) }
     var newMemoryText by remember { mutableStateOf("") }
     var selectedMemoryCategory by remember { mutableStateOf(MemoryCategory.PREFERENCES) }
+    var meteredConfirmLang by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -176,6 +196,27 @@ fun SettingsScreen(
     }
     val isModelReady = modelState is ModelInstallationState.Installed
 
+    val modelDownloadProgress = (modelState as? ModelInstallationState.Downloading)?.progressPercent
+
+    val modelBytes = when (val s = modelState) {
+        is ModelInstallationState.Installed -> s.activeFile.length()
+        is ModelInstallationState.Downloading -> s.bytesDownloaded
+        else -> 0L
+    }
+    val packsDocsBytes = remember(packs, documents) {
+        packs.filter { it.isInstalled }.sumOf { StorageCalculator.parseFormattedSize(it.size) } +
+            documents.sumOf { StorageCalculator.parseFormattedSize(it.size) }
+    }
+    var cacheRefreshKey by remember { mutableStateOf(0) }
+    val cacheBytes = remember(cacheRefreshKey) {
+        runCatching {
+            context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }.getOrDefault(0L)
+    }
+    val storageBreakdown = remember(modelBytes, packsDocsBytes, cacheBytes) {
+        StorageCalculator.calculateBreakdown(modelBytes, packsDocsBytes, cacheBytes)
+    }
+
     // Computed setting values for display
     val currentThemeValue = when {
         settings.themeMode.contains("Dark", ignoreCase = true) ||
@@ -206,9 +247,9 @@ fun SettingsScreen(
         SettingsOption(Icons.Default.Psychology, "Advanced", "Deep, technical explanations", "Advanced")
     )
     val lengthOptions = listOf(
-        SettingsOption(Icons.Default.ShortText, "Concise", "Brief, direct answers", "Concise"),
-        SettingsOption(Icons.Default.FormatListBulleted, "Balanced", "Moderate depth and detail", "Balanced"),
-        SettingsOption(Icons.Default.Article, "Detailed", "Thorough, comprehensive answers", "Detailed")
+        SettingsOption(Icons.AutoMirrored.Filled.ShortText, "Concise", "Brief, direct answers", "Concise"),
+        SettingsOption(Icons.AutoMirrored.Filled.FormatListBulleted, "Balanced", "Moderate depth and detail", "Balanced"),
+        SettingsOption(Icons.AutoMirrored.Filled.Article, "Detailed", "Thorough, comprehensive answers", "Detailed")
     )
 
     Scaffold(
@@ -239,7 +280,9 @@ fun SettingsScreen(
                 modelStatusLabel = modelStatusLabel,
                 isModelReady = isModelReady,
                 installedPacksCount = installedPacksCount,
-                documentCount = documents.size
+                documentCount = documents.size,
+                storageBreakdown = storageBreakdown,
+                modelDownloadProgress = modelDownloadProgress
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -250,7 +293,7 @@ fun SettingsScreen(
                 SettingsToggleRow(
                     icon = Icons.Default.WifiOff,
                     title = "Offline Mode",
-                    subtitle = "100% on-device execution",
+                    subtitle = "Require on-device speech recognition. AI generation always runs locally.",
                     checked = settings.offlineMode,
                     onCheckedChange = { repository.updateOfflineMode(it) }
                 )
@@ -289,7 +332,7 @@ fun SettingsScreen(
                 )
                 SettingsDivider()
                 SettingsValueRow(
-                    icon = Icons.Default.FormatListBulleted,
+                    icon = Icons.AutoMirrored.Filled.FormatListBulleted,
                     title = "Response Length",
                     value = currentLength,
                     onClick = { showLengthPicker = true }
@@ -395,6 +438,322 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            // ── VOICE LANGUAGES ────────────────────────────────────────────
+            SettingsSectionHeader("VOICE LANGUAGES")
+            SettingsCard {
+                // Explanatory note
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    SettingsIconBadge(icon = Icons.AutoMirrored.Filled.VolumeUp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Multi-Language Voice Recognition",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Select one or more languages below. Installed packs always run 100% offline; other languages are optional offline downloads (when supported by Google).",
+                            style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp, lineHeight = 16.sp)
+                        )
+                    }
+                }
+
+                SettingsDivider()
+
+                val voiceLanguageManager = repository.voiceLanguageManager
+                val selectedVoiceLang by voiceLanguageManager.selectedLanguage.collectAsState()
+                val selectedVoiceTags by voiceLanguageManager.selectedLanguageTags.collectAsState()
+                val onlineSpeechOptIn by voiceLanguageManager.allowOnlineFallback.collectAsState()
+                val allowOnlineFallback = onlineSpeechOptIn && !settings.offlineMode
+                val langStatuses by voiceLanguageManager.languageStatuses.collectAsState()
+                var showMoreVoiceLanguages by remember { mutableStateOf(false) }
+
+                // Online fallback toggle for languages without a downloaded offline pack (e.g., Tamil or pending English)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !settings.offlineMode) { voiceLanguageManager.setAllowOnlineFallback(!onlineSpeechOptIn) }
+                        .padding(vertical = 10.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Online Fallback When Pack Missing",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "When Offline Mode is off, allow Android?s speech provider to process microphone audio online if on-device recognition is unavailable.",
+                            style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp, lineHeight = 15.sp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = allowOnlineFallback,
+                        enabled = !settings.offlineMode,
+                        onCheckedChange = { voiceLanguageManager.setAllowOnlineFallback(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = OpenFieldPrimaryBlue
+                        )
+                    )
+                }
+
+                SettingsDivider()
+
+                val visibleLanguages = remember(showMoreVoiceLanguages) {
+                    if (showMoreVoiceLanguages) VoiceLanguageManager.LANGUAGES
+                    else VoiceLanguageManager.LANGUAGES.filter { it.isPrimary || selectedVoiceTags.contains(it.tag) }
+                }
+                val hiddenCount = VoiceLanguageManager.LANGUAGES.size - VoiceLanguageManager.LANGUAGES.count { it.isPrimary }
+
+                visibleLanguages.forEachIndexed { index, lang ->
+                    if (index > 0) SettingsDivider()
+                    val isChecked = selectedVoiceTags.contains(lang.tag)
+                    val isActive = selectedVoiceLang.tag == lang.tag
+                    val status = langStatuses[lang.tag] ?: VoiceLanguageStatus.Unknown
+                    val isUsable = (status is VoiceLanguageStatus.Installed) || allowOnlineFallback
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (isChecked) {
+                                    if (selectedVoiceTags.size > 1 && !isActive) {
+                                        voiceLanguageManager.setActiveLanguage(lang.tag)
+                                        Toast.makeText(context, "${lang.displayName} set as active voice language", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        if (!voiceLanguageManager.toggleLanguageSelection(lang.tag)) {
+                                            Toast.makeText(context, "Keep at least one voice language selected", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                } else {
+                                    if (!voiceLanguageManager.toggleLanguageSelection(lang.tag)) {
+                                        Toast.makeText(context, "Download pack first or enable Online Fallback", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                            .padding(vertical = 10.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = isChecked,
+                            onCheckedChange = {
+                                if (!voiceLanguageManager.toggleLanguageSelection(lang.tag)) {
+                                    val msg = if (isChecked) "Keep at least one voice language selected"
+                                    else "Download pack first or enable Online Fallback"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            enabled = isUsable || isChecked,
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = OpenFieldPrimaryBlue,
+                                uncheckedColor = OpenFieldSecondaryText.copy(alpha = 0.5f)
+                            )
+                        )
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = lang.displayName,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText)
+                                )
+                                if (isActive && selectedVoiceTags.size > 1) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = Color(0xFF16A34A).copy(alpha = 0.12f)
+                                    ) {
+                                        Text(
+                                            text = "Active",
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A))
+                                        )
+                                    }
+                                } else if (lang.isDefault) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = OpenFieldPrimaryBlue.copy(alpha = 0.1f)
+                                    ) {
+                                        Text(
+                                            text = "Default",
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = OpenFieldPrimaryBlue)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            when (status) {
+                                is VoiceLanguageStatus.Installed -> {
+                                    Text(
+                                        text = "Installed · Ready for offline use",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF16A34A), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                    )
+                                }
+                                is VoiceLanguageStatus.Downloading -> {
+                                    val prog = status.progress
+                                    val text = when {
+                                        status.isWaitingForWifi && allowOnlineFallback -> "Online ready · Offline pack waiting for Wi-Fi"
+                                        status.isWaitingForWifi -> "Waiting for Wi-Fi · Tap Download to retry"
+                                        prog != null && prog > 0f -> "Downloading: ${(prog * 100).toInt()}%"
+                                        else -> "Downloading offline pack…"
+                                    }
+                                    Text(
+                                        text = text,
+                                        style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldPrimaryBlue, fontSize = 11.sp)
+                                    )
+                                }
+                                is VoiceLanguageStatus.NotInstalled -> {
+                                    val msg = if (allowOnlineFallback) "Online ready · Optional offline pack (~15-40 MB)"
+                                    else "Optional offline pack (~15-40 MB)"
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp)
+                                    )
+                                }
+                                is VoiceLanguageStatus.Unsupported -> {
+                                    val msg = if (allowOnlineFallback) "Online ready (no offline pack from Google)"
+                                    else "Offline pack unavailable from Google on this device"
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp)
+                                    )
+                                }
+                                is VoiceLanguageStatus.Unknown -> {
+                                    Text(
+                                        text = if (allowOnlineFallback) "Online ready" else "Checking offline support…",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        when (status) {
+                            is VoiceLanguageStatus.Installed -> {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Installed",
+                                    tint = Color(0xFF16A34A),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            is VoiceLanguageStatus.Downloading -> {
+                                if (status.isWaitingForWifi) {
+                                    TextButton(
+                                        onClick = {
+                                            val net = voiceLanguageManager.getNetworkState()
+                                            if (net == VoiceNetworkState.METERED) {
+                                                meteredConfirmLang = lang.tag
+                                            } else if (net == VoiceNetworkState.DISCONNECTED) {
+                                                Toast.makeText(context, "Connect to Wi-Fi to download speech pack", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                voiceLanguageManager.startDownload(lang.tag, forceOnMetered = false)
+                                            }
+                                        },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("Download", color = OpenFieldPrimaryBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                } else {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = OpenFieldPrimaryBlue
+                                    )
+                                }
+                            }
+                            is VoiceLanguageStatus.NotInstalled, is VoiceLanguageStatus.Unknown -> {
+                                TextButton(
+                                    onClick = {
+                                        val net = voiceLanguageManager.getNetworkState()
+                                        if (net == VoiceNetworkState.METERED) {
+                                            meteredConfirmLang = lang.tag
+                                        } else if (net == VoiceNetworkState.DISCONNECTED) {
+                                            Toast.makeText(context, "Connect to Wi-Fi to download speech pack", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            voiceLanguageManager.startDownload(lang.tag, forceOnMetered = false)
+                                        }
+                                    },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Download", color = OpenFieldPrimaryBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            is VoiceLanguageStatus.Unsupported -> {}
+                        }
+                    }
+                }
+
+                if (hiddenCount > 0) {
+                    SettingsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showMoreVoiceLanguages = !showMoreVoiceLanguages }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (showMoreVoiceLanguages) "Show fewer languages" else "More languages ($hiddenCount)",
+                            style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldPrimaryBlue, fontWeight = FontWeight.SemiBold)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = if (showMoreVoiceLanguages) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = OpenFieldPrimaryBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                SettingsDivider()
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            voiceLanguageManager.refreshAllLanguageStatuses()
+                            Toast.makeText(context, "Checking speech pack statuses…", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, tint = OpenFieldPrimaryBlue, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Check again", color = OpenFieldPrimaryBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    TextButton(
+                        onClick = {
+                            val opened = voiceLanguageManager.openSystemSpeechSettings()
+                            if (!opened) {
+                                Toast.makeText(context, "Could not open speech settings", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null, tint = OpenFieldSecondaryText, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Manage in Google settings", color = OpenFieldSecondaryText, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             // ── STORAGE ────────────────────────────────────────────────────
             SettingsSectionHeader("STORAGE")
             SettingsCard {
@@ -410,13 +769,31 @@ fun SettingsScreen(
                         Text("$installedPacksCount packs · ${documents.size} docs", style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp))
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
-                            Box(modifier = Modifier.weight(0.80f).height(5.dp).background(OpenFieldPrimaryBlue))
-                            Box(modifier = Modifier.weight(0.12f).height(5.dp).background(Color(0xFF0D9488)))
-                            Box(modifier = Modifier.weight(0.08f).height(5.dp).background(Color(0xFF94A3B8)))
+                            if (storageBreakdown.totalBytes > 0L) {
+                                if (storageBreakdown.modelWeight > 0.001f) {
+                                    Box(modifier = Modifier.weight(storageBreakdown.modelWeight).height(5.dp).background(OpenFieldPrimaryBlue))
+                                }
+                                if (storageBreakdown.packsDocsWeight > 0.001f) {
+                                    Box(modifier = Modifier.weight(storageBreakdown.packsDocsWeight).height(5.dp).background(Color(0xFF0D9488)))
+                                }
+                                if (storageBreakdown.cacheWeight > 0.001f) {
+                                    Box(modifier = Modifier.weight(storageBreakdown.cacheWeight).height(5.dp).background(Color(0xFF94A3B8)))
+                                }
+                            } else {
+                                Box(modifier = Modifier.fillMaxWidth().height(5.dp).background(Color(0xFFE2E8F0)))
+                            }
                         }
                         Spacer(modifier = Modifier.height(5.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            listOf(OpenFieldPrimaryBlue to "Model ~2.6 GB", Color(0xFF0D9488) to "Packs & Docs", Color(0xFF94A3B8) to "Cache").forEach { (clr, lbl) ->
+                            val modelLabel = if (isModelReady) "Model ${storageBreakdown.formattedModelSize}" else "Model: Not installed"
+                            val packsLabel = "Packs & Docs (${storageBreakdown.formattedPacksDocsSize})"
+                            val cacheLabel = "Cache (${storageBreakdown.formattedCacheSize})"
+
+                            listOf(
+                                OpenFieldPrimaryBlue to modelLabel,
+                                Color(0xFF0D9488) to packsLabel,
+                                Color(0xFF94A3B8) to cacheLabel
+                            ).forEach { (clr, lbl) ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(clr))
                                     Text(lbl, style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 10.sp))
@@ -426,11 +803,11 @@ fun SettingsScreen(
                     }
                 }
                 SettingsDivider()
-                SettingsActionRow(icon = Icons.Default.CleaningServices, title = "Clear Cache", subtitle = "Free temporary files", onClick = { repository.clearAppCache(context); Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show() })
+                SettingsActionRow(icon = Icons.Default.CleaningServices, title = "Clear Cache", subtitle = "Free temporary files", onClick = { repository.clearAppCache(context); cacheRefreshKey++; Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show() })
                 SettingsDivider()
-                SettingsActionRow(icon = Icons.Default.Download, title = "Export Backup", subtitle = "Save chats and drafts to storage", onClick = { val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date()); exportBackupLauncher.launch("crux_backup_$ts.json") })
+                SettingsActionRow(icon = Icons.Default.Download, title = "Export Backup", subtitle = "Save chats, drafts, and sessions (excludes docs & packs)", onClick = { val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date()); exportBackupLauncher.launch("crux_backup_$ts.json") })
                 SettingsDivider()
-                SettingsActionRow(icon = Icons.Default.Upload, title = "Restore Backup", subtitle = "Restore from a previous export", onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) })
+                SettingsActionRow(icon = Icons.Default.Upload, title = "Restore Backup", subtitle = "Restore chats, drafts, and sessions from backup", onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) })
                 SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.DeleteForever, title = "Clear All Data", subtitle = "Reset chats, docs, and local indexes", tint = Color(0xFFD32F2F), onClick = { showClearAllDataDialog = true })
             }
@@ -440,7 +817,7 @@ fun SettingsScreen(
             // ── INFO & PRIVACY ─────────────────────────────────────────────
             SettingsSectionHeader("INFO & PRIVACY")
             SettingsCard {
-                SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.0.1 · Apache 2.0", onClick = onNavigateToAbout)
+                SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.1.0 · Apache 2.0", onClick = onNavigateToAbout)
                 SettingsDivider()
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp),
@@ -495,6 +872,37 @@ fun SettingsScreen(
         // =====================================================================
         // DIALOGS
         // =====================================================================
+        val meteredTag = meteredConfirmLang
+        if (meteredTag != null) {
+            val lang = VoiceLanguageManager.findByTag(meteredTag)
+            AlertDialog(
+                onDismissRequest = { meteredConfirmLang = null },
+                title = { Text("Download over mobile data?", fontWeight = FontWeight.Bold, color = OpenFieldNavyText) },
+                text = {
+                    Text(
+                        "Mobile data is active. The offline speech pack for ${lang.displayName} is ~15-40 MB. Connect to Wi-Fi to save mobile data, or download now.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = OpenFieldSecondaryText
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            meteredConfirmLang = null
+                            repository.voiceLanguageManager.startDownload(meteredTag, forceOnMetered = true)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue)
+                    ) {
+                        Text("Download Now", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { meteredConfirmLang = null }) {
+                        Text("Cancel", color = OpenFieldSecondaryText)
+                    }
+                }
+            )
+        }
         if (showVoiceSettingsSheet) {
             VoicePersonaSelectorSheet(
                 speechSynthesisManager = speechManager,
@@ -654,9 +1062,15 @@ fun SettingsScreen(
                     TextButton(
                         onClick = {
                             scope.launch {
-                                repository.clearAllUserData()
-                                showClearAllDataDialog = false
-                                Toast.makeText(context, "All CRUX user data has been reset", Toast.LENGTH_LONG).show()
+                                try {
+                                    repository.clearAllUserData()
+                                    showClearAllDataDialog = false
+                                    Toast.makeText(context, "CRUX user data has been reset", Toast.LENGTH_LONG).show()
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Reset could not be completed. Please try again.", Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     ) {
@@ -714,7 +1128,9 @@ private fun ModelHeroCard(
     modelStatusLabel: String,
     isModelReady: Boolean,
     installedPacksCount: Int,
-    documentCount: Int
+    documentCount: Int,
+    storageBreakdown: StorageBreakdown,
+    modelDownloadProgress: Int? = null
 ) {
     val isDark = com.openfield.app.core.theme.LocalCruxPalette.current.isDark
     Surface(
@@ -782,15 +1198,41 @@ private fun ModelHeroCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
-                Box(modifier = Modifier.weight(0.80f).height(5.dp).background(Color.White.copy(alpha = 0.90f)))
-                Box(modifier = Modifier.weight(0.12f).height(5.dp).background(Color.White.copy(alpha = 0.50f)))
-                Box(modifier = Modifier.weight(0.08f).height(5.dp).background(Color.White.copy(alpha = 0.25f)))
+            if (modelDownloadProgress != null && modelDownloadProgress in 0..99) {
+                val fraction = (modelDownloadProgress / 100f).coerceIn(0.01f, 1f)
+                Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
+                    Box(modifier = Modifier.weight(fraction).height(5.dp).background(Color.White.copy(alpha = 0.90f)))
+                    if (fraction < 1f) {
+                        Box(modifier = Modifier.weight(1f - fraction).height(5.dp).background(Color.White.copy(alpha = 0.20f)))
+                    }
+                }
+            } else if (storageBreakdown.totalBytes > 0L) {
+                Row(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))) {
+                    if (storageBreakdown.modelWeight > 0.001f) {
+                        Box(modifier = Modifier.weight(storageBreakdown.modelWeight).height(5.dp).background(Color.White.copy(alpha = 0.90f)))
+                    }
+                    if (storageBreakdown.packsDocsWeight > 0.001f) {
+                        Box(modifier = Modifier.weight(storageBreakdown.packsDocsWeight).height(5.dp).background(Color.White.copy(alpha = 0.50f)))
+                    }
+                    if (storageBreakdown.cacheWeight > 0.001f) {
+                        Box(modifier = Modifier.weight(storageBreakdown.cacheWeight).height(5.dp).background(Color.White.copy(alpha = 0.25f)))
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color.White.copy(alpha = 0.15f))
+                )
             }
             Spacer(modifier = Modifier.height(7.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    "Model ~2.6 GB",
+                    if (modelDownloadProgress != null && modelDownloadProgress in 0..99) "Downloading $modelDownloadProgress%"
+                    else if (isModelReady) "Model ${storageBreakdown.formattedModelSize}"
+                    else "Model: ${storageBreakdown.formattedModelSize}",
                     style = MaterialTheme.typography.labelSmall.copy(color = Color.White.copy(alpha = 0.65f), fontSize = 10.sp)
                 )
                 Text(

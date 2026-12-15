@@ -108,8 +108,8 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
-    val allMessages by repository.messagesBySession.collectAsState()
-    val messages = remember(allMessages, sessionId) { allMessages[sessionId] ?: emptyList() }
+    val messageFlow = remember(repository, sessionId) { repository.getSessionMessages(sessionId) }
+    val messages by messageFlow.collectAsState(initial = emptyList())
     val conversationMode = remember(messages) {
         messages.lastOrNull { !it.isUser && it.mode != null }?.mode
     }
@@ -300,6 +300,7 @@ fun ChatScreen(
                     },
                     onVoiceClick = voice.toggle,
                     isListening = voice.isListening,
+                    voiceRecordingHint = voice.recordingHint,
                     onStopListening = voice.stop,
                     onCancelListening = voice.cancel,
                     isGenerating = isGenerating,
@@ -341,6 +342,7 @@ fun ChatScreen(
                             sourcePage = msg.sourcePage,
                             citationValidation = msg.citationValidation,
                             isComplete = msg.isComplete,
+                            generationStatus = msg.generationStatus,
                             mode = msg.mode,
                             onEditClick = if (msg.isUser) {
                                 { inputMessage = msg.text }

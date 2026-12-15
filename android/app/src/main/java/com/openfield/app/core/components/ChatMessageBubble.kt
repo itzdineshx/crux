@@ -129,6 +129,7 @@ fun ChatMessageBubble(
     sourcePage: String? = null,
     citationValidation: CitationValidationResult? = null,
     isComplete: Boolean = true,
+    generationStatus: String? = null,
     mode: String? = null,
     pendingLabel: String = "Thinking…",
     onSourceClick: (() -> Unit)? = null,
@@ -172,6 +173,7 @@ fun ChatMessageBubble(
             sourcePage = sourcePage,
             citationValidation = citationValidation,
             isComplete = isComplete,
+            generationStatus = generationStatus,
             mode = mode,
             pendingLabel = pendingLabel,
             onSourceClick = onSourceClick,
@@ -480,6 +482,7 @@ private fun AssistantMessage(
     sourcePage: String?,
     citationValidation: CitationValidationResult? = null,
     isComplete: Boolean,
+    generationStatus: String?,
     mode: String?,
     pendingLabel: String,
     onSourceClick: (() -> Unit)?,
@@ -522,7 +525,17 @@ private fun AssistantMessage(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            if (message.isBlank() && !isComplete) {
+            if (generationStatus != null) {
+                val label = when (generationStatus) {
+                    "CANCELLED" -> "Response stopped"
+                    "MODEL_UNAVAILABLE" -> "The local model is unavailable. Open AI Model Management to load it."
+                    "INTERRUPTED" -> "Response interrupted"
+                    "NO_EVIDENCE" -> "The selected sources contain insufficient evidence for this question."
+                    else -> "Response failed"
+                }
+                Text(label, style = MaterialTheme.typography.labelMedium)
+                if (message.isNotBlank()) MarkdownContent(text = message)
+            } else if (message.isBlank() && !isComplete) {
                 TypingIndicator(label = pendingLabel)
             } else if (message.isNotBlank()) {
                 when {
@@ -601,7 +614,7 @@ private fun AssistantMessage(
                 SourceReferenceCard(pageLabel = sourcePage, onClick = onSourceClick ?: {})
             }
 
-            if (citationValidation != null && isComplete && citationValidation.citations.isNotEmpty()) {
+            if (citationValidation != null && isComplete && (citationValidation.citations.isNotEmpty() || citationValidation.hasHallucinations)) {
                 Spacer(modifier = Modifier.height(8.dp))
                 CitationValidationBadge(validation = citationValidation)
             }
@@ -2002,10 +2015,12 @@ fun CitationValidationBadge(
     val bgColor = if (isFlagged) OpenFieldWarningBg else OpenFieldSuccessBg
     val borderColor = if (isFlagged) OpenFieldWarning.copy(alpha = 0.5f) else OpenFieldSuccess.copy(alpha = 0.4f)
     val iconTint = if (isFlagged) OpenFieldWarning else OpenFieldSuccess
-    val titleText = if (isFlagged) {
+    val titleText = if (validation.citations.isEmpty()) {
+        "No evidence references in this answer"
+    } else if (isFlagged) {
         "Citation Warning: ${validation.invalidCount} unverified citation(s)"
     } else {
-        "Citations Verified (${validation.validCount}/${validation.citations.size})"
+        "Evidence references matched (${validation.validCount}/${validation.citations.size})"
     }
 
     Surface(

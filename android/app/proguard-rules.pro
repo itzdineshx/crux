@@ -40,3 +40,8 @@
 # Jetpack Compose
 -keep class androidx.compose.** { *; }
 -dontwarn androidx.compose.**
+
+# Android Speech Recognition — framework classes are never stripped, but keep app-layer
+# voice engine classes in release builds so R8 does not inline away the RecognitionListener
+-keep class android.speech.** { *; }
+-keep class com.openfield.app.feature.voice.** { *; }
