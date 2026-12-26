@@ -1,13 +1,9 @@
-# License decision required
+# Crux license decision
 
-Before publishing code publicly, choose and add a repository license.
+The project owner confirmed Apache License 2.0 for Crux's own source code
+on 27 December 2026. The full standard license text is in [LICENSE](LICENSE),
+and copyright and third-party notices are in [NOTICE](NOTICE).
 
-Suggested default for a community Android application: **Apache License 2.0** (permissive, includes an explicit patent grant). This is a recommendation, not a legal determination.
-
-Important:
-- Model weights and model runtime may have separate licenses and terms.
-- Knowledge packs, datasets, images, and documentation may have different licenses.
-- A repository license does not automatically license third-party assets.
-- Record attribution and license per pack/artifact.
-
-Do not publish a blank or misleading license file. Add the official license text after the project owner confirms the choice.
+The repository license does not change the terms of the Google ML Kit OCR
+dependency or any independently licensed model, knowledge pack, image,
+dataset, or other third-party asset. Review those terms individually.
