@@ -1,0 +1,1 @@
+Version 1.1.2 improves chat, document retrieval, voice calls, storage and UI behavior, with fixes for security and reliability. The Gemma 4 model is downloaded separately during setup.
