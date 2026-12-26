@@ -42,8 +42,8 @@ clearly.
 3. Verify the model download requires explicit user initiation and disclose
    that it downloads a large model outside F-Droid.
 4. Verify the explicit unsigned release path in CI and F-Droid's environment:
-   from `android/`, run `./gradlew :app:assembleRelease
-   -PfdroidUnsignedBuild=true`. This flag omits release signing; default
+   from `android/`, run `./gradlew :app:assembleRelease -PfdroidUnsignedBuild=true`.
+   This flag omits release signing; default
    release builds still require developer signing credentials. F-Droid must
    sign the resulting APK itself.
 5. Run `fdroid lint` and `fdroid build` against a proposed metadata YAML,
