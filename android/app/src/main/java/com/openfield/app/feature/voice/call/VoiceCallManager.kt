@@ -25,7 +25,8 @@ class VoiceCallManager(
     private val externalScope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 ) {
     private val tag = "VoiceCallManager"
-    val callSessionId: String = "voice_call_" + UUID.randomUUID().toString().take(8)
+    var callSessionId: String = "voice_call_" + UUID.randomUUID().toString().take(8)
+        private set
     val speechSynthesis: SpeechSynthesisManager get() = speechSynthesisManager
 
     private val _callState = MutableStateFlow<VoiceCallState>(VoiceCallState.Connecting)
@@ -77,6 +78,8 @@ class VoiceCallManager(
             return
         }
 
+        callSessionId = "voice_call_" + UUID.randomUUID().toString().take(8)
+        _turns.value = emptyList()
         _callState.value = VoiceCallState.Connecting
         _durationSeconds.value = 0
         startTimer()
@@ -200,7 +203,7 @@ class VoiceCallManager(
                             if (isSilenceTimeout) {
                                 hasSeenListening = false
                                 consecutiveServiceErrors = 0
-                                delay(350)
+                                delay(200)
                                 if (_callState.value is VoiceCallState.Listening && !_isMuted.value) {
                                     voiceInputManager.startListening { query ->
                                         externalScope.launch {
@@ -219,7 +222,7 @@ class VoiceCallManager(
                                 }
 
                                 if (consecutiveServiceErrors <= 2) {
-                                    delay(450)
+                                    delay(250)
                                     if (_callState.value is VoiceCallState.Listening && !_isMuted.value) {
                                         voiceInputManager.startListening { query ->
                                             externalScope.launch {
@@ -315,14 +318,24 @@ class VoiceCallManager(
                     _statusNote.value = "The local AI model is unavailable. Check model setup, then tap the orb to retry."
                     return@launch
                 }
-                val recentHistory = _turns.value.dropLast(1).takeLast(4).map { it.role to it.text }
+                val recentHistory = _turns.value.dropLast(1).takeLast(8).map { it.role to it.text }
+                var lastUiUpdate = 0L
                 orchestrator.streamVoiceCompanion(
                     userMessage = userQuery,
                     recentTurns = recentHistory,
-                    detectedLanguage = detectedLanguage
+                    detectedLanguage = detectedLanguage,
+                    sessionId = callSessionId
                 ).collect { token ->
                     accumulated.append(token)
                     sentenceBuffer.appendToken(token)
+                    val now = System.currentTimeMillis()
+                    if (now - lastUiUpdate >= 80L) {
+                        lastUiUpdate = now
+                        val currentSpeaking = _callState.value
+                        if (currentSpeaking is VoiceCallState.Speaking) {
+                            _callState.value = currentSpeaking.copy(fullResponse = accumulated.toString())
+                        }
+                    }
                 }
 
                 // Flush whatever remains at stream completion
@@ -338,6 +351,9 @@ class VoiceCallManager(
 
                 // If TTS has already finished speaking (and nothing is pending) or nothing was spoken, transition back to listening
                 if (!speechSynthesisManager.isSpeakingOrPending() || sentenceBuffer.emittedCount == 0) {
+                    if (fullAnswer.isNotBlank() && sentenceBuffer.emittedCount > 0 && !speechSynthesisManager.isSpeakingOrPending()) {
+                        _statusNote.value = "Voice output unavailable for this language offline — check Settings > Text-to-Speech."
+                    }
                     transitionToListening()
                 }
             } catch (e: CancellationException) {
@@ -464,5 +480,6 @@ class VoiceCallManager(
         endCall()
         speechSynthesisManager.release()
         voiceInputManager.release()
+        externalScope.cancel()
     }
 }

@@ -173,7 +173,7 @@ fun ImageAnalysisScreen(
         onDispose { speechManager.release() }
     }
 
-    var cameraPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraPhotoUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
     val takePhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean ->

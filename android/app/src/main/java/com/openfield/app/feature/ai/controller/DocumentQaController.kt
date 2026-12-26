@@ -173,15 +173,14 @@ class DocumentQaController(
                         )
                     }
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                _indexingState.value = DocumentIndexingState()
+                throw e
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) {
-                    _indexingState.value = DocumentIndexingState()
-                } else {
-                    _indexingState.value = DocumentIndexingState(
-                        isIndexing = false,
-                        error = e.message ?: "Extraction failed"
-                    )
-                }
+                _indexingState.value = DocumentIndexingState(
+                    isIndexing = false,
+                    error = e.message ?: "Extraction failed"
+                )
             }
         }
     }

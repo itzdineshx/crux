@@ -351,15 +351,18 @@ class KnowledgePackManager(
     }
 
     fun formatTopics(topics: List<String>): String {
-        return topics.joinToString(prefix = "[\"", separator = "\",\"", postfix = "\"]")
+        return org.json.JSONArray(topics).toString()
     }
 
     private fun parseTopics(topicsJson: String): List<String> {
         return try {
-            topicsJson.trim('[', ']')
-                .split(",")
-                .map { it.trim('"', ' ') }
-                .filter { it.isNotBlank() }
+            val array = org.json.JSONArray(topicsJson)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optString(i).trim()
+                    if (item.isNotBlank()) add(item)
+                }
+            }
         } catch (e: Exception) {
             emptyList()
         }

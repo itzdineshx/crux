@@ -168,9 +168,9 @@ fun ModelSetupScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             // Storage & Hardware Readiness Card
-            val freeBytes = (state as? ModelInstallationState.NotInstalled)?.availableDiskSpaceBytes ?: (8L * 1024 * 1024 * 1024)
+            val freeBytes = (state as? ModelInstallationState.NotInstalled)?.availableDiskSpaceBytes ?: 0L
             val freeGb = freeBytes / (1024.0 * 1024.0 * 1024.0)
-            val hasEnoughSpace = freeGb >= 3.2
+            val hasEnoughSpace = state !is ModelInstallationState.NotInstalled || freeGb >= 3.5
 
             Card(
                 modifier = Modifier.fillMaxWidth(),

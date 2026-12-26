@@ -79,7 +79,7 @@ fun HistoryScreen(
 ) {
     val sessions by repository.sessions.collectAsState()
     val scope = rememberCoroutineScope()
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var sessionToDeleteId by remember { mutableStateOf<String?>(null) }
     var sessionToRenameId by remember { mutableStateOf<String?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -88,7 +88,17 @@ fun HistoryScreen(
         value = if (searchQuery.isBlank()) {
             sessions
         } else {
-            repository.searchConversations(searchQuery)
+            kotlinx.coroutines.delay(120)
+            try {
+                repository.searchConversations(searchQuery.trim())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                sessions.filter {
+                    it.title.contains(searchQuery.trim(), ignoreCase = true) ||
+                        it.preview.contains(searchQuery.trim(), ignoreCase = true)
+                }
+            }
         }
     }
 
@@ -138,9 +148,7 @@ fun HistoryScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 placeholder = {
                     Text(

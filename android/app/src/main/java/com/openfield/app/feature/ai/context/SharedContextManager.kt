@@ -121,6 +121,10 @@ class SharedContextManager(
 
         // Persist to TaskSessionEntity in Room
         scope.launch {
+            val metadataJson = org.json.JSONObject().apply {
+                put("sourceReferences", org.json.JSONArray(handoff.sourceReferences))
+                handoff.imagePath?.let { put("imagePath", it) }
+            }.toString()
             val entity = TaskSessionEntity(
                 id = handoff.id,
                 title = handoff.title,
@@ -130,7 +134,7 @@ class SharedContextManager(
                 sourceWorkspace = handoff.sourceWorkspace,
                 targetWorkspace = handoff.targetWorkspace,
                 contextPayload = handoff.textSnippet ?: "",
-                tagsJson = "[]"
+                tagsJson = metadataJson
             )
             taskSessionDao.insertSession(entity)
         }
@@ -139,12 +143,30 @@ class SharedContextManager(
     suspend fun restoreLatestActiveHandoff(): SharedContextHandoff? {
         val latest = taskSessionDao.getLatestActiveSession()
         if (latest != null && _pendingHandoff.value == null) {
+            val (restoredRefs, restoredImage) = try {
+                val obj = org.json.JSONObject(latest.tagsJson)
+                val arr = obj.optJSONArray("sourceReferences")
+                val refs = buildList {
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val item = arr.optString(i)
+                            if (item.isNotBlank()) add(item)
+                        }
+                    }
+                }
+                val img = obj.optString("imagePath").ifBlank { null }
+                refs to img
+            } catch (_: Exception) {
+                emptyList<String>() to null
+            }
             val handoff = SharedContextHandoff(
                 id = latest.id,
                 sourceWorkspace = latest.sourceWorkspace,
                 targetWorkspace = latest.targetWorkspace,
                 title = latest.title,
                 textSnippet = latest.contextPayload.ifBlank { null },
+                imagePath = restoredImage,
+                sourceReferences = restoredRefs,
                 timestamp = latest.updatedAt
             )
             _pendingHandoff.value = handoff

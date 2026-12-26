@@ -132,7 +132,10 @@ class ModelDownloadService : Service() {
                         )
                         stopSelfSafely()
                     }
-                    else -> { /* NotInstalled / Checking */ }
+                    is ModelInstallationState.NotInstalled -> {
+                        stopSelfSafely()
+                    }
+                    else -> { /* Checking */ }
                 }
             }
         }

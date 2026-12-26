@@ -51,7 +51,7 @@ class LocalOcrEngine(private val context: Context) : Closeable {
 
             // Bounded scale to max 1600px dimension to protect system RAM on 4-6GB devices
             val maxDimension = 1600f
-            val scale = min(2.0f, min(maxDimension / page.width, maxDimension / page.height)).coerceAtLeast(1.0f)
+            val scale = min(2.0f, min(maxDimension / page.width.coerceAtLeast(1), maxDimension / page.height.coerceAtLeast(1)))
             val renderWidth = (page.width * scale).toInt().coerceAtLeast(1)
             val renderHeight = (page.height * scale).toInt().coerceAtLeast(1)
 

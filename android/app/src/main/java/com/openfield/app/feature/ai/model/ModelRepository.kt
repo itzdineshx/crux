@@ -117,7 +117,11 @@ class ModelRepository(
     }
 
     fun importLocalModel(uri: Uri, onProgress: (Float) -> Unit = {}, onComplete: (Result<File>) -> Unit) {
-        scope.launch {
+        if (activeDownloadJob?.isActive == true) {
+            onComplete(Result.failure(IllegalStateException("A model download or import is already in progress.")))
+            return
+        }
+        activeDownloadJob = scope.launch {
             _installationState.value = ModelInstallationState.Checking
             val result = storageManager.importModelFromUri(uri) { copied, total ->
                 val progress = if (total > 0) (copied.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f

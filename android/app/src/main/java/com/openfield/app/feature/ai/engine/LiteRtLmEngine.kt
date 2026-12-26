@@ -33,16 +33,20 @@ class LiteRtLmEngine : LocalAiEngine {
     private val _engineState = MutableStateFlow<AiEngineState>(AiEngineState.Uninitialized)
     override val engineState: StateFlow<AiEngineState> = _engineState.asStateFlow()
 
+    @Volatile
     private var currentCapabilities: AiCapabilities? = null
     override val capabilities: AiCapabilities?
         get() = currentCapabilities
 
+    @Volatile
     private var activeEngine: Engine? = null
     private val initMutex = Mutex()
     private val inferenceMutex = Mutex()
 
     // Cache of active conversations per session
     private val sessionConversations = LinkedHashMap<String, Conversation>(4, 0.75f, true)
+    private val sessionConfigs = HashMap<String, AiGenerationConfig>()
+    @Volatile
     private var activeConversation: Conversation? = null
 
     override fun isReady(): Boolean = _engineState.value is AiEngineState.Ready
@@ -162,6 +166,8 @@ class LiteRtLmEngine : LocalAiEngine {
                 )
                 _engineState.value = AiEngineState.Error(ex.message ?: "Native runtime missing", ex)
                 Result.failure(ex)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 val ex = AiEngineException("Failed to load LiteRT model: ${e.message}", e)
                 _engineState.value = AiEngineState.Error(ex.message ?: "Init error", ex)
@@ -178,8 +184,14 @@ class LiteRtLmEngine : LocalAiEngine {
 
         if (sessionId != null) {
             val existing = sessionConversations[sessionId]
-            if (existing != null && existing.isAlive) {
+            val existingConfig = sessionConfigs[sessionId]
+            if (existing != null && existing.isAlive && existingConfig == config) {
                 return existing
+            }
+            if (existing != null && existingConfig != config) {
+                try { existing.close() } catch (ignored: Exception) {}
+                sessionConversations.remove(sessionId)
+                sessionConfigs.remove(sessionId)
             }
         }
 
@@ -204,10 +216,14 @@ class LiteRtLmEngine : LocalAiEngine {
         val conversation = engine.createConversation(convConfig)
         if (sessionId != null) {
             sessionConversations.put(sessionId, conversation)?.close()
+            sessionConfigs[sessionId] = config
             if (sessionConversations.size > 2) {
                 val oldest = sessionConversations.entries.iterator()
-                val evicted = oldest.next().value
+                val evictedEntry = oldest.next()
+                val evictedKey = evictedEntry.key
+                val evicted = evictedEntry.value
                 oldest.remove()
+                sessionConfigs.remove(evictedKey)
                 evicted.close()
             }
         }
@@ -389,10 +405,13 @@ class LiteRtLmEngine : LocalAiEngine {
     }
 
     private fun unloadInternal() {
-        for ((_, conv) in sessionConversations) {
-            try { conv.close() } catch (ignored: Exception) {}
+        synchronized(sessionConversations) {
+            for ((_, conv) in sessionConversations) {
+                try { conv.close() } catch (ignored: Exception) {}
+            }
+            sessionConversations.clear()
+            sessionConfigs.clear()
         }
-        sessionConversations.clear()
         activeConversation = null
 
         try {

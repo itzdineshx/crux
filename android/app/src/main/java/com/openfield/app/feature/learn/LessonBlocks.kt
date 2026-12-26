@@ -1314,7 +1314,7 @@ fun DynamicLessonRenderer(
     lesson: StructuredLesson,
     modifier: Modifier = Modifier
 ) {
-    val sectionsToRender = if (lesson.dynamicSections.isNotEmpty()) {
+    val rawSections = if (lesson.dynamicSections.isNotEmpty()) {
         lesson.dynamicSections
     } else {
         // Fallback: assemble sections from populated fields
@@ -1322,8 +1322,8 @@ fun DynamicLessonRenderer(
             lesson.diagram?.let { add(DynamicLessonSection.Diagram(it)) }
             if (lesson.keyPoints.isNotEmpty()) add(DynamicLessonSection.KeyPoints(points = lesson.keyPoints))
             if (lesson.timelineEvents.isNotEmpty()) add(DynamicLessonSection.Timeline(events = lesson.timelineEvents))
-            if (lesson.equation?.formula?.isNotBlank() == true) add(DynamicLessonSection.Equation(lesson.equation!!))
-            if (lesson.algorithmTrace != null) add(DynamicLessonSection.AlgorithmTrace(lesson.algorithmTrace!!))
+            lesson.equation?.takeIf { it.formula.isNotBlank() }?.let { add(DynamicLessonSection.Equation(it)) }
+            lesson.algorithmTrace?.let { add(DynamicLessonSection.AlgorithmTrace(it)) }
             if (lesson.workflowSteps.isNotEmpty()) add(DynamicLessonSection.WorkflowSteps(steps = lesson.workflowSteps))
             else if (lesson.flowSteps.isNotEmpty()) add(DynamicLessonSection.Flow(steps = lesson.flowSteps))
             if (lesson.parts.isNotEmpty() && lesson.diagram == null) add(DynamicLessonSection.Parts(parts = lesson.parts))
@@ -1333,6 +1333,20 @@ fun DynamicLessonRenderer(
             if (lesson.compareRows.isNotEmpty()) add(DynamicLessonSection.Compare(lesson.compareHeaders, lesson.compareRows))
             if (lesson.terms.isNotEmpty()) add(DynamicLessonSection.Terms(terms = lesson.terms))
             lesson.warning?.let { add(DynamicLessonSection.Warning(text = it)) }
+        }
+    }
+    // Prevent duplicate presentation of the same information (e.g., WorkflowSteps + Flow, or Diagram + Parts)
+    val hasWorkflow = rawSections.any { it is DynamicLessonSection.WorkflowSteps }
+    val hasDiagram = rawSections.any { it is DynamicLessonSection.Diagram }
+    val seenConceptHeadings = mutableSetOf<String>()
+    val seenCodeBlocks = mutableSetOf<String>()
+    val sectionsToRender = rawSections.filter { section ->
+        when (section) {
+            is DynamicLessonSection.Flow -> !hasWorkflow
+            is DynamicLessonSection.Parts -> !hasDiagram
+            is DynamicLessonSection.ConceptCard -> seenConceptHeadings.add(section.heading.lowercase().trim() + ":" + section.body.take(40).lowercase().trim())
+            is DynamicLessonSection.Code -> seenCodeBlocks.add(section.example.code.trim())
+            else -> true
         }
     }
 

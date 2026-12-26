@@ -72,13 +72,17 @@ import com.openfield.app.feature.voice.VoiceLanguageManager
 import com.openfield.app.feature.voice.VoiceLanguageStatus
 import com.openfield.app.feature.voice.VoiceNetworkState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -143,6 +147,9 @@ fun SettingsScreen(
     var showMemoryDialog by remember { mutableStateOf(false) }
     var showVoiceSettingsSheet by remember { mutableStateOf(false) }
     val speechManager = remember { SpeechSynthesisManager(context) }
+    DisposableEffect(speechManager) {
+        onDispose { speechManager.release() }
+    }
     var showClearAllDataDialog by remember { mutableStateOf(false) }
     var editedMemory by remember(settings.userCustomMemory) { mutableStateOf(settings.userCustomMemory) }
     val structuredMemories by repository.localMemoryManager.memories.collectAsState()
@@ -208,10 +215,12 @@ fun SettingsScreen(
             documents.sumOf { StorageCalculator.parseFormattedSize(it.size) }
     }
     var cacheRefreshKey by remember { mutableStateOf(0) }
-    val cacheBytes = remember(cacheRefreshKey) {
-        runCatching {
-            context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        }.getOrDefault(0L)
+    val cacheBytes by produceState(initialValue = 0L, key1 = cacheRefreshKey) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            }.getOrDefault(0L)
+        }
     }
     val storageBreakdown = remember(modelBytes, packsDocsBytes, cacheBytes) {
         StorageCalculator.calculateBreakdown(modelBytes, packsDocsBytes, cacheBytes)
@@ -488,7 +497,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "When Offline Mode is off, allow Android?s speech provider to process microphone audio online if on-device recognition is unavailable.",
+                            text = "When Offline Mode is off, allow Android's speech provider to process microphone audio online if on-device recognition is unavailable.",
                             style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp, lineHeight = 15.sp)
                         )
                     }
@@ -817,7 +826,7 @@ fun SettingsScreen(
             // ── INFO & PRIVACY ─────────────────────────────────────────────
             SettingsSectionHeader("INFO & PRIVACY")
             SettingsCard {
-                SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.1.1 · Apache 2.0", onClick = onNavigateToAbout)
+                SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.1.2 · Apache 2.0", onClick = onNavigateToAbout)
                 SettingsDivider()
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp),

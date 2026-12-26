@@ -157,7 +157,7 @@ class SystemSpeechToTextEngine(
             !SpeechRecognizer.isRecognitionAvailable(context)) return false
 
         hasTriedOnlineFallback = true
-        languageManager?.recordOfflineFailure(requestedLocale)
+        languageManager.recordOfflineFailure(requestedLocale)
         startAttempt(requestedLocale, preferOffline = false)
         return true
     }
@@ -310,7 +310,7 @@ class SystemSpeechToTextEngine(
             return@onMain
         }
         val startPreferOffline = onDeviceAvailable &&
-            !(canUseOnlineFallback && (languageManager?.shouldTryOnlineFirst(locale) == true ||
+            !(canUseOnlineFallback && (languageManager.shouldTryOnlineFirst(locale) ||
                 knownStatus is com.openfield.app.feature.voice.VoiceLanguageStatus.Unsupported))
         currentPreferOffline = startPreferOffline
         _isUsingOnlineFallback.value = !startPreferOffline
@@ -494,7 +494,7 @@ class SystemSpeechToTextEngine(
                 SpeechRecognizer.ERROR_AUDIO -> "Audio recording error. Check microphone access."
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required."
                 SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-                SpeechRecognizer.ERROR_SERVER, 11 -> "Speech service problem, try again"
+                SpeechRecognizer.ERROR_SERVER, SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Speech service problem, try again"
                 SpeechRecognizer.ERROR_CLIENT -> "Speech recognizer state error. Please try again."
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                     "I did not catch that. Please speak again."

@@ -12,12 +12,12 @@ class AboutScreenVersionTest {
         val file = File("src/main/java/com/openfield/app/feature/settings/AboutScreen.kt")
         val content = file.readText()
         assertFalse(
-            "AboutScreen must not hardcode obsolete version 1.0.1 or 1.1.0",
-            content.contains("Version 1.0.1") || content.contains("Version 1.1.0")
+            "AboutScreen must not hardcode obsolete version 1.0.1, 1.1.0, or 1.1.1",
+            content.contains("Version 1.0.1") || content.contains("Version 1.1.0") || content.contains("Version 1.1.1")
         )
         assertTrue(
-            "AboutScreen must display current release version 1.1.1",
-            content.contains("Version 1.1.1")
+            "AboutScreen must display current release version 1.1.2",
+            content.contains("Version 1.1.2")
         )
     }
 }

@@ -88,13 +88,24 @@ fun ToolDetailScreen(
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
     val tools by repository.tools.collectAsState()
-    val tool = tools.find { it.id == toolId } ?: tools.first()
+    val tool = tools.find { it.id == toolId } ?: tools.firstOrNull()
+    if (tool == null) {
+        ScreenTopBar(title = "Tool", canNavigateBack = true, onNavigateBack = onNavigateBack)
+        return
+    }
 
     var inputText by remember(toolId) { mutableStateOf("") }
     var outputText by remember(toolId) { mutableStateOf("") }
     var isExecuting by remember { mutableStateOf(false) }
     var runJob by remember { mutableStateOf<Job?>(null) }
     var selectedLanguage by remember(toolId) { mutableStateOf("Spanish") }
+
+    androidx.compose.runtime.DisposableEffect(toolId) {
+        onDispose {
+            repository.aiEngine.cancelGeneration()
+            runJob?.cancel()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -104,6 +115,11 @@ fun ToolDetailScreen(
                 onNavigateBack = onNavigateBack,
                 actions = {
                     IconButton(onClick = {
+                        if (isExecuting) {
+                            repository.aiEngine.cancelGeneration()
+                            runJob?.cancel()
+                            isExecuting = false
+                        }
                         inputText = ""
                         outputText = ""
                     }) {
@@ -277,9 +293,17 @@ fun ToolDetailScreen(
                                     outputText = ""
                                 }
 
+                                val buffer = StringBuilder()
+                                var lastEmit = 0L
                                 repository.executeToolActionStream(tool.id, inputText, selectedLanguage).collect { token ->
-                                    outputText += token
+                                    buffer.append(token)
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastEmit >= 50L) {
+                                        lastEmit = now
+                                        outputText = buffer.toString()
+                                    }
                                 }
+                                outputText = buffer.toString()
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 // stopped by the user; keep partial output
                             } catch (e: Exception) {

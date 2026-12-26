@@ -488,7 +488,7 @@ fun KnowledgePackDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = manifest?.checksumSha256 ?: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        text = manifest?.checksumSha256 ?: "Not provided (sideloaded or unverified)",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = OpenFieldNavyText,
                             fontSize = 10.sp,

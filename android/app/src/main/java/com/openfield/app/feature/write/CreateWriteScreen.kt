@@ -37,8 +37,10 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.StopCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -111,6 +113,7 @@ fun CreateWriteScreen(
     val previousContent by controller.previousContent.collectAsState()
 
     var isEditing by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
     var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
     val documentRequester = remember { BringIntoViewRequester() }
     val usesSource = intent in WritingController.SOURCE_INTENTS
@@ -150,11 +153,37 @@ fun CreateWriteScreen(
                             Icon(Icons.Default.StopCircle, contentDescription = "Stop writing", tint = OpenFieldError)
                         }
                     }
-                    IconButton(onClick = { controller.clearAll() }) {
+                    IconButton(onClick = {
+                        if (docContent.isNotBlank() || promptInput.isNotBlank() || sourceText.isNotBlank()) {
+                            showClearConfirm = true
+                        } else {
+                            controller.clearAll()
+                        }
+                    }) {
                         Icon(Icons.Default.DeleteOutline, contentDescription = "Start over")
                     }
                 }
             )
+            if (showClearConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showClearConfirm = false },
+                    title = { Text("Start over?") },
+                    text = { Text("This will clear your current draft, prompt, and source text. Unsaved edits will be lost.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showClearConfirm = false
+                            controller.clearAll()
+                        }) {
+                            Text("Clear", color = OpenFieldError)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showClearConfirm = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
+            }
         },
         modifier = modifier
             .fillMaxSize()
@@ -304,7 +333,7 @@ fun CreateWriteScreen(
                             ),
                             modifier = Modifier.weight(1f)
                         )
-                        val readingTimeMin = (wordCount / 200).coerceAtLeast(1)
+                        val readingTimeMin = if (wordCount == 0) 0 else (wordCount / 200).coerceAtLeast(1)
                         Surface(
                             color = OpenFieldPrimaryBlue.copy(alpha = 0.08f),
                             shape = RoundedCornerShape(8.dp)

@@ -109,17 +109,16 @@ class PackZipInstaller(
                         }
                         entryContent.write(buffer, 0, count)
                     }
-                    val textContent = entryContent.toString(Charsets.UTF_8.name())
+                    val isManifest = entryName.equals("manifest.json", ignoreCase = true) || entryName.endsWith("/manifest.json", ignoreCase = true)
+                    val isArticles = entryName.equals("articles.json", ignoreCase = true) || entryName.endsWith("/articles.json", ignoreCase = true)
+                    val isMarkdown = entryName.endsWith(".md", ignoreCase = true) || entryName.endsWith(".markdown", ignoreCase = true)
 
-                    when {
-                        entryName.equals("manifest.json", ignoreCase = true) || entryName.endsWith("/manifest.json", ignoreCase = true) -> {
-                            manifestJsonStr = textContent
-                        }
-                        entryName.equals("articles.json", ignoreCase = true) || entryName.endsWith("/articles.json", ignoreCase = true) -> {
-                            articlesJsonStr = textContent
-                        }
-                        entryName.endsWith(".md", ignoreCase = true) -> {
-                            rawMarkdownFiles.add(entryName to textContent)
+                    if (isManifest || isArticles || isMarkdown) {
+                        val textContent = entryContent.toString(Charsets.UTF_8.name())
+                        when {
+                            isManifest -> manifestJsonStr = textContent
+                            isArticles -> articlesJsonStr = textContent
+                            isMarkdown -> rawMarkdownFiles.add(entryName to textContent)
                         }
                     }
                 }
@@ -152,6 +151,12 @@ class PackZipInstaller(
             }
 
             if (packId.isBlank()) return@withContext Result.failure(IllegalArgumentException("Manifest missing required 'pack_id'"))
+            if (!packId.matches(Regex("^[a-zA-Z0-9_-]{1,64}$"))) {
+                return@withContext Result.failure(IllegalArgumentException("Invalid 'pack_id': '$packId'. Use letters, digits, '_' or '-'."))
+            }
+            if (expectedSha256.isNullOrBlank() && KnowledgePackManager.CURATED_CATALOG.any { it.packId.equals(packId, ignoreCase = true) }) {
+                return@withContext Result.failure(SecurityException("Sideloaded pack cannot overwrite official pack ID '$packId'."))
+            }
             if (title.isBlank()) return@withContext Result.failure(IllegalArgumentException("Manifest missing required 'title'"))
 
             // 4. Assemble Articles
@@ -162,7 +167,8 @@ class PackZipInstaller(
                 val articlesArray = JSONArray(articlesJsonStr)
                 for (i in 0 until articlesArray.length()) {
                     val obj = articlesArray.getJSONObject(i)
-                    val artId = obj.optString("id", "${packId}_art_$i")
+                    val rawArtId = obj.optString("id", "${packId}_art_$i").trim()
+                    val artId = if (rawArtId.startsWith("${packId}_")) rawArtId else "${packId}_$rawArtId"
                     val artTitle = obj.optString("title", "Article ${i + 1}")
                     val artSection = obj.optString("section", category)
                     val artContent = obj.optString("content", "")
@@ -229,7 +235,7 @@ class PackZipInstaller(
             }
 
             // 5. Atomic Room Persistence
-            val topicsFormatted = topicsList.joinToString(prefix = "[\"", separator = "\",\"", postfix = "\"]")
+            val topicsFormatted = JSONArray(topicsList).toString()
             val packEntity = KnowledgePackEntity(
                 id = packId,
                 title = title,

@@ -164,9 +164,11 @@ class WritingController(
 
         activeJob = scope.launch(Dispatchers.IO) {
             if (!orchestrator.awaitReady()) {
-                _errorMessage.value = "The on-device AI model isn't loaded. Open AI Model Management from the Home banner."
-                _documentContent.value = original
-                _isGenerating.value = false
+                if (runId == generationRun) {
+                    _errorMessage.value = "The on-device AI model isn't loaded. Open AI Model Management from the Home banner."
+                    _documentContent.value = original
+                    _isGenerating.value = false
+                }
                 return@launch
             }
 

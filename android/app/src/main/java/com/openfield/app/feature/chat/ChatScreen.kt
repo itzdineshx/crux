@@ -126,7 +126,8 @@ fun ChatScreen(
         }
     }
 
-    var inputMessage by remember { mutableStateOf("") }
+    val savedAnswersByText = remember(savedAnswers) { savedAnswers.associateBy { it.answer } }
+    var inputMessage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -330,7 +331,7 @@ fun ChatScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
                 ) {
                     items(messages, key = { it.id }) { msg ->
-                        val existingSaved = savedAnswers.find { it.answer == msg.text }
+                        val existingSaved = savedAnswersByText[msg.text]
                         val isSaved = existingSaved != null
 
                         ChatMessageBubble(
@@ -349,7 +350,7 @@ fun ChatScreen(
                             } else null,
                             onEditPrompt = if (msg.isUser) {
                                 { editedText ->
-                                    repository.editAndBranchMessage(sessionId, msg.id, editedText)
+                                    repository.editAndBranchMessage(sessionId, msg.id, editedText, mode = msg.mode)
                                 }
                             } else null,
                             version = msg.currentVersionIndex + 1,

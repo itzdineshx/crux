@@ -136,6 +136,8 @@ class CrossSourceQaController(
                         )
                     } else msg
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _messages.value = _messages.value.map { msg ->
                     if (msg.id == assistantMessageId) {

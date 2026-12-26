@@ -44,8 +44,8 @@ class ChatController(
     private val crossSourceRetriever: CrossSourceRetriever? = null,
     private val settingsDao: SettingsDao? = null
 ) {
-    private val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
-    private val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+    private val timeFormat = ThreadLocal.withInitial { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    private val dateFormat = ThreadLocal.withInitial { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
 
     private var activeGenerationJob: Job? = null
 
@@ -55,7 +55,7 @@ class ChatController(
     private val _streamingMessage = MutableStateFlow<StreamingAssistantState?>(null)
     val streamingMessage: StateFlow<StreamingAssistantState?> = _streamingMessage.asStateFlow()
 
-    private val messageVersions = mutableMapOf<String, MutableList<String>>()
+    private val messageVersions = java.util.concurrent.ConcurrentHashMap<String, MutableList<String>>()
     private val activeVersionIndices = MutableStateFlow<Map<String, Int>>(emptyMap())
 
     fun switchMessageVersion(sessionId: String? = null, messageId: String, newIndex: Int) {
@@ -103,17 +103,17 @@ class ChatController(
     fun getMessagesFlow(sessionId: String, parseSteps: (String?) -> List<com.openfield.app.core.components.StepItem>): Flow<List<ChatMessage>> {
         return combine(chatDao.getMessagesFlow(sessionId), _streamingMessage, activeVersionIndices) { entities, streaming, versionIndices ->
             val hasStreaming = streaming != null && streaming.sessionId == sessionId
-            val list = ArrayList<ChatMessage>(entities.size + (if (hasStreaming && entities.none { it.id == streaming?.messageId }) 1 else 0))
+            val list = ArrayList<ChatMessage>(entities.size + (if (hasStreaming && entities.none { it.id == streaming.messageId }) 1 else 0))
             var matchedStreaming = false
 
             for (entity in entities) {
                 val (cleanSourcePage, validation) = com.openfield.app.feature.document.rag.CitationValidationResult.decodeFromSourcePage(entity.sourcePage)
-                val isThisStreaming = hasStreaming && streaming?.messageId == entity.id
+                val isThisStreaming = hasStreaming && streaming.messageId == entity.id
                 if (isThisStreaming) matchedStreaming = true
 
                 val storedVersions = messageVersions[entity.id]?.toList().orEmpty().ifEmpty { listOf(entity.text) }
                 val activeIdx = (versionIndices[entity.id] ?: storedVersions.lastIndex).coerceIn(storedVersions.indices)
-                val displayText = if (isThisStreaming) streaming!!.text else entity.text
+                val displayText = if (isThisStreaming) streaming.text else entity.text
                 val mode = entity.stepsJson?.takeIf { it.startsWith("MODE:") }?.removePrefix("MODE:")
 
                 list.add(
@@ -127,7 +127,7 @@ class ChatController(
                         imageUri = entity.imageUri,
                         sourcePage = cleanSourcePage,
                         citationValidation = validation,
-                        isComplete = if (isThisStreaming && streaming != null) streaming.isComplete else entity.isComplete,
+                        isComplete = if (isThisStreaming) streaming.isComplete else entity.isComplete,
                         versions = storedVersions.toList(),
                         currentVersionIndex = activeIdx,
                         generationStatus = if (!entity.isComplete && !isThisStreaming) {
@@ -137,7 +137,7 @@ class ChatController(
                 )
             }
 
-            if (hasStreaming && !matchedStreaming && streaming != null) {
+            if (hasStreaming && !matchedStreaming) {
                 list.add(
                     ChatMessage(
                         id = streaming.messageId,
@@ -237,18 +237,10 @@ class ChatController(
 
             val history = chatDao.getMessages(sessionId).filter { it.isComplete && it.id != assistantMsgId && it.id != userMsgId &&
                 (insertUserMessage || it.timestamp < (retryPromptTimestamp ?: Long.MAX_VALUE)) }
-            val resolvedIntent = com.openfield.app.feature.ai.context.ConversationContextPipeline.resolveIntent(userPrompt, mode, history)
             val resolvedMode = when {
                 !imageUri.isNullOrBlank() -> "IMAGE"
                 !knowledgeScopeId.isNullOrBlank() -> "DOCUMENT"
-                mode != null -> mode
-                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.DIAGNOSTIC_TROUBLESHOOT -> "SOLVE"
-                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.STRUCTURED_LESSON ||
-                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.WORKFLOW_PROCESS ||
-                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.SYSTEM_ARCHITECTURE ||
-                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.CONCEPT_COMPARISON ||
-                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.DIAGRAM_SCHEMATIC -> "EXPLAIN"
-                resolvedIntent.intent == com.openfield.app.feature.ai.context.UserIntent.CODE_ONLY -> "CODE"
+                !mode.isNullOrBlank() -> mode.uppercase()
                 else -> null
             }
 
@@ -333,6 +325,14 @@ class ChatController(
                             return@launch
                         }
                     }
+                    resolvedMode.equals("EXPLAIN", ignoreCase = true) || resolvedMode.equals("LEARN", ignoreCase = true) -> {
+                        val level = when {
+                            explanationLevel?.contains("adv", true) == true -> LearningLevel.ADVANCED
+                            explanationLevel?.contains("inter", true) == true -> LearningLevel.INTERMEDIATE
+                            else -> LearningLevel.BEGINNER
+                        }
+                        orchestrator.streamLessonGeneration(userPrompt, level)
+                    }
                     resolvedMode.equals("WRITE", ignoreCase = true) -> {
                         val prompt = "You are a professional writing assistant in Create & Write studio. Produce a clear, polished, well-structured draft for the following request. Include an engaging title and clear sections:\n\n$userPrompt"
                         orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.CREATE_WRITE).defaultGenConfig)
@@ -361,15 +361,10 @@ class ChatController(
                             language = language,
                             customMemory = customMemory
                         )
-                        val baseGenConfig = when (resolvedIntent.intent) {
-                            com.openfield.app.feature.ai.context.UserIntent.DIAGNOSTIC_TROUBLESHOOT ->
+                        val baseGenConfig = when {
+                            resolvedMode.equals("SOLVE", ignoreCase = true) || resolvedMode.equals("TROUBLESHOOT", ignoreCase = true) ->
                                 ModeConfigRegistry.get(OpenFieldMode.SOLVE_PROBLEM).defaultGenConfig
-                            com.openfield.app.feature.ai.context.UserIntent.STRUCTURED_LESSON,
-                            com.openfield.app.feature.ai.context.UserIntent.WORKFLOW_PROCESS,
-                            com.openfield.app.feature.ai.context.UserIntent.SYSTEM_ARCHITECTURE,
-                            com.openfield.app.feature.ai.context.UserIntent.CONCEPT_COMPARISON,
-                            com.openfield.app.feature.ai.context.UserIntent.DIAGRAM_SCHEMATIC,
-                            com.openfield.app.feature.ai.context.UserIntent.SIMPLIFIED_EXPLANATION ->
+                            resolvedMode.equals("EXPLAIN", ignoreCase = true) || resolvedMode.equals("LEARN", ignoreCase = true) ->
                                 ModeConfigRegistry.get(OpenFieldMode.LEARN_EXPLAIN).defaultGenConfig
                             else ->
                                 ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig
@@ -552,8 +547,8 @@ class ChatController(
             val now = System.currentTimeMillis()
             val diff = now - millis
             if (diff < 60_000) "Just now"
-            else if (diff < 24 * 3600 * 1000) timeFormat.format(Date(millis))
-            else dateFormat.format(Date(millis))
+            else if (diff < 24 * 3600 * 1000) timeFormat.get()?.format(Date(millis)).orEmpty()
+            else dateFormat.get()?.format(Date(millis)).orEmpty()
         } catch (e: Exception) {
             ""
         }

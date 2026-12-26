@@ -94,7 +94,7 @@ fun OnboardingScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var currentPage by remember { mutableIntStateOf(0) }
+    var currentPage by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
 
     val permissionsToRequest = remember {
         val list = mutableListOf(Manifest.permission.RECORD_AUDIO)

@@ -81,24 +81,34 @@ class AiOrchestrator(
     fun streamVoiceCompanion(
         userMessage: String,
         recentTurns: List<Pair<String, String>> = emptyList(),
-        detectedLanguage: String? = null
+        detectedLanguage: String? = null,
+        sessionId: String? = null
     ): Flow<String> {
         val language = detectedLanguage?.let {
             java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.ENGLISH)
         }?.takeIf { it.isNotBlank() }
-        val prompt = PromptBuilder.buildVoiceCompanionPrompt(userMessage, recentTurns, language)
         val languageInstruction = if (language == null) {
             "Answer in the language of the latest user utterance."
         } else {
             "Answer in $language using its normal writing system. Do not translate the reply into English unless the user asks."
         }
         val config = ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig.copy(
-            maxTokens = 170,
-            temperature = 0.5,
-            systemPrompt = "You are CRUX, a friendly live voice assistant. $languageInstruction " +
-                "Speak directly in one or two short natural sentences, without markdown."
+            maxTokens = 420,
+            temperature = 0.65,
+            systemPrompt = "You are OpenField, a warm, intelligent, natural live voice assistant on a spoken phone call. " +
+                "$languageInstruction " +
+                "Respond like a knowledgeable human friend — conversational, clear, and thorough. " +
+                "Keep greetings and simple yes/no replies brief, but give rich, complete explanations (typically 2 to 5 natural sentences, with helpful detail or an example) when the user asks a substantive question. " +
+                "Never use markdown, bullets, numbering, tables, code blocks, or URLs."
         )
-        return aiEngine.generateStream(prompt, config)
+        return if (sessionId != null) {
+            // Reuse cached LiteRT-LM conversation KV cache across turns for lower latency.
+            val prompt = PromptBuilder.buildVoiceCompanionTurnPrompt(userMessage, language)
+            aiEngine.generateConversationStream(sessionId, prompt, config)
+        } else {
+            val prompt = PromptBuilder.buildVoiceCompanionPrompt(userMessage, recentTurns, language)
+            aiEngine.generateStream(prompt, config)
+        }
     }
 
     // -------------------------------------------------------------

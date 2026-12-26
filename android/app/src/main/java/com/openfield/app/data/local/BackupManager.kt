@@ -56,11 +56,15 @@ class BackupManager(private val database: OpenFieldDatabase) {
 
     suspend fun importBackup(context: Context, sourceUri: Uri): Result<Int> = withContext(Dispatchers.IO) {
         try {
+            val maxBackupChars = 32 * 1024 * 1024
             val content = StringBuilder()
             context.contentResolver.openInputStream(sourceUri)?.use { inputStream ->
                 BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
                     var line = reader.readLine()
                     while (line != null) {
+                        if (content.length + line.length > maxBackupChars) {
+                            return@withContext Result.failure(IllegalArgumentException("Backup file exceeds the 32 MB import limit."))
+                        }
                         content.append(line)
                         line = reader.readLine()
                     }
@@ -146,6 +150,9 @@ class BackupManager(private val database: OpenFieldDatabase) {
                         put("isUser", m.isUser)
                         put("timestamp", m.timestamp)
                         put("isComplete", m.isComplete)
+                        m.stepsJson?.let { put("stepsJson", it) }
+                        m.imageUri?.let { put("imageUri", it) }
+                        m.sourcePage?.let { put("sourcePage", it) }
                         m.generationStatus?.let { put("generationStatus", it) }
                     })
                 }
@@ -244,6 +251,9 @@ class BackupManager(private val database: OpenFieldDatabase) {
                                 isUser = obj.getBoolean("isUser"),
                                 timestamp = obj.optLong("timestamp", System.currentTimeMillis()),
                                 isComplete = obj.optBoolean("isComplete", true),
+                                stepsJson = obj.optString("stepsJson").ifBlank { null },
+                                imageUri = obj.optString("imageUri").ifBlank { null },
+                                sourcePage = obj.optString("sourcePage").ifBlank { null },
                                 generationStatus = obj.optString("generationStatus").ifBlank { null }
                             )
                         )

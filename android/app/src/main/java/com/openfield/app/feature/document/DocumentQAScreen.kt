@@ -284,7 +284,7 @@ fun DocumentQAScreen(
                                 else controller.selectAllDocuments()
                             },
                             onSelect = { id ->
-                                controller.toggleDocumentSelection(id)
+                                controller.clearDocumentSelection()
                                 controller.selectDocument(id)
                             }
                         )

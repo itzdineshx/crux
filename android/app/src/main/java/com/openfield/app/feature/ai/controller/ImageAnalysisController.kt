@@ -144,6 +144,9 @@ class ImageAnalysisController(
                 }
                 orientedBitmap.recycle()
 
+                localImagePath?.let { prevPath ->
+                    if (prevPath != tempFile.absolutePath) runCatching { File(prevPath).delete() }
+                }
                 localImagePath = tempFile.absolutePath
                 PerformanceTracker.recordImagePreprocessing(System.currentTimeMillis() - prepStart)
             } catch (e: CancellationException) {
@@ -225,7 +228,9 @@ class ImageAnalysisController(
         }
         _isAnswering.value = true
 
-        scope.launch(Dispatchers.IO) {
+        val prevJob = activeJob
+        prevJob?.cancel()
+        activeJob = scope.launch(Dispatchers.IO) {
             val buffer = StringBuilder()
             try {
                 val priorSummary = _analysisSections.value?.let { s ->

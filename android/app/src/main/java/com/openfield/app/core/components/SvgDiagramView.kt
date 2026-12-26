@@ -1,6 +1,10 @@
 package com.openfield.app.core.components
 
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -156,6 +160,21 @@ fun SvgDiagramCard(
                 // Interactive SVG Render Canvas via lightweight offline WebView
                 val bgHex = if (isDark) "#18181B" else "#FFFFFF"
                 val webViewBg = if (isDark) android.graphics.Color.parseColor("#18181B") else android.graphics.Color.WHITE
+                val html = """
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+                    <style>
+                      body { margin: 0; padding: 12px; display: flex; justify-content: center; align-items: center; background: $bgHex; }
+                      svg { max-width: 100%; height: auto; max-height: 190px; }
+                    </style>
+                    </head>
+                    <body>
+                    $svgXml
+                    </body>
+                    </html>
+                """.trimIndent()
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = OpenFieldBackground,
@@ -169,24 +188,37 @@ fun SvgDiagramCard(
                             WebView(ctx).apply {
                                 settings.javaScriptEnabled = false
                                 settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.blockNetworkLoads = true
+                                settings.blockNetworkImage = true
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldInterceptRequest(
+                                        view: WebView?,
+                                        request: WebResourceRequest?
+                                    ): WebResourceResponse? {
+                                        return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
+                                    }
+
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: WebResourceRequest?
+                                    ): Boolean = true
+                                }
                                 setBackgroundColor(webViewBg)
-                                val html = """
-                                    <!DOCTYPE html>
-                                    <html>
-                                    <head>
-                                    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-                                    <style>
-                                      body { margin: 0; padding: 12px; display: flex; justify-content: center; align-items: center; background: $bgHex; }
-                                      svg { max-width: 100%; height: auto; max-height: 190px; }
-                                    </style>
-                                    </head>
-                                    <body>
-                                    $svgXml
-                                    </body>
-                                    </html>
-                                """.trimIndent()
+                                tag = html
                                 loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
                             }
+                        },
+                        update = { webView ->
+                            webView.setBackgroundColor(webViewBg)
+                            if (webView.tag != html) {
+                                webView.tag = html
+                                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                            }
+                        },
+                        onRelease = { webView ->
+                            webView.stopLoading()
+                            webView.destroy()
                         },
                         modifier = Modifier.fillMaxWidth()
                     )

@@ -149,7 +149,7 @@ object ConversationContextPipeline {
                 UserIntent.SIMPLIFIED_EXPLANATION
 
             // Lesson / Concept Explanation
-            mode.equals("LEARN", ignoreCase = true) ->
+            mode.equals("LEARN", ignoreCase = true) || mode.equals("EXPLAIN", ignoreCase = true) ->
                 UserIntent.STRUCTURED_LESSON
 
             else -> UserIntent.GENERAL_CHAT

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -227,6 +228,26 @@ fun HomeScreen(
         }
     }
 
+    val savedAnswersByText = remember(savedAnswers) { savedAnswers.associateBy { it.answer } }
+    val statusDotColor = when {
+        engineState is com.openfield.app.feature.ai.engine.AiEngineState.Ready -> Color(0xFF10B981)
+        engineState is com.openfield.app.feature.ai.engine.AiEngineState.Loading ||
+            engineState is com.openfield.app.feature.ai.engine.AiEngineState.Generating ||
+            modelState is ModelInstallationState.Downloading ||
+            modelState is ModelInstallationState.Verifying -> Color(0xFFF59E0B)
+        modelState is ModelInstallationState.Installed -> Color(0xFF10B981).copy(alpha = 0.7f)
+        else -> Color(0xFFEF4444)
+    }
+    val pillLabel = when (val s = modelState) {
+        is ModelInstallationState.Downloading -> "Downloading ${s.progressPercent}%"
+        is ModelInstallationState.Verifying -> "Verifying…"
+        is ModelInstallationState.Installed -> when (engineState) {
+            is com.openfield.app.feature.ai.engine.AiEngineState.Loading -> "Loading…"
+            else -> "Gemma 4 E2B"
+        }
+        else -> "Setup Model"
+    }
+
     Scaffold(
         topBar = {
             Row(
@@ -247,28 +268,33 @@ fun HomeScreen(
                     )
                 }
 
-                // Center: Sleek CRUX Model & Engine Selector (ChatGPT Style)
+                // Center: Sleek Live Model & Engine Selector Pill (ChatGPT Style)
                 Surface(
                     onClick = {
                         if (modelState !is ModelInstallationState.Installed) onNavigateToModelSetup()
                         else showModelDialog = true
                     },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = OpenFieldSecondaryBackground,
                     border = BorderStroke(1.dp, OpenFieldCardBorder)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        CruxLogo(size = 18.dp, showText = false)
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(statusDotColor)
+                        )
                         Text(
-                            text = "CRUX",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                letterSpacing = 1.sp,
+                            text = pillLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                letterSpacing = 0.2.sp,
                                 color = OpenFieldNavyText
                             )
                         )
@@ -276,7 +302,7 @@ fun HomeScreen(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = "Switch engine",
                             tint = OpenFieldSecondaryText,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -411,7 +437,7 @@ fun HomeScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
                 ) {
                     items(messages, key = { it.id }) { msg ->
-                        val existingSaved = savedAnswers.find { it.answer == msg.text }
+                        val existingSaved = savedAnswersByText[msg.text]
                         val isSaved = existingSaved != null
 
                         ChatMessageBubble(
@@ -610,7 +636,7 @@ private fun ChatGptEmptyCanvas(
             text = "How can I help you today?",
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
+                fontSize =   22.sp,
                 color = OpenFieldNavyText,
                 textAlign = TextAlign.Center
             )
@@ -644,11 +670,11 @@ private fun ChatGptEmptyCanvas(
                     onClick = { onSuggestionClick("Explain how a battery works in simple terms", "EXPLAIN") }
                 )
                 ChatGptStarterCard(
-                    icon = "🩺",
-                    title = "First aid advice",
-                    subtitle = "Immediate steps to treat burns",
+                    icon = "⚖️",
+                    title = "Compare options",
+                    subtitle = "Pros, cons, and a clear recommendation",
                     modifier = Modifier.weight(1f),
-                    onClick = { onSuggestionClick("What are the immediate first aid steps to treat severe burns?", null) }
+                    onClick = { onSuggestionClick("Compare SSD vs HDD storage in terms of speed, durability, cost, and best uses", null) }
                 )
             }
             Row(

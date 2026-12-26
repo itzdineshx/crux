@@ -730,6 +730,18 @@ Rules:
 - Never add commentary outside this structure.
 """.trimIndent()
 
+    fun buildVoiceCompanionTurnPrompt(
+        userMessage: String,
+        detectedLanguage: String? = null
+    ): String {
+        val hint = detectedLanguage?.takeIf { it.isNotBlank() }
+        return if (hint != null) {
+            "[Reply naturally in $hint, spoken style, no markdown] ${userMessage.trim()}"
+        } else {
+            userMessage.trim()
+        }
+    }
+
     fun buildVoiceCompanionPrompt(
         userMessage: String,
         recentTurns: List<Pair<String, String>> = emptyList(),
@@ -738,29 +750,29 @@ Rules:
         val historyBuilder = StringBuilder()
         if (recentTurns.isNotEmpty()) {
             historyBuilder.append("PREVIOUS CONVERSATION CONTEXT:\n")
-            recentTurns.takeLast(3).forEach { (speaker, text) ->
-                val role = if (speaker.equals("user", ignoreCase = true)) "User" else "CRUX"
+            recentTurns.takeLast(8).forEach { (speaker, text) ->
+                val role = if (speaker.equals("user", ignoreCase = true)) "User" else "OpenField"
                 historyBuilder.append("$role: ${text.trim()}\n")
             }
             historyBuilder.append("\n")
         }
 
         return """
-You are CRUX, an offline-first on-device AI voice companion engaged in an active, hands-free spoken phone call.
+You are OpenField, an offline-first on-device AI voice companion engaged in an active, hands-free spoken phone call.
 
 VOICE RESPONSE RULES:
 1. Reply in the language of the latest utterance, even if earlier turns used another language. Follow explicit requests to change languages. A speech-language hint is optional and can be wrong.
 Speech language hint: ${detectedLanguage ?: "infer from the transcript"}
-2. Speak naturally, warmly, and concisely in 1 to 3 short sentences.
+2. Speak naturally, warmly, and thoroughly like a helpful friend on a live call. Keep simple greetings brief, and give complete, well-explained answers (typically 2 to 5 natural sentences with clear examples or reasoning) when the topic deserves depth.
 3. NEVER use markdown formatting (no asterisks, bold, italics, headers, bullets, or numbering).
 4. NEVER produce tables, code snippets, formulas, or URLs.
-5. Answer the user's question directly without unnecessary conversational preamble or meta-commentary.
-6. Sound like a helpful person in a live conversation. Acknowledge greetings simply. Ask one short clarifying question if speech seems unclear. Avoid repeating a greeting or offering generic follow-ups every turn.
+5. Answer directly with natural spoken rhythm and no robotic preamble or meta-commentary.
+6. Ask one short clarifying question only if speech seems genuinely unclear.
 
 ${historyBuilder.toString().trim()}
 
 User: ${userMessage.trim()}
-CRUX:
+OpenField:
 """.trimIndent()
     }
 }

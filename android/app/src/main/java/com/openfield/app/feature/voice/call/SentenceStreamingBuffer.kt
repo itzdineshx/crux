@@ -33,8 +33,9 @@ class SentenceStreamingBuffer(
             // Standard sentence boundaries: . ! ? \n
             val isSentenceBoundary = (char == '.' || char == '!' || char == '?' || char == '\n')
 
-            // Ultra-low latency early clause boundary: for the FIRST sentence only, flush on comma/semicolon/dash after 3+ words
-            val isEarlyClauseBoundary = (isFirstSentence && (char == ',' || char == ';' || char == ':' || char == '—' || char == '-'))
+            // Low-latency early clause boundary: for the FIRST sentence only, flush on comma/semicolon/em-dash after 4+ words
+            // (avoiding hyphens/colons so compound words and labels are never chopped mid-phrase)
+            val isEarlyClauseBoundary = (isFirstSentence && (char == ',' || char == ';' || char == '—'))
 
             if (isSentenceBoundary || isEarlyClauseBoundary) {
                 val isAtEnd = (i == text.length - 1)
@@ -52,7 +53,7 @@ class SentenceStreamingBuffer(
                     }
 
                     if (isEarlyClauseBoundary) {
-                        // For early clause, dispatch if we have at least 3 distinct words or 10 characters (e.g., "Hi there," or "Sure, absolutely,")
+                        // For early clause, dispatch once we have a natural short phrase (3+ words or 10+ chars)
                         val words = candidate.split(Regex("\\s+")).filter { it.isNotBlank() }
                         if (words.size >= 3 || candidate.length >= 10) {
                             splitIndex = i + 1

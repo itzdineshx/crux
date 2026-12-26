@@ -38,8 +38,40 @@ object Markdown {
     )
     private val htmlBreakRegex = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
 
+    private fun decodeHtmlEntities(input: String): String {
+        if (!input.contains('&')) return input
+        return input
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&#x27;", "'", ignoreCase = true)
+            .replace("&nbsp;", " ")
+            .replace("&mdash;", "—")
+            .replace("&ndash;", "–")
+            .replace("&hellip;", "…")
+    }
+
     fun parse(source: String): List<MdBlock> {
-        val lines = source.replace("\r\n", "\n").replace(htmlBreakRegex, "\n").split('\n')
+        val rawLines = source.replace("\r\n", "\n").split('\n')
+        // Preserve <br/> literally inside fenced code blocks; expand only in prose.
+        val lines = mutableListOf<String>()
+        var activeFence: String? = null
+        for (raw in rawLines) {
+            if (activeFence == null) {
+                val fenceMatch = fenceRegex.matchEntire(raw)
+                if (fenceMatch != null) {
+                    activeFence = fenceMatch.groupValues[1]
+                    lines.add(raw)
+                } else {
+                    lines.addAll(raw.replace(htmlBreakRegex, "\n").split('\n'))
+                }
+            } else {
+                if (raw.trim().startsWith(activeFence)) activeFence = null
+                lines.add(raw)
+            }
+        }
         val blocks = mutableListOf<MdBlock>()
         val paragraph = StringBuilder()
         var i = 0
@@ -236,6 +268,7 @@ object Markdown {
      * response is still streaming) style the remaining text instead of leaking raw symbols.
      */
     fun parseInline(text: String): List<MdSpan> {
+        val decoded = decodeHtmlEntities(text)
         val spans = mutableListOf<MdSpan>()
         val buf = StringBuilder()
         var bold = false
@@ -250,10 +283,10 @@ object Markdown {
             }
         }
 
-        while (i < text.length) {
-            val c = text[i]
-            val next = text.getOrNull(i + 1)
-            val prev = text.getOrNull(i - 1)
+        while (i < decoded.length) {
+            val c = decoded[i]
+            val next = decoded.getOrNull(i + 1)
+            val prev = decoded.getOrNull(i - 1)
 
             if (c == '\\' && next != null && next in "*_`~#[]()\\") {
                 buf.append(next)
@@ -262,10 +295,10 @@ object Markdown {
             }
 
             if (c == '`') {
-                val end = text.indexOf('`', i + 1)
+                val end = decoded.indexOf('`', i + 1)
                 if (end > i + 1) {
                     flush()
-                    spans.add(MdSpan(text.substring(i + 1, end), code = true))
+                    spans.add(MdSpan(decoded.substring(i + 1, end), code = true))
                     i = end + 1
                     continue
                 }
@@ -274,10 +307,10 @@ object Markdown {
             }
 
             if (c == '[') {
-                val close = text.indexOf("](", i + 1)
-                val end = if (close > 0) text.indexOf(')', close + 2) else -1
+                val close = decoded.indexOf("](", i + 1)
+                val end = if (close > 0) decoded.indexOf(')', close + 2) else -1
                 if (close > i && end > close) {
-                    buf.append(text, i + 1, close)
+                    buf.append(decoded, i + 1, close)
                     i = end + 1
                     continue
                 }
@@ -291,7 +324,7 @@ object Markdown {
             }
 
             if ((c == '*' || c == '_') && next == c) {
-                val tripled = text.getOrNull(i + 2) == c
+                val tripled = decoded.getOrNull(i + 2) == c
                 if (c == '_' && prev != null && prev.isLetterOrDigit()) {
                     buf.append(c)
                     i++
@@ -307,7 +340,7 @@ object Markdown {
             if (c == '*' || c == '_') {
                 val opensItalic = !italic && next != null && !next.isWhitespace() &&
                     (c == '*' || prev == null || !prev.isLetterOrDigit()) &&
-                    hasClosingMarker(text, i + 1, c)
+                    hasClosingMarker(decoded, i + 1, c)
                 val closesItalic = italic && prev != null && !prev.isWhitespace() &&
                     (c == '*' || next == null || !next.isLetterOrDigit())
                 if (opensItalic || closesItalic) {

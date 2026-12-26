@@ -314,7 +314,7 @@ private fun ExpressionCalculatorView() {
                                     isEquals -> OpenFieldPrimaryBlue
                                     isOp -> OpenFieldPrimaryBlueLight
                                     isClear -> OpenFieldSecondaryBackground
-                                    else -> Color.White
+                                    else -> MaterialTheme.colorScheme.surface
                                 },
                                 contentColor = when {
                                     isEquals -> Color.White

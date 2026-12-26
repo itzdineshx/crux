@@ -52,8 +52,8 @@ class CatalogApiClient(
                     baseUrl
                 } else {
                     val queryParams = mutableListOf<String>()
-                    if (!query.isNullOrBlank()) queryParams.add("query=${query.trim()}")
-                    if (!category.isNullOrBlank()) queryParams.add("category=${category.trim()}")
+                    if (!query.isNullOrBlank()) queryParams.add("query=${java.net.URLEncoder.encode(query.trim(), "UTF-8")}")
+                    if (!category.isNullOrBlank()) queryParams.add("category=${java.net.URLEncoder.encode(category.trim(), "UTF-8")}")
                     queryParams.add("cursor=$cursor")
                     queryParams.add("limit=$limit")
                     "$baseUrl/api/v1/packs?${queryParams.joinToString("&")}"
@@ -188,8 +188,12 @@ class CatalogApiClient(
                 }
             }
 
+            if (redirectCount >= maxRedirects) {
+                return@withContext Result.failure(IllegalStateException("Too many redirects ($maxRedirects) while downloading pack"))
+            }
+
             val conn = connection ?: return@withContext Result.failure(IllegalStateException("No connection established"))
-            val totalBytes = conn.contentLength.toLong()
+            val totalBytes = conn.contentLengthLong
             var downloadedBytes = 0L
 
             conn.inputStream.use { input ->

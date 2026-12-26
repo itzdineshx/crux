@@ -2,6 +2,31 @@
 
 The next build keeps the First Aid and Wilderness Survival packs out of new official distribution while their scope and source metadata are under review. Existing user-installed copies stay in the local library. Publisher and license fields may be unavailable for older packs.
 
+## Version 1.1.2 — Chat UX, Security, Voice Call & Stability Release
+
+**Release Date:** December 2026
+
+CRUX v1.1.2 hardens security, concurrency, cancellation, and persistence across the app, fixes automatic mode hijacking and Markdown/syntax rendering bugs, improves offline Voice Call latency and response depth, and polishes core screens.
+
+### Highlights & Key Improvements
+
+1. **Chat, Markdown & Learning Mode Fixes:**
+   - Eliminated unwanted automatic mode switching during plain chat (`ChatController`, `ChatMessageBubble`).
+   - Upgraded `SyntaxHighlighter` (exact-case keywords, language-aware `#` comments, `0x` hex parsing, `/* */` and triple-quoted strings) and `Markdown` (preserve `<br/>` in code blocks, decode HTML entities in prose).
+   - Removed duplicate `Flow`/`Parts` and concept/code blocks in `DynamicLessonRenderer` and upgraded in-chat `TutorLessonResultCard` with multi-quiz tracking, hints, and score summaries.
+   - Added live engine-status pill in `HomeScreen`, O(1) `savedAnswers` lookup, and real camera capture in `MessageComposer`.
+2. **Voice Call Latency & Quality:**
+   - Reused LiteRT-LM warm conversation KV cache via `sessionId` in `AiOrchestrator.streamVoiceCompanion`, raised `maxTokens` (`170 → 420`) and `temperature` (`0.5 → 0.65`) for fuller natural replies, expanded context to 8 turns, reduced recognizer restart delays, and surfaced a visible note when offline TTS voice is unavailable.
+   - Fixed `VoiceCallManager` session reuse and scope leak; resolved Android Lint `[SwitchIntDef]` warning in `SpeechToTextEngine`.
+3. **Security, Persistence & Stability Hardening:**
+   - Locked down `SvgDiagramView` `WebView` (`allowContentAccess = false`, `blockNetworkLoads = true`, `blockNetworkImage = true`, blocking `WebViewClient`, `onRelease { destroy() }`).
+   - Enforced bounded `32 MB` PDF streaming limit, validated sideloaded pack IDs and prevented official-pack overwrites, escaped `topics` with `JSONArray`, and fixed `LocalOcrEngine` downscale cap.
+   - Persisted all `AppSettings` fields, preserved `SharedContextManager` refs/image paths, preserved `ChatMessageEntity` metadata + added `32 MB` cap in `BackupManager`, wrapped document/draft deletes in Room transactions, and made `SimpleDateFormat` thread-safe.
+   - Fixed `SettingsScreen` TTS leak and main-thread `cacheDir` walk, `GlobalSearchDialog` stuck-spinner risk, camera URI `rememberSaveable` retention, `CreateWriteScreen` clear confirmation, `ToolDetailScreen` cancellation/empty guard, and `CalculatorConverterScreen` dark-mode contrast.
+   - Verified **352 Android JVM unit tests**, **9 backend API tests**, `:app:assembleDebugAndroidTest`, and **0 Android Lint errors**.
+
+---
+
 ## Version 1.1.1 — Voice Companion, RAG Citation & Build Hardening Release
 
 **Release Date:** December 2026

@@ -134,8 +134,8 @@ fun LearnScreen(
         onDispose { speechManager.release() }
     }
 
-    var topicInput by remember { mutableStateOf("") }
-    var followUpPrompt by remember { mutableStateOf("") }
+    var topicInput by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var followUpPrompt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val scrollState = rememberScrollState()
 
     val voice = rememberVoiceInput { recognized ->
@@ -532,7 +532,7 @@ private fun KnowledgeChecks(
                 )
             }
 
-            var taskCreated by remember { mutableStateOf(false) }
+            var taskCreated by remember(state.lesson) { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
             val repo = remember { OpenFieldRepository.getInstance() }
 

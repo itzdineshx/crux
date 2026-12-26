@@ -57,6 +57,7 @@ class TroubleshootingController(
 
     private val _selectedImageUri = MutableStateFlow<Uri?>(null)
     val selectedImageUri: StateFlow<Uri?> = _selectedImageUri.asStateFlow()
+    @Volatile
     private var localImagePath: String? = null
 
     private val _history = MutableStateFlow<List<DiagnosticStepHistory>>(emptyList())
@@ -75,6 +76,9 @@ class TroubleshootingController(
                         input.copyTo(output)
                     }
                 }
+                localImagePath?.let { prevPath ->
+                    if (prevPath != tempFile.absolutePath) runCatching { File(prevPath).delete() }
+                }
                 localImagePath = tempFile.absolutePath
             } catch (e: Exception) {
                 localImagePath = null
@@ -83,6 +87,7 @@ class TroubleshootingController(
     }
 
     fun removeImage() {
+        localImagePath?.let { runCatching { File(it).delete() } }
         _selectedImageUri.value = null
         localImagePath = null
     }
@@ -192,28 +197,34 @@ class TroubleshootingController(
         scope.launch(Dispatchers.IO) {
             try {
                 val tempFile = File(context.cacheDir, "step_inspect_${System.currentTimeMillis()}.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(tempFile).use { output ->
-                        input.copyTo(output)
+                try {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(tempFile).use { output ->
+                            input.copyTo(output)
+                        }
                     }
-                }
-                val tempPath = tempFile.absolutePath
+                    val tempPath = tempFile.absolutePath
 
-                val inspection = orchestrator.executeStepPhotoInspection(tempPath, current.assessment)
-                val updatedState = _uiState.value as? TroubleshootingUiState.DiagnosticStep
-                if (updatedState != null && updatedState.assessment.currentStepNumber == current.assessment.currentStepNumber) {
-                    val recommended = inspection.recommendedOptionId
-                    val newSelection = if (recommended != null && current.assessment.options.any { it.id == recommended }) {
-                        recommended
-                    } else {
-                        updatedState.selectedOptionId
+                    val inspection = orchestrator.executeStepPhotoInspection(tempPath, current.assessment)
+                    val updatedState = _uiState.value as? TroubleshootingUiState.DiagnosticStep
+                    if (updatedState != null && updatedState.assessment.currentStepNumber == current.assessment.currentStepNumber) {
+                        val recommended = inspection.recommendedOptionId
+                        val newSelection = if (recommended != null && current.assessment.options.any { it.id == recommended }) {
+                            recommended
+                        } else {
+                            updatedState.selectedOptionId
+                        }
+                        _uiState.value = updatedState.copy(
+                            isInspectingImage = false,
+                            imageInspectionResult = inspection,
+                            selectedOptionId = newSelection
+                        )
                     }
-                    _uiState.value = updatedState.copy(
-                        isInspectingImage = false,
-                        imageInspectionResult = inspection,
-                        selectedOptionId = newSelection
-                    )
+                } finally {
+                    runCatching { tempFile.delete() }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val updatedState = _uiState.value as? TroubleshootingUiState.DiagnosticStep
                 if (updatedState != null) {

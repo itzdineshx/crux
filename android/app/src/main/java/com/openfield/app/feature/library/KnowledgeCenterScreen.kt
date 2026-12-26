@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
@@ -409,7 +410,7 @@ fun KnowledgeCenterScreen(
                                 description = pack.description,
                                 size = pack.size,
                                 isInstalled = pack.isInstalled,
-                                icon = Icons.Default.Menu,
+                                icon = Icons.AutoMirrored.Filled.MenuBook,
                                 iconColor = Color(pack.iconColorHex),
                                 onCardClick = { onNavigateToPackDetail(pack.id) },
                                 onActionClick = { repository.toggleKnowledgePack(pack.id) }

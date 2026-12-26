@@ -121,8 +121,29 @@ class PdfTextExtractor(private val context: Context) {
         val inputStream: InputStream = context.contentResolver.openInputStream(uri)
             ?: return Result.failure(IllegalStateException("Unable to open stream for $uri"))
 
-        return inputStream.use { stream ->
-            PDDocument.load(stream).use { pdDocument ->
+        val maxPdfBytes = 32L * 1024 * 1024
+        return inputStream.use { rawStream ->
+            val boundedStream = object : java.io.FilterInputStream(rawStream) {
+                private var totalRead = 0L
+                override fun read(): Int {
+                    val b = super.read()
+                    if (b != -1 && ++totalRead > maxPdfBytes) {
+                        throw IllegalArgumentException("The document exceeds the 32 MB import limit.")
+                    }
+                    return b
+                }
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    val count = super.read(b, off, len)
+                    if (count > 0) {
+                        totalRead += count
+                        if (totalRead > maxPdfBytes) {
+                            throw IllegalArgumentException("The document exceeds the 32 MB import limit.")
+                        }
+                    }
+                    return count
+                }
+            }
+            PDDocument.load(boundedStream).use { pdDocument ->
                 if (pdDocument.isEncrypted) {
                     return Result.failure(IllegalStateException("Password-protected PDFs are not supported."))
                 }

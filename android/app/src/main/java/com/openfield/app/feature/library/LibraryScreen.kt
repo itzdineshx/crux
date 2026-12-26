@@ -343,7 +343,9 @@ private fun KnowledgePacksSection(
     onTogglePack: (String) -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
-    val categories = listOf("All", "Technology", "Engineering", "Education", "Software", "Language")
+    val categories = remember(packs) {
+        listOf("All") + packs.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
+    }
 
     val filteredPacks = remember(packs, searchQuery, selectedCategory) {
         val byCat = if (selectedCategory == "All") packs else packs.filter { it.category.equals(selectedCategory, true) }
@@ -821,8 +823,10 @@ private fun DownloadsSection(
                             }
 
                             if (pack.isInstalled) {
+                                val isOfficial = com.openfield.app.feature.library.KnowledgePackManager.CURATED_CATALOG.any { it.packId == pack.id }
+                                val badgeColor = if (isOfficial) OpenFieldSuccess else OpenFieldPrimaryBlue
                                 Surface(
-                                    color = OpenFieldSuccess.copy(alpha = 0.12f),
+                                    color = badgeColor.copy(alpha = 0.12f),
                                     shape = RoundedCornerShape(12.dp)
                                 ) {
                                     Row(
@@ -832,13 +836,13 @@ private fun DownloadsSection(
                                         Icon(
                                             imageVector = Icons.Default.CheckCircle,
                                             contentDescription = null,
-                                            tint = OpenFieldSuccess,
+                                            tint = badgeColor,
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "Verified",
-                                            color = OpenFieldSuccess,
+                                            text = if (isOfficial) "Verified" else "Sideloaded",
+                                            color = badgeColor,
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )

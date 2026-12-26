@@ -86,8 +86,8 @@ fun ToolsScreen(
     modifier: Modifier = Modifier,
     repository: OpenFieldRepository = OpenFieldRepository.getInstance()
 ) {
-    var selectedCategory by remember { mutableStateOf(ToolFilterCategory.ALL) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ToolFilterCategory.ALL) }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val tools by repository.tools.collectAsState()
 
     val filteredTools = remember(selectedCategory, tools, searchQuery) {
@@ -147,7 +147,7 @@ fun ToolsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(ToolFilterCategory.values()) { category ->
+            items(ToolFilterCategory.entries) { category ->
                 val isSelected = selectedCategory == category
                 val label = when (category) {
                     ToolFilterCategory.ALL -> "All"

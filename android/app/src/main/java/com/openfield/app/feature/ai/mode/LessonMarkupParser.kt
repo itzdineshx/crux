@@ -238,22 +238,22 @@ object LessonMarkupParser {
                     "TIMELINE" -> {
                         current = Block.TIMELINE
                         trackBlock("TIMELINE")
-                        parseTimelineLine(value)?.let { timelineEvents.add(it) }
+                        if (!isPartialLine) parseTimelineLine(value)?.let { timelineEvents.add(it) }
                     }
                     "EQUATION" -> {
                         current = Block.EQUATION
                         trackBlock("EQUATION")
-                        parseEquationLine(value)?.let { equation = it }
+                        if (!isPartialLine) parseEquationLine(value)?.let { equation = it }
                     }
                     "TRACE" -> {
                         current = Block.TRACE
                         trackBlock("TRACE")
-                        parseTraceLine(value)?.let { algorithmTrace = it }
+                        if (!isPartialLine) parseTraceLine(value)?.let { algorithmTrace = it }
                     }
                     "WARNING" -> {
                         current = Block.WARNING
                         trackBlock("WARNING")
-                        warning = value
+                        if (!isPartialLine) warning = value
                     }
                     "DIAGRAM" -> {
                         current = Block.DIAGRAM
@@ -456,7 +456,7 @@ object LessonMarkupParser {
                 "STEP" -> if (builtWorkflowSteps.isNotEmpty() && addedTags.add("STEP")) {
                     dynamicSections.add(DynamicLessonSection.WorkflowSteps(steps = builtWorkflowSteps))
                 }
-                "FLOW" -> if (flowSteps.isNotEmpty() && addedTags.add("FLOW")) {
+                "FLOW" -> if (flowSteps.isNotEmpty() && builtWorkflowSteps.isEmpty() && addedTags.add("FLOW")) {
                     dynamicSections.add(DynamicLessonSection.Flow(steps = flowSteps.take(8)))
                 }
                 "PART" -> if (parts.isNotEmpty() && builtDiagram == null && addedTags.add("PART")) {

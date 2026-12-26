@@ -150,14 +150,21 @@ fun GlobalSearchDialog(
         if (query.trim().length >= 2) {
             isSearching = true
             searchJob = scope.launch {
-                delay(120) // Debounce rapid typing
-                val res = repository.unifiedSearchEngine.search(
-                    query = query.trim(),
-                    filterType = selectedFilter,
-                    limit = 20
-                )
-                results = res
-                isSearching = false
+                try {
+                    delay(120) // Debounce rapid typing
+                    val res = repository.unifiedSearchEngine.search(
+                        query = query.trim(),
+                        filterType = selectedFilter,
+                        limit = 20
+                    )
+                    results = res
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    results = emptyList()
+                } finally {
+                    isSearching = false
+                }
             }
         } else {
             results = emptyList()

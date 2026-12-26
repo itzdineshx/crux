@@ -69,6 +69,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -551,14 +552,19 @@ private fun AssistantMessage(
                             onFollowUpAction = onFollowUpAction
                         )
                     }
-                    effectiveMode.equals("SOLVE", ignoreCase = true) || effectiveMode.equals("TROUBLESHOOT", ignoreCase = true) || (parseTroubleshootStep(message) != null) -> {
+                    effectiveMode.equals("SOLVE", ignoreCase = true) ||
+                        effectiveMode.equals("TROUBLESHOOT", ignoreCase = true) ||
+                        message.trimStart().startsWith("DIAGNOSTIC_STEP:", ignoreCase = true) -> {
                         TroubleshootResultCard(
                             text = message,
                             isComplete = isComplete,
                             onFollowUpAction = onFollowUpAction
                         )
                     }
-                    effectiveMode.equals("EXPLAIN", ignoreCase = true) || effectiveMode.equals("LEARN", ignoreCase = true) || (message.contains("TITLE:") && (message.contains("DIAGRAM:") || message.contains("FLOW:") || message.contains("STEP:") || message.contains("KEY:") || message.contains("VS:"))) || LessonMarkupParser.parse(message, "Lesson", LearningLevel.BEGINNER, isFinal = isComplete).let { it.hasMarkup && it.lesson.hasContent } -> {
+                    effectiveMode.equals("EXPLAIN", ignoreCase = true) ||
+                        effectiveMode.equals("LEARN", ignoreCase = true) ||
+                        (message.trimStart().startsWith("TITLE:", ignoreCase = true) &&
+                            LessonMarkupParser.parse(message, "Lesson", LearningLevel.BEGINNER, isFinal = isComplete).let { it.hasMarkup && it.lesson.hasContent }) -> {
                         TutorLessonResultCard(
                             text = message,
                             isComplete = isComplete,
@@ -1238,7 +1244,8 @@ private fun TutorLessonResultCard(
     isComplete: Boolean,
     onFollowUpAction: ((String) -> Unit)?
 ) {
-    var selectedOption by remember { mutableStateOf<String?>(null) }
+    val selectedOptions = remember(text) { mutableStateMapOf<Int, String>() }
+    val revealedHints = remember(text) { mutableStateMapOf<Int, Boolean>() }
     val parsedResult = remember(text, isComplete) {
         val markup = LessonMarkupParser.parse(text, "Lesson", LearningLevel.BEGINNER, isFinal = isComplete)
         if (markup.hasMarkup && markup.lesson.hasContent) {
@@ -1253,38 +1260,43 @@ private fun TutorLessonResultCard(
         }
     }
     val lesson = parsedResult.lesson
-    val quizBlock = remember(text, lesson) {
-        lesson.quizzes.firstOrNull()?.let { q ->
-            val letters = listOf("A", "B", "C", "D", "E")
-            val optionsWithLetters = q.options.mapIndexed { idx, opt ->
-                (letters.getOrNull(idx) ?: ('A' + idx).toString()) to opt
+    val quizBlocks = remember(text, lesson, parsedResult.hasMarkup) {
+        val letters = listOf("A", "B", "C", "D", "E")
+        if (lesson.quizzes.isNotEmpty()) {
+            lesson.quizzes.map { q ->
+                val optionsWithLetters = q.options.mapIndexed { idx, opt ->
+                    (letters.getOrNull(idx) ?: ('A' + idx).toString()) to Markdown.stripInline(opt)
+                }
+                val correctLetter = letters.getOrNull(q.correctOptionIndex) ?: "A"
+                ParsedQuiz(Markdown.stripInline(q.question), optionsWithLetters, correctLetter, Markdown.stripInline(q.explanation))
             }
-            val correctLetter = letters.getOrNull(q.correctOptionIndex) ?: "A"
-            ParsedQuiz(q.question, optionsWithLetters, correctLetter, q.explanation)
-        } ?: parseLessonQuiz(text)
+        } else if (parsedResult.hasMarkup) {
+            emptyList()
+        } else {
+            listOfNotNull(parseLessonQuiz(text))
+        }
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         if (parsedResult.hasMarkup && lesson.hasContent) {
             if (lesson.title.isNotBlank()) {
                 Text(
-                    text = lesson.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    text = Markdown.stripInline(lesson.title),
+                    style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
                         color = OpenFieldNavyText
                     ),
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
             }
             if (lesson.overview.isNotBlank()) {
-                Text(
+                MarkdownContent(
                     text = lesson.overview,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.5.sp,
-                        lineHeight = 19.sp,
-                        color = OpenFieldNavyText
-                    ),
-                    modifier = Modifier.padding(bottom = 10.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
                 )
             }
             DynamicLessonRenderer(lesson = lesson)
@@ -1298,7 +1310,7 @@ private fun TutorLessonResultCard(
         }
 
         if (!isComplete) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StreamingCursor()
                 Spacer(modifier = Modifier.width(6.dp))
@@ -1312,132 +1324,182 @@ private fun TutorLessonResultCard(
                 )
             }
         } else {
-            if (quizBlock != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = OpenFieldSecondaryBackground,
-                    border = BorderStroke(1.dp, OpenFieldCardBorder),
-                    modifier = Modifier.fillMaxWidth()
+            if (quizBlocks.isNotEmpty()) {
+                val answeredCount = selectedOptions.size
+                val correctCount = quizBlocks.withIndex().count { (idx, qb) ->
+                    selectedOptions[idx]?.equals(qb.correctLetter, ignoreCase = true) == true
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Lightbulb,
-                                contentDescription = null,
-                                tint = OpenFieldPrimaryBlue,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "KNOWLEDGE CHECK",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                    color = OpenFieldPrimaryBlue,
-                                    letterSpacing = 0.5.sp
-                                )
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lightbulb,
+                            contentDescription = null,
+                            tint = OpenFieldPrimaryBlue,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
-                            text = quizBlock.question,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.5.sp,
-                                color = OpenFieldNavyText
+                            text = if (quizBlocks.size > 1) "KNOWLEDGE CHECKS (${quizBlocks.size})" else "KNOWLEDGE CHECK",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = OpenFieldPrimaryBlue,
+                                letterSpacing = 0.5.sp
                             )
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    if (answeredCount > 0) {
+                        Text(
+                            text = "$correctCount/${quizBlocks.size} correct",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (correctCount == quizBlocks.size) OpenFieldSuccess else OpenFieldSecondaryText,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            )
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
 
-                        quizBlock.options.forEach { (letter, optText) ->
-                            val isSelected = selectedOption == letter
-                            val isCorrect = letter.equals(quizBlock.correctLetter, ignoreCase = true)
-                            val containerColor = when {
-                                isSelected && isCorrect -> OpenFieldSuccessBg
-                                isSelected && !isCorrect -> OpenFieldErrorBg
-                                else -> OpenFieldBackground
-                            }
-                            val borderColor = when {
-                                isSelected && isCorrect -> OpenFieldSuccess
-                                isSelected && !isCorrect -> OpenFieldError
-                                else -> OpenFieldCardBorder
-                            }
+                quizBlocks.forEachIndexed { qIdx, quizBlock ->
+                    val selectedOption = selectedOptions[qIdx]
+                    val hintShown = revealedHints[qIdx] == true
+                    val hintText = lesson.quizzes.getOrNull(qIdx)?.hint?.takeIf { it.isNotBlank() }
 
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = containerColor,
-                                border = BorderStroke(1.dp, borderColor),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 3.dp)
-                                    .clickable { selectedOption = letter }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = OpenFieldSecondaryBackground,
+                        border = BorderStroke(1.dp, OpenFieldCardBorder),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            if (quizBlocks.size > 1) {
+                                Text(
+                                    text = "Question ${qIdx + 1} of ${quizBlocks.size}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = OpenFieldSecondaryText,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            Text(
+                                text = quizBlock.question,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 19.sp,
+                                    color = OpenFieldNavyText
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            quizBlock.options.forEach { (letter, optText) ->
+                                val isSelected = selectedOption == letter
+                                val isCorrect = letter.equals(quizBlock.correctLetter, ignoreCase = true)
+                                val showAsCorrect = selectedOption != null && isCorrect
+                                val containerColor = when {
+                                    isSelected && isCorrect -> OpenFieldSuccessBg
+                                    isSelected && !isCorrect -> OpenFieldErrorBg
+                                    showAsCorrect -> OpenFieldSuccessBg.copy(alpha = 0.55f)
+                                    else -> OpenFieldBackground
+                                }
+                                val borderColor = when {
+                                    isSelected && isCorrect -> OpenFieldSuccess
+                                    isSelected && !isCorrect -> OpenFieldError
+                                    showAsCorrect -> OpenFieldSuccess.copy(alpha = 0.6f)
+                                    else -> OpenFieldCardBorder
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = containerColor,
+                                    border = BorderStroke(1.dp, borderColor),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 3.dp)
+                                        .clickable { selectedOptions[qIdx] = letter }
                                 ) {
-                                    Text(
-                                        text = "$letter)",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) OpenFieldNavyText else OpenFieldSecondaryText
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "$letter)",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isSelected || showAsCorrect) OpenFieldNavyText else OpenFieldSecondaryText
+                                            )
                                         )
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = optText,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = OpenFieldNavyText,
-                                            fontSize = 12.5.sp
-                                        ),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (isSelected) {
-                                        Icon(
-                                            imageVector = if (isCorrect) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                                            contentDescription = null,
-                                            tint = if (isCorrect) OpenFieldSuccess else OpenFieldError,
-                                            modifier = Modifier.size(16.dp)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = optText,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = OpenFieldNavyText,
+                                                fontSize = 12.5.sp,
+                                                lineHeight = 17.sp
+                                            ),
+                                            modifier = Modifier.weight(1f)
                                         )
+                                        if (isSelected || showAsCorrect) {
+                                            Icon(
+                                                imageVector = if (isCorrect) Icons.Default.CheckCircle else Icons.Default.Cancel,
+                                                contentDescription = null,
+                                                tint = if (isCorrect) OpenFieldSuccess else OpenFieldError,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
 
-                        if (selectedOption != null) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            val isCorrect = selectedOption.equals(quizBlock.correctLetter, ignoreCase = true)
-                            Text(
-                                text = if (isCorrect) "✅ Correct! ${quizBlock.why}" else "❌ Incorrect. Correct answer is ${quizBlock.correctLetter}. ${quizBlock.why}",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = if (isCorrect) OpenFieldSuccess else OpenFieldError,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp
-                                )
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isCorrect) OpenFieldSuccessBg else OpenFieldSecondaryBackground,
-                                border = BorderStroke(1.dp, if (isCorrect) OpenFieldSuccess.copy(alpha = 0.4f) else OpenFieldCardBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                            if (hintText != null && selectedOption == null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                if (hintShown) {
                                     Text(
-                                        text = if (isCorrect) "🎯 Quiz Complete · 1/1 Correct" else "📖 Review the lesson above and try again on the next one",
+                                        text = "Hint: ${Markdown.stripInline(hintText)}",
                                         style = MaterialTheme.typography.bodySmall.copy(
-                                            color = if (isCorrect) OpenFieldSuccess else OpenFieldSecondaryText,
-                                            fontWeight = FontWeight.SemiBold,
+                                            color = OpenFieldSecondaryText,
                                             fontSize = 12.sp
                                         )
                                     )
+                                } else {
+                                    Text(
+                                        text = "Show hint",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = OpenFieldPrimaryBlue,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 11.5.sp
+                                        ),
+                                        modifier = Modifier
+                                            .clickable { revealedHints[qIdx] = true }
+                                            .padding(vertical = 2.dp)
+                                    )
                                 }
+                            }
+
+                            if (selectedOption != null) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                val isCorrect = selectedOption.equals(quizBlock.correctLetter, ignoreCase = true)
+                                Text(
+                                    text = if (isCorrect) "Correct! ${quizBlock.why}" else "Answer: ${quizBlock.correctLetter}. ${quizBlock.why}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = if (isCorrect) OpenFieldSuccess else OpenFieldError,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp
+                                    )
+                                )
                             }
                         }
                     }
@@ -1969,11 +2031,11 @@ private fun parseTroubleshootStep(text: String): TroubleshootStep? {
                 stepNum = t.substringAfter(":").trim().filter { it.isDigit() }.toIntOrNull()
             }
             t.startsWith("Step Action:", ignoreCase = true) ->
-                action = t.removePrefix("Step Action:").trim().ifBlank { null }
+                action = t.substringAfter(":").trim().ifBlank { null }
             t.startsWith("ACTION:", ignoreCase = true) ->
-                action = t.removePrefix("ACTION:").trim().ifBlank { null }
+                action = t.substringAfter(":").trim().ifBlank { null }
             t.startsWith("Action:", ignoreCase = true) && action == null ->
-                action = t.removePrefix("Action:").trim().ifBlank { null }
+                action = t.substringAfter(":").trim().ifBlank { null }
             t.startsWith("Rationale:", ignoreCase = true) || t.startsWith("RATIONALE:", ignoreCase = true) ->
                 rationale = t.substringAfter(":").trim().ifBlank { null }
             t.startsWith("Expected Observation:", ignoreCase = true) || t.startsWith("EXPECTED:", ignoreCase = true) ->
@@ -1990,17 +2052,12 @@ private fun parseTroubleshootStep(text: String): TroubleshootStep? {
 private fun detectModeFromContent(text: String, imageUri: Any?, sourcePage: String?): String? {
     if (imageUri != null) return "IMAGE"
     if (sourcePage != null) return "DOCUMENT"
-    if (text.isBlank()) return null
-    if (text.contains("## 1. What I See", ignoreCase = true) || text.contains("Vision Analysis", ignoreCase = true)) return "IMAGE"
-    if (text.contains("QUIZ:", ignoreCase = true) || text.contains("KNOWLEDGE CHECK", ignoreCase = true) || text.contains("OVERVIEW:", ignoreCase = true)) return "EXPLAIN"
-    if (text.contains("diagnostic", ignoreCase = true) ||
-        text.contains("troubleshoot", ignoreCase = true) ||
-        text.contains("Check the Power", ignoreCase = true) ||
-        (text.contains("Check the", ignoreCase = true) && text.contains("temperature", ignoreCase = true)) ||
-        (text.contains("Check the", ignoreCase = true) && text.contains("compressor", ignoreCase = true)) ||
-        text.contains("FEEDBACK OBSERVATION", ignoreCase = true)
-    ) return "SOLVE"
-    if (text.contains("WRITING STUDIO", ignoreCase = true) || text.contains("Executive Summary", ignoreCase = true)) return "WRITE"
+    val trimmed = text.trimStart()
+    if (trimmed.startsWith("DIAGNOSTIC_STEP:", ignoreCase = true)) return "SOLVE"
+    if (trimmed.startsWith("TITLE:", ignoreCase = true) &&
+        (trimmed.contains("\nOVERVIEW:", ignoreCase = true) || trimmed.contains("\nKEY:", ignoreCase = true) || trimmed.contains("\nSECTION:", ignoreCase = true))) {
+        return "EXPLAIN"
+    }
     return null
 }
 

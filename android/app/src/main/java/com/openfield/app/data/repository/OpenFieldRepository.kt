@@ -99,8 +99,8 @@ class OpenFieldRepository(
     val aiEngine: LocalAiEngine
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
-    private val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+    private val timeFormat = ThreadLocal.withInitial { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    private val dateFormat = ThreadLocal.withInitial { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
 
     val pdfExtractor = PdfTextExtractor(context)
     val documentChunker = DocumentChunker()
@@ -249,8 +249,13 @@ class OpenFieldRepository(
             }
             map
         }
+        val anyDone = updated.any { (it as? Map<*, *>)?.get("isCompleted") == true }
         val allDone = updated.all { (it as? Map<*, *>)?.get("isCompleted") == true }
-        val newStatus = if (allDone && updated.isNotEmpty()) "COMPLETED" else "IN_PROGRESS"
+        val newStatus = when {
+            allDone && updated.isNotEmpty() -> "COMPLETED"
+            anyDone -> "IN_PROGRESS"
+            else -> "PENDING"
+        }
         database.taskDao().updateTask(
             task.copy(
                 subtasksJson = LenientJson.write(updated),
@@ -443,9 +448,33 @@ class OpenFieldRepository(
         autoLoadModelIfInstalled()
         monitorInstalledModel()
         scope.launch(Dispatchers.IO) {
-            val savedTheme = database.settingsDao().getSetting("pref_theme_mode")
-            if (!savedTheme.isNullOrBlank()) {
-                _settings.update { it.copy(themeMode = savedTheme) }
+            val sDao = database.settingsDao()
+            val savedTheme = sDao.getSetting("pref_theme_mode")
+            val savedOffline = sDao.getSetting("pref_offline_mode")?.toBooleanStrictOrNull()
+            val savedModel = sDao.getSetting("pref_selected_model")
+            val savedLanguage = sDao.getSetting("pref_language")
+            val savedExpLevel = sDao.getSetting("pref_explanation_level")
+            val savedRespLen = sDao.getSetting("pref_response_length")
+            val savedTone = sDao.getSetting("pref_writing_tone")
+            val savedUnits = sDao.getSetting("pref_measurement_units")
+            val savedFormat = sDao.getSetting("pref_formatting_style")
+            val savedMemory = sDao.getSetting("pref_user_custom_memory")
+            if (savedOffline != null) {
+                voiceLanguageManager.setOfflineMode(savedOffline)
+            }
+            _settings.update { current ->
+                current.copy(
+                    offlineMode = savedOffline ?: current.offlineMode,
+                    themeMode = savedTheme?.ifBlank { null } ?: current.themeMode,
+                    selectedModel = savedModel?.ifBlank { null } ?: current.selectedModel,
+                    language = savedLanguage?.ifBlank { null } ?: current.language,
+                    preferredExplanationLevel = savedExpLevel?.ifBlank { null } ?: current.preferredExplanationLevel,
+                    preferredResponseLength = savedRespLen?.ifBlank { null } ?: current.preferredResponseLength,
+                    preferredWritingTone = savedTone?.ifBlank { null } ?: current.preferredWritingTone,
+                    preferredMeasurementUnits = savedUnits?.ifBlank { null } ?: current.preferredMeasurementUnits,
+                    preferredFormattingStyle = savedFormat?.ifBlank { null } ?: current.preferredFormattingStyle,
+                    userCustomMemory = savedMemory ?: current.userCustomMemory
+                )
             }
             knowledgePackManager.seedDefaultPacksIfEmpty()
         }
@@ -736,16 +765,20 @@ class OpenFieldRepository(
 
     fun deleteDocument(docId: String) {
         scope.launch {
-            database.documentDao().deleteDocument(docId)
-            database.documentDao().deleteChunksForDocument(docId)
-            database.collectionDao().removeSourceFromAllCollections(docId, "DOCUMENT")
+            database.withTransaction {
+                database.documentDao().deleteDocument(docId)
+                database.documentDao().deleteChunksForDocument(docId)
+                database.collectionDao().removeSourceFromAllCollections(docId, "DOCUMENT")
+            }
         }
     }
 
     fun deleteWritingDraft(draftId: String) {
         scope.launch {
-            database.modeSessionDao().deleteWritingDraft(draftId)
-            database.collectionDao().removeSourceFromAllCollections(draftId, "NOTE")
+            database.withTransaction {
+                database.modeSessionDao().deleteWritingDraft(draftId)
+                database.collectionDao().removeSourceFromAllCollections(draftId, "NOTE")
+            }
         }
     }
 
@@ -1017,59 +1050,74 @@ class OpenFieldRepository(
     // SETTINGS
     // -------------------------------------------------------------
 
+    private fun persistSetting(key: String, value: String) {
+        scope.launch(Dispatchers.IO) {
+            database.settingsDao().setSetting(com.openfield.app.data.local.entity.SettingEntity(key, value))
+        }
+    }
+
     fun updateOfflineMode(enabled: Boolean) {
         voiceLanguageManager.setOfflineMode(enabled)
         _settings.update { it.copy(offlineMode = enabled) }
+        persistSetting("pref_offline_mode", enabled.toString())
     }
 
     fun updateThemeMode(theme: String) {
         _settings.update { it.copy(themeMode = theme) }
-        scope.launch {
-            database.settingsDao().setSetting(com.openfield.app.data.local.entity.SettingEntity("pref_theme_mode", theme))
-        }
+        persistSetting("pref_theme_mode", theme)
     }
 
     fun updateModel(model: String) {
         _settings.update { it.copy(selectedModel = model) }
+        persistSetting("pref_selected_model", model)
     }
 
     fun updateLanguage(lang: String) {
         _settings.update { it.copy(language = lang) }
+        persistSetting("pref_language", lang)
     }
 
     fun updatePreferredExplanationLevel(level: String) {
         _settings.update { it.copy(preferredExplanationLevel = level) }
+        persistSetting("pref_explanation_level", level)
     }
 
     fun updatePreferredResponseLength(length: String) {
         _settings.update { it.copy(preferredResponseLength = length) }
+        persistSetting("pref_response_length", length)
     }
 
     fun updatePreferredWritingTone(tone: String) {
         _settings.update { it.copy(preferredWritingTone = tone) }
+        persistSetting("pref_writing_tone", tone)
     }
 
     fun updatePreferredMeasurementUnits(units: String) {
         _settings.update { it.copy(preferredMeasurementUnits = units) }
+        persistSetting("pref_measurement_units", units)
     }
 
     fun updatePreferredFormattingStyle(style: String) {
         _settings.update { it.copy(preferredFormattingStyle = style) }
+        persistSetting("pref_formatting_style", style)
     }
 
     fun updateUserCustomMemory(memory: String) {
-        _settings.update { it.copy(userCustomMemory = memory.trim()) }
+        val trimmed = memory.trim()
+        _settings.update { it.copy(userCustomMemory = trimmed) }
+        persistSetting("pref_user_custom_memory", trimmed)
     }
 
     fun clearUserCustomMemory() {
         _settings.update { it.copy(userCustomMemory = "") }
+        persistSetting("pref_user_custom_memory", "")
     }
 
     fun clearAppCache(context: Context): Long {
         var bytesDeleted = 0L
         try {
+            bytesDeleted = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
             context.cacheDir.listFiles()?.forEach { file ->
-                bytesDeleted += file.length()
                 file.deleteRecursively()
             }
         } catch (ignored: Exception) {}
@@ -1081,8 +1129,8 @@ class OpenFieldRepository(
             val now = System.currentTimeMillis()
             val diff = now - millis
             if (diff < 60_000) "Just now"
-            else if (diff < 24 * 3600 * 1000) timeFormat.format(Date(millis))
-            else dateFormat.format(Date(millis))
+            else if (diff < 24 * 3600 * 1000) timeFormat.get()?.format(Date(millis)).orEmpty()
+            else dateFormat.get()?.format(Date(millis)).orEmpty()
         } catch (e: Exception) {
             ""
         }
@@ -1090,10 +1138,13 @@ class OpenFieldRepository(
 
     private fun parseTopics(json: String): List<String> {
         return try {
-            json.trim('[', ']')
-                .split(",")
-                .map { it.trim('"', ' ') }
-                .filter { it.isNotBlank() }
+            val array = org.json.JSONArray(json)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optString(i).trim()
+                    if (item.isNotBlank()) add(item)
+                }
+            }
         } catch (e: Exception) {
             emptyList()
         }

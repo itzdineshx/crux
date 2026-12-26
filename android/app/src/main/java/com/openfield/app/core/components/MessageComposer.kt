@@ -428,8 +428,18 @@ fun UnifiedOmnibar(
     var activeMode by remember(initialMode) { mutableStateOf(initialMode) }
     var showCapabilitySheet by remember { mutableStateOf(false) }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+
+    var cameraPhotoUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
+    val takePhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success: Boolean ->
+        if (success && cameraPhotoUri != null) {
+            attachedImageUri = cameraPhotoUri.toString()
+        }
+    }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -443,8 +453,24 @@ fun UnifiedOmnibar(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val displayName = runCatching {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null, null, null
+                )?.use { cursor ->
+                    val col = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (col >= 0 && cursor.moveToFirst()) cursor.getString(col) else null
+                }
+            }.getOrNull()
             activeScopeId = uri.toString()
-            activeScopeTitle = "Attached Document"
+            activeScopeTitle = displayName?.takeIf { it.isNotBlank() } ?: "Attached Document"
         }
     }
 
@@ -464,7 +490,18 @@ fun UnifiedOmnibar(
             onDismiss = { showCapabilitySheet = false },
             onPickCamera = {
                 showCapabilitySheet = false
-                imagePickerLauncher.launch("image/*")
+                try {
+                    val photoFile = java.io.File(context.cacheDir, "omnibar_cam_${System.currentTimeMillis()}.jpg")
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        photoFile
+                    )
+                    cameraPhotoUri = uri
+                    takePhotoLauncher.launch(uri)
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(context, "Could not open camera: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+                }
             },
             onPickGallery = {
                 showCapabilitySheet = false

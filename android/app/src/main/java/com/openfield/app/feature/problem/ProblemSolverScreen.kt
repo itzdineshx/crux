@@ -149,7 +149,7 @@ fun ProblemSolverScreen(
         if (uri != null) controller.setImage(context, uri)
     }
 
-    var stepCameraPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var stepCameraPhotoUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
     val stepTakePhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean ->
