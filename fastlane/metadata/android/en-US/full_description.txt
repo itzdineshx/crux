@@ -1,0 +1,15 @@
+Crux is an offline-first Android AI companion. After setup, its core AI
+features run on your phone using Gemma 4 E2B IT and LiteRT-LM.
+
+Ask questions, learn concepts, draft text, analyze images, and ask questions
+about imported documents. You can save answers, import local knowledge packs,
+and use the guided problem-solving workspace.
+
+Initial setup requires a separate download of the Gemma 4 E2B IT model
+(approximately 2.6 GB). Crux checks the downloaded model's SHA-256 hash.
+The app supports 64-bit ARM Android devices running Android 8.0 or newer;
+6 GB RAM and 5 GB available storage are recommended. Some voice features
+require an installed on-device speech recognition service or offline TTS voice.
+
+The Android app can download the model and optional knowledge packs. Core AI
+processing takes place on the device. No account is required.
