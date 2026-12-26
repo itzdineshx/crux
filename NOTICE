@@ -1,0 +1,14 @@
+Crux
+Copyright 2026 Harishwaran Petchimuthu
+
+Crux's source code is licensed under Apache License 2.0; see LICENSE.
+
+Third-party components and downloadable assets retain their own licenses.
+The Gemma 4 E2B model is downloaded separately from litert-community on
+Hugging Face under that model repository's Apache 2.0 license. The LiteRT-LM
+runtime is licensed under Apache 2.0 by its maintainers. Google ML Kit Text
+Recognition is subject to Google's ML Kit Terms of Service and is not
+covered by Crux's Apache 2.0 license.
+
+Check the respective upstream projects for exact license and attribution
+requirements before redistributing their artifacts.
