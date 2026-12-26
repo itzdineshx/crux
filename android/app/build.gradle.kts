@@ -1,6 +1,9 @@
 import java.util.Properties
 import java.io.FileInputStream
 
+// F-Droid signs its own APK. Opt in explicitly; normal release builds still require our key.
+val fdroidUnsignedBuild = providers.gradleProperty("fdroidUnsignedBuild").orNull == "true"
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -48,7 +51,7 @@ android {
                 keyPassword = System.getenv("CRUX_KEY_PASSWORD")
             } else {
                 val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
-                if (isReleaseTask) {
+                if (isReleaseTask && !fdroidUnsignedBuild) {
                     throw GradleException("Release build requires a configured release keystore via keystore.properties or environment variables (CRUX_KEYSTORE_FILE). Release builds must never use the debug key.")
                 }
             }
@@ -59,7 +62,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            if (!fdroidUnsignedBuild) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
