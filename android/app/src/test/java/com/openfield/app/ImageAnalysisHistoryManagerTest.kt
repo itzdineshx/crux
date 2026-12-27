@@ -75,7 +75,7 @@ class ImageAnalysisHistoryManagerTest {
         val tempDir = Files.createTempDirectory("img_hist_test").toFile()
         val fakeDao = FakeSettingsDao()
         val scope = CoroutineScope(Dispatchers.Unconfined)
-        val manager = ImageAnalysisHistoryManager(fakeDao, tempDir, scope)
+        val manager = ImageAnalysisHistoryManager(fakeDao, tempDir, scope, Dispatchers.Unconfined)
 
         val imgFile = File(tempDir, "img_1.jpg").apply { writeText("fake-jpeg") }
         manager.saveOrUpdate(sampleEntry("img_1", "Scan 1", 1000L, imgFile.absolutePath))

@@ -25,7 +25,7 @@ class ToolHistoryManagerTest {
     @Test
     fun recordDeleteAndClear_persistsAndEnforcesCap(): Unit = runBlocking {
         val dao = FakeSettingsDao()
-        val manager = ToolHistoryManager(dao, CoroutineScope(Dispatchers.Unconfined))
+        val manager = ToolHistoryManager(dao, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
 
         manager.recordRun("translate", "Translate", "Hello", "Hola", "Spanish")
         assertEquals(1, manager.entries.value.size)

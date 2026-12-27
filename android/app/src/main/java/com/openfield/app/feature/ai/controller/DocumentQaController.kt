@@ -41,8 +41,14 @@ class DocumentQaController(
     private val pdfExtractor: PdfTextExtractor,
     private val chunker: DocumentChunker,
     private val orchestrator: AiOrchestrator,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val historyManager: com.openfield.app.feature.document.QaThreadHistoryManager? = null
 ) {
+    @Volatile
+    private var activeThreadId: String? = null
+
+    val historyEntries: StateFlow<List<com.openfield.app.feature.document.QaThreadEntry>>
+        get() = historyManager?.entries ?: MutableStateFlow(emptyList())
     val documents: StateFlow<List<DocumentItem>> = documentDao.getDocumentsFlow()
         .map { entities ->
             entities.map { entity ->
@@ -358,6 +364,7 @@ class DocumentQaController(
             } finally {
                 finalizeIfPending(assistantMsgId)
                 _isQuerying.value = false
+                persistCurrentThread()
             }
         }
     }
@@ -418,6 +425,7 @@ class DocumentQaController(
             } finally {
                 finalizeIfPending(assistantMsgId)
                 _isQuerying.value = false
+                persistCurrentThread()
             }
         }
     }
@@ -475,6 +483,7 @@ class DocumentQaController(
             } finally {
                 finalizeIfPending(assistantMsgId)
                 _isQuerying.value = false
+                persistCurrentThread()
             }
         }
     }
@@ -519,7 +528,58 @@ class DocumentQaController(
         }
     }
 
+    private fun persistCurrentThread() {
+        val manager = historyManager ?: return
+        val completed = _messages.value.filter { it.isComplete && it.text.isNotBlank() }
+        if (completed.isEmpty()) return
+        val threadId = activeThreadId ?: UUID.randomUUID().toString().also { activeThreadId = it }
+        val scopeIds = if (_selectedDocumentIds.value.isNotEmpty()) {
+            _selectedDocumentIds.value.toList()
+        } else {
+            listOfNotNull(_activeDocumentId.value ?: documents.value.firstOrNull()?.id)
+        }
+        val scopeLabel = when {
+            scopeIds.size > 1 -> "${scopeIds.size} documents"
+            scopeIds.size == 1 -> documents.value.find { it.id == scopeIds.first() }?.name ?: "Document"
+            else -> "Documents"
+        }
+        val title = completed.firstOrNull { it.isUser }?.text?.take(60)?.ifBlank { null } ?: scopeLabel
+        manager.saveOrUpdate(
+            com.openfield.app.feature.document.QaThreadEntry(
+                id = threadId,
+                title = title,
+                scopeLabel = scopeLabel,
+                scopeIds = scopeIds,
+                messages = completed,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun restoreThread(entry: com.openfield.app.feature.document.QaThreadEntry) {
+        stopAnswer()
+        activeThreadId = entry.id
+        if (entry.scopeIds.size == 1) {
+            _activeDocumentId.value = entry.scopeIds.first()
+            _selectedDocumentIds.value = entry.scopeIds.toSet()
+        } else if (entry.scopeIds.isNotEmpty()) {
+            _selectedDocumentIds.value = entry.scopeIds.toSet()
+        }
+        _messages.value = entry.messages
+    }
+
+    fun deleteHistoryEntry(id: String) {
+        historyManager?.deleteEntry(id)
+        if (activeThreadId == id) activeThreadId = null
+    }
+
+    suspend fun clearHistory() {
+        historyManager?.clearAll()
+        activeThreadId = null
+    }
+
     fun clearMessages() {
+        activeThreadId = null
         _messages.value = emptyList()
     }
 }

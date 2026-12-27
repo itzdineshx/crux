@@ -151,6 +151,7 @@ fun SettingsScreen(
     }
 
     var showModelDialog by remember { mutableStateOf(false) }
+    var isVerifyingModel by remember { mutableStateOf(false) }
     var showMemoryDialog by remember { mutableStateOf(false) }
     var showVoiceSettingsSheet by remember { mutableStateOf(false) }
     val speechManager = remember { SpeechSynthesisManager(context) }
@@ -340,6 +341,35 @@ fun SettingsScreen(
                     value = modelStatusLabel,
                     onClick = { showModelDialog = true }
                 )
+                if (isModelReady) {
+                    SettingsDivider()
+                    SettingsActionRow(
+                        icon = Icons.Default.Security,
+                        title = if (isVerifyingModel) "Verifying Model Integrity…" else "Verify Model Integrity",
+                        subtitle = "Check SHA-256 checksum without clearing your data",
+                        onClick = {
+                            if (!isVerifyingModel) {
+                                isVerifyingModel = true
+                                Toast.makeText(context, "Verifying model checksum…", Toast.LENGTH_SHORT).show()
+                                repository.modelRepository.verifyInstalledModel { result ->
+                                    scope.launch(Dispatchers.Main) {
+                                        isVerifyingModel = false
+                                        result.onSuccess { matches ->
+                                            val msg = if (matches) {
+                                                "Model integrity verified (SHA-256 matches)"
+                                            } else {
+                                                "Checksum mismatch! Consider re-downloading the model."
+                                            }
+                                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                        }.onFailure { err ->
+                                            Toast.makeText(context, "Verification failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))

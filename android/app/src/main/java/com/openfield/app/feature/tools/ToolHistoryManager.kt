@@ -2,6 +2,7 @@ package com.openfield.app.feature.tools
 
 import com.openfield.app.data.local.dao.SettingsDao
 import com.openfield.app.data.local.entity.SettingEntity
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +30,8 @@ data class ToolHistoryEntry(
  */
 class ToolHistoryManager(
     private val settingsDao: SettingsDao,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     companion object {
         const val SETTINGS_KEY = "tool_run_history"
@@ -80,10 +82,15 @@ class ToolHistoryManager(
     private val _entries = MutableStateFlow<List<ToolHistoryEntry>>(emptyList())
     val entries: StateFlow<List<ToolHistoryEntry>> = _entries.asStateFlow()
 
+    @Volatile
+    private var hasMutated = false
+
     init {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             val raw = runCatching { settingsDao.getSetting(SETTINGS_KEY) }.getOrNull()
-            _entries.value = parseEntries(raw)
+            if (!hasMutated) {
+                _entries.value = parseEntries(raw)
+            }
         }
     }
 
@@ -95,6 +102,7 @@ class ToolHistoryManager(
         targetLanguage: String = "Spanish"
     ) {
         if (inputText.isBlank() || outputText.isBlank()) return
+        hasMutated = true
         val entry = ToolHistoryEntry(
             toolId = toolId,
             toolTitle = toolTitle,
@@ -105,7 +113,7 @@ class ToolHistoryManager(
         )
         val updated = (listOf(entry) + _entries.value).take(MAX_ENTRIES)
         _entries.value = updated
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             runCatching {
                 settingsDao.setSetting(SettingEntity(SETTINGS_KEY, serializeEntries(updated)))
             }
@@ -113,9 +121,10 @@ class ToolHistoryManager(
     }
 
     fun deleteEntry(id: String) {
+        hasMutated = true
         val updated = _entries.value.filterNot { it.id == id }
         _entries.value = updated
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             runCatching {
                 settingsDao.setSetting(SettingEntity(SETTINGS_KEY, serializeEntries(updated)))
             }
@@ -123,6 +132,7 @@ class ToolHistoryManager(
     }
 
     suspend fun clearAll() {
+        hasMutated = true
         _entries.value = emptyList()
         runCatching { settingsDao.deleteSetting(SETTINGS_KEY) }
     }

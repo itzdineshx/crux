@@ -5,6 +5,7 @@ import com.openfield.app.data.local.dao.SettingsDao
 import com.openfield.app.data.local.entity.SettingEntity
 import com.openfield.app.feature.ai.mode.ImageAnalysisSections
 import com.openfield.app.feature.ai.mode.VisionAnalysisMode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +37,8 @@ data class ImageAnalysisHistoryEntry(
 class ImageAnalysisHistoryManager(
     private val settingsDao: SettingsDao,
     private val historyDir: File,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     companion object {
         const val SETTINGS_KEY = "image_analysis_history"
@@ -154,10 +156,15 @@ class ImageAnalysisHistoryManager(
     private val _entries = MutableStateFlow<List<ImageAnalysisHistoryEntry>>(emptyList())
     val entries: StateFlow<List<ImageAnalysisHistoryEntry>> = _entries.asStateFlow()
 
+    @Volatile
+    private var hasMutated = false
+
     init {
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             val raw = runCatching { settingsDao.getSetting(SETTINGS_KEY) }.getOrNull()
-            _entries.value = parseEntries(raw)
+            if (!hasMutated) {
+                _entries.value = parseEntries(raw)
+            }
         }
     }
 
@@ -182,6 +189,7 @@ class ImageAnalysisHistoryManager(
     }
 
     fun saveOrUpdate(entry: ImageAnalysisHistoryEntry) {
+        hasMutated = true
         val current = _entries.value.toMutableList()
         current.removeAll { it.id == entry.id }
         current.add(0, entry)
@@ -197,7 +205,7 @@ class ImageAnalysisHistoryManager(
         }
 
         _entries.value = pruned
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             runCatching {
                 settingsDao.setSetting(SettingEntity(SETTINGS_KEY, serializeEntries(pruned)))
             }
@@ -205,11 +213,12 @@ class ImageAnalysisHistoryManager(
     }
 
     fun deleteEntry(id: String) {
+        hasMutated = true
         val target = _entries.value.find { it.id == id }
         target?.savedImagePath?.let { path -> runCatching { File(path).delete() } }
         val updated = _entries.value.filterNot { it.id == id }
         _entries.value = updated
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             runCatching {
                 settingsDao.setSetting(SettingEntity(SETTINGS_KEY, serializeEntries(updated)))
             }
@@ -217,6 +226,7 @@ class ImageAnalysisHistoryManager(
     }
 
     suspend fun clearAll() {
+        hasMutated = true
         _entries.value.forEach { entry ->
             entry.savedImagePath?.let { path -> runCatching { File(path).delete() } }
         }

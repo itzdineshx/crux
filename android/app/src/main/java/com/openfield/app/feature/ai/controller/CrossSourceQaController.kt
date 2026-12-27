@@ -23,8 +23,14 @@ import java.util.UUID
 class CrossSourceQaController(
     private val crossSourceRetriever: CrossSourceRetriever,
     private val orchestrator: AiOrchestrator,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val historyManager: com.openfield.app.feature.document.QaThreadHistoryManager? = null
 ) {
+    @Volatile
+    private var activeThreadId: String? = null
+
+    val historyEntries: StateFlow<List<com.openfield.app.feature.document.QaThreadEntry>>
+        get() = historyManager?.entries ?: MutableStateFlow(emptyList())
 
     private val _selectedSources = MutableStateFlow<List<KnowledgeSource>>(emptyList())
     val selectedSources: StateFlow<List<KnowledgeSource>> = _selectedSources.asStateFlow()
@@ -57,6 +63,7 @@ class CrossSourceQaController(
         evidenceByMessageId.clear()
         _selectedSources.value = sources
         _activeCollection.value = collection
+        activeThreadId = null
         _messages.value = emptyList()
         _currentEvidence.value = emptyList()
     }
@@ -146,8 +153,44 @@ class CrossSourceQaController(
                 }
             } finally {
                 _isGenerating.value = false
+                persistCurrentThread()
             }
         }
+    }
+
+    private fun persistCurrentThread() {
+        val manager = historyManager ?: return
+        val completed = _messages.value.filter { it.isComplete && it.text.isNotBlank() }
+        if (completed.isEmpty()) return
+        val threadId = activeThreadId ?: UUID.randomUUID().toString().also { activeThreadId = it }
+        val scopeLabel = _activeCollection.value?.name ?: "Sources (${_selectedSources.value.size})"
+        val title = completed.firstOrNull { it.isUser }?.text?.take(60)?.ifBlank { null } ?: scopeLabel
+        manager.saveOrUpdate(
+            com.openfield.app.feature.document.QaThreadEntry(
+                id = threadId,
+                title = title,
+                scopeLabel = scopeLabel,
+                scopeIds = _selectedSources.value.map { it.id },
+                messages = completed,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    fun restoreThread(entry: com.openfield.app.feature.document.QaThreadEntry) {
+        stopGeneration()
+        activeThreadId = entry.id
+        _messages.value = entry.messages
+    }
+
+    fun deleteHistoryEntry(id: String) {
+        historyManager?.deleteEntry(id)
+        if (activeThreadId == id) activeThreadId = null
+    }
+
+    suspend fun clearHistory() {
+        historyManager?.clearAll()
+        activeThreadId = null
     }
 
     fun stopGeneration() {

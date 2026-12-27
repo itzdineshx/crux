@@ -47,13 +47,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.openfield.app.data.local.entity.SettingEntity
+import com.openfield.app.data.repository.OpenFieldRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -150,6 +158,38 @@ private fun ExpressionCalculatorView() {
     var resultText by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val calculationHistory = remember { mutableStateListOf<Pair<String, String>>() }
+    val scope = rememberCoroutineScope()
+    val settingsDao = remember { OpenFieldRepository.getInstance().database.settingsDao() }
+
+    LaunchedEffect(Unit) {
+        val raw = runCatching { settingsDao.getSetting("calc_expression_history") }.getOrNull()
+        if (!raw.isNullOrBlank()) {
+            runCatching {
+                val arr = JSONArray(raw)
+                calculationHistory.clear()
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    calculationHistory.add(obj.getString("expr") to obj.getString("result"))
+                }
+            }
+        }
+    }
+
+    fun persistHistory() {
+        val snapshot = calculationHistory.toList()
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val arr = JSONArray()
+                snapshot.forEach { (e, r) ->
+                    arr.put(JSONObject().apply {
+                        put("expr", e)
+                        put("result", r)
+                    })
+                }
+                settingsDao.setSetting(SettingEntity("calc_expression_history", arr.toString()))
+            }
+        }
+    }
 
     fun calculate() {
         if (exprInput.isBlank()) return
@@ -159,7 +199,8 @@ private fun ExpressionCalculatorView() {
                 errorMessage = null
                 if (calculationHistory.none { it.first == exprInput }) {
                     calculationHistory.add(0, exprInput to res.formatted)
-                    if (calculationHistory.size > 8) calculationHistory.removeAt(calculationHistory.lastIndex)
+                    if (calculationHistory.size > 20) calculationHistory.removeAt(calculationHistory.lastIndex)
+                    persistHistory()
                 }
             }
             is MathResult.Error -> {
@@ -208,6 +249,21 @@ private fun ExpressionCalculatorView() {
                         color = OpenFieldSecondaryText,
                         fontWeight = FontWeight.SemiBold
                     )
+                )
+                Text(
+                    "Clear",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = OpenFieldError,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    modifier = Modifier
+                        .clickable {
+                            calculationHistory.clear()
+                            scope.launch(Dispatchers.IO) {
+                                runCatching { settingsDao.deleteSetting("calc_expression_history") }
+                            }
+                        }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                 )
                 calculationHistory.forEach { item ->
                     Surface(

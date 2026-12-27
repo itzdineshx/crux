@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
@@ -238,6 +239,45 @@ fun ProblemSolverScreen(
                                 imageVector = if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = if (isSpeaking) "Stop voice" else "Read step aloud",
                                 tint = if (isSpeaking) OpenFieldPrimaryBlue else OpenFieldNavyText
+                            )
+                        }
+                    }
+                    if (activeAssessment != null) {
+                        IconButton(onClick = {
+                            val md = buildString {
+                                appendLine("# Troubleshooting: ${problem.ifBlank { activeAssessment.category }}")
+                                appendLine()
+                                if (history.isNotEmpty()) {
+                                    appendLine("## Steps Taken")
+                                    history.forEachIndexed { idx, h ->
+                                        appendLine("${idx + 1}. **${h.question}** → ${h.selectedOptionText}")
+                                    }
+                                    appendLine()
+                                }
+                                appendLine("## Current Finding (Step ${activeAssessment.currentStepNumber})")
+                                appendLine(activeAssessment.question)
+                                activeAssessment.likelyCause?.let {
+                                    appendLine()
+                                    appendLine("**Likely cause:** $it")
+                                }
+                                activeAssessment.recommendedSolution?.let {
+                                    appendLine()
+                                    appendLine("**Recommended action:** $it")
+                                }
+                                appendLine()
+                                appendLine("---")
+                                appendLine("_Exported offline from CRUX_")
+                            }
+                            val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, md)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(shareIntent, "Share Report"))
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Share diagnostic report",
+                                tint = OpenFieldNavyText
                             )
                         }
                     }

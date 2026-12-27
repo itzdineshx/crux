@@ -57,7 +57,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +73,11 @@ import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChatMessageBubble
 import com.openfield.app.core.components.DocumentCard
+import com.openfield.app.core.components.HistoryActionButton
+import com.openfield.app.core.components.HistoryBottomSheet
+import com.openfield.app.core.components.HistorySheetItem
 import com.openfield.app.core.components.InlineErrorCard
+import com.openfield.app.core.components.formatRelativeTime
 import com.openfield.app.core.components.PrimaryButton
 import com.openfield.app.core.components.ScreenTopBar
 import com.openfield.app.core.components.SuggestionChips
@@ -125,6 +131,9 @@ fun DocumentQAScreen(
 
     var inputQuestion by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
+    var showHistorySheet by remember { mutableStateOf(false) }
+    val historyEntries by controller.historyEntries.collectAsState()
+    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
     val voice = rememberVoiceInput { recognized ->
@@ -162,6 +171,11 @@ fun DocumentQAScreen(
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    HistoryActionButton(
+                        count = historyEntries.size,
+                        onClick = { showHistorySheet = true },
+                        contentDescription = "Document Q&A history"
+                    )
                     Box {
                         IconButton(onClick = { showMenu = true }) {
                             Icon(imageVector = Icons.Default.MoreVert, contentDescription = "Document options", tint = OpenFieldNavyText)
@@ -405,6 +419,32 @@ fun DocumentQAScreen(
                 )
             }
         }
+    }
+
+    if (showHistorySheet) {
+        HistoryBottomSheet(
+            title = "Document Q&A History",
+            items = historyEntries.map { entry ->
+                HistorySheetItem(
+                    id = entry.id,
+                    title = entry.title,
+                    subtitle = "${entry.messages.size} messages",
+                    badge = entry.scopeLabel,
+                    timestampLabel = formatRelativeTime(entry.updatedAt)
+                )
+            },
+            emptyMessage = "No document Q&A threads yet.",
+            onSelect = { item ->
+                historyEntries.find { it.id == item.id }?.let { controller.restoreThread(it) }
+            },
+            onDelete = { item ->
+                controller.deleteHistoryEntry(item.id)
+            },
+            onClearAll = {
+                scope.launch { controller.clearHistory() }
+            },
+            onDismiss = { showHistorySheet = false }
+        )
     }
 }
 

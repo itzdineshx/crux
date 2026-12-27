@@ -60,8 +60,12 @@ import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChatMessageBubble
 import com.openfield.app.core.components.EmptyState
+import com.openfield.app.core.components.HistoryActionButton
+import com.openfield.app.core.components.HistoryBottomSheet
+import com.openfield.app.core.components.HistorySheetItem
 import com.openfield.app.core.components.ScreenTopBar
 import com.openfield.app.core.components.SuggestionChips
+import com.openfield.app.core.components.formatRelativeTime
 import com.openfield.app.core.model.KnowledgeSourceType
 import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBorder
@@ -104,6 +108,8 @@ fun CrossSourceQaScreen(
     val scope = rememberCoroutineScope()
 
     var inputQuestion by remember { mutableStateOf("") }
+    var showHistorySheet by remember { mutableStateOf(false) }
+    val historyEntries by controller.historyEntries.collectAsState()
     val listState = rememberLazyListState()
 
     val voice = rememberVoiceInput { recognized ->
@@ -129,6 +135,11 @@ fun CrossSourceQaScreen(
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    HistoryActionButton(
+                        count = historyEntries.size,
+                        onClick = { showHistorySheet = true },
+                        contentDescription = "Cross-source Q&A history"
+                    )
                     if (currentEvidence.isNotEmpty()) {
                         IconButton(onClick = { controller.toggleEvidenceExplorer(true) }) {
                             BadgedBox(
@@ -408,6 +419,32 @@ fun CrossSourceQaScreen(
                     else -> {}
                 }
             }
+        )
+    }
+
+    if (showHistorySheet) {
+        HistoryBottomSheet(
+            title = "Cross-Source History",
+            items = historyEntries.map { entry ->
+                HistorySheetItem(
+                    id = entry.id,
+                    title = entry.title,
+                    subtitle = "${entry.messages.size} messages",
+                    badge = entry.scopeLabel,
+                    timestampLabel = formatRelativeTime(entry.updatedAt)
+                )
+            },
+            emptyMessage = "No cross-source Q&A threads yet.",
+            onSelect = { item ->
+                historyEntries.find { it.id == item.id }?.let { controller.restoreThread(it) }
+            },
+            onDelete = { item ->
+                controller.deleteHistoryEntry(item.id)
+            },
+            onClearAll = {
+                scope.launch { controller.clearHistory() }
+            },
+            onDismiss = { showHistorySheet = false }
         )
     }
 }

@@ -157,4 +157,28 @@ class ModelRepository(
         refreshState()
         return success
     }
+
+    /**
+     * Re-verifies the installed model artifact against its pinned SHA-256 checksum
+     * on a background thread without modifying or deleting any user data.
+     */
+    fun verifyInstalledModel(onComplete: (Result<Boolean>) -> Unit) {
+        val currentState = _installationState.value
+        if (currentState !is ModelInstallationState.Installed) {
+            onComplete(Result.failure(IllegalStateException("No model is currently installed.")))
+            return
+        }
+        val expectedHash = currentState.activeModel.sha256
+        if (expectedHash.isNullOrBlank()) {
+            onComplete(Result.failure(IllegalStateException("No checksum is configured for this model.")))
+            return
+        }
+        val file = currentState.activeFile
+        scope.launch {
+            val result = runCatching {
+                storageManager.verifySha256(file, expectedHash)
+            }
+            onComplete(result)
+        }
+    }
 }

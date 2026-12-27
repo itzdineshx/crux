@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -194,6 +195,38 @@ fun LearnScreen(
                                 imageVector = if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = if (isSpeaking) "Stop voice" else "Read lesson aloud",
                                 tint = if (isSpeaking) OpenFieldPrimaryBlue else OpenFieldNavyText
+                            )
+                        }
+                    }
+                    if (active != null) {
+                        IconButton(onClick = {
+                            val md = buildString {
+                                appendLine("# ${active.lesson.title.ifBlank { active.lesson.topic }}")
+                                appendLine()
+                                appendLine("_Level: ${active.lesson.level.displayName}_")
+                                appendLine()
+                                if (active.lesson.overview.isNotBlank()) {
+                                    appendLine(active.lesson.overview.trim())
+                                    appendLine()
+                                }
+                                active.lesson.sections.forEach { s ->
+                                    appendLine("## ${s.heading}")
+                                    appendLine(s.content.trim())
+                                    appendLine()
+                                }
+                                appendLine("---")
+                                appendLine("_Exported offline from CRUX_")
+                            }
+                            val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, md)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(shareIntent, "Share Lesson"))
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Share lesson as Markdown",
+                                tint = OpenFieldNavyText
                             )
                         }
                     }

@@ -137,13 +137,24 @@ class OpenFieldRepository(
         settingsDao = database.settingsDao(),
         scope = scope
     )
+    val documentQaHistoryManager = com.openfield.app.feature.document.QaThreadHistoryManager(
+        settingsDao = database.settingsDao(),
+        settingsKey = com.openfield.app.feature.document.QaThreadHistoryManager.DOC_QA_KEY,
+        scope = scope
+    )
+    val crossSourceQaHistoryManager = com.openfield.app.feature.document.QaThreadHistoryManager(
+        settingsDao = database.settingsDao(),
+        settingsKey = com.openfield.app.feature.document.QaThreadHistoryManager.CROSS_SOURCE_QA_KEY,
+        scope = scope
+    )
     val documentQaController = DocumentQaController(
         database.documentDao(),
         documentRetriever,
         pdfExtractor,
         documentChunker,
         orchestrator,
-        scope
+        scope,
+        documentQaHistoryManager
     )
     val troubleshootingController = TroubleshootingController(orchestrator, database.modeSessionDao(), scope)
     val learningController = LearningController(orchestrator, database.modeSessionDao(), scope)
@@ -171,7 +182,8 @@ class OpenFieldRepository(
     val crossSourceQaController = com.openfield.app.feature.ai.controller.CrossSourceQaController(
         crossSourceRetriever,
         orchestrator,
-        scope
+        scope,
+        crossSourceQaHistoryManager
     )
     val localMemoryManager = com.openfield.app.feature.ai.memory.LocalMemoryManager(
         database.settingsDao(),
@@ -1030,6 +1042,8 @@ class OpenFieldRepository(
         imageAnalysisController.reset()
         imageAnalysisHistoryManager.clearAll()
         toolHistoryManager.clearAll()
+        documentQaHistoryManager.clearAll()
+        crossSourceQaHistoryManager.clearAll()
         troubleshootingController.reset()
         learningController.reset()
         writingController.clearAll()
@@ -1051,6 +1065,7 @@ class OpenFieldRepository(
                 database.savedAnswerDao().clearAllSavedAnswers()
                 database.settingsDao().deleteSetting(com.openfield.app.feature.ai.context.LocalMemoryExtractor.KEY_MEMORIES)
                 database.settingsDao().deleteSetting(com.openfield.app.feature.ai.memory.LocalMemoryManager.SETTINGS_KEY)
+                database.settingsDao().deleteSetting("calc_expression_history")
             }
         }
         clearUserCustomMemory()
