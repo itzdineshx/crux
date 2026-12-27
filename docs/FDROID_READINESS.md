@@ -1,57 +1,75 @@
 # F-Droid submission readiness
 
-Status: **blocked pending a free-software OCR implementation that preserves
-Crux's OCR capability**. Do not submit the current APK or claim F-Droid
-acceptance before this is resolved and the source build is verified.
+Status: **FOSS OCR migration, Gradle wrapper verification, dependency audit, and unsigned release configuration completed.** Final F-Droid inclusion still requires `fdroidserver` (`fdroid lint` / `fdroid build`) verification, real device screenshots, and physical ARM64 device verification of Tesseract OCR and the resulting APK. Do **not** claim F-Droid acceptance or publication until F-Droid's own review and build succeed.
 
 ## Confirmed inputs
 
 - Public source repository: https://github.com/itzdineshx/crux
+- F-Droid RFP: https://gitlab.com/fdroid/rfp/-/work_items/5142
 - Android application ID: `com.openfield.app`
-- Latest inspected release: `v1.1.2`, versionCode `14`
-- Android root: `android/`; Gradle task: `:app:assembleRelease`
-- Project owner confirmed Apache 2.0 for the Crux source; see LICENSE and NOTICE.
-- Gemma 4 E2B model and LiteRT-LM are available under Apache 2.0
-  according to their upstream projects. Verify the exact model artifact.
-- Fastlane English descriptions and a changelog live under
-  `fastlane/metadata/android/en-US/`.
+- Current F-Droid target version: `v1.2.1`, `versionCode` `16` *(replaces `v1.1.2` / `v1.2.0`, which still shipped Google ML Kit)*
+- Android root: `android/`; Gradle module: `android/app`
+- Unsigned F-Droid release build command (from `android/`):
+  `./gradlew :app:assembleRelease -PfdroidUnsignedBuild=true`
+- License for Crux source: Apache-2.0 (`LICENSE` and `NOTICE`).
+- Proposed F-Droid metadata YAML: [`docs/fdroid/com.openfield.app.yml`](fdroid/com.openfield.app.yml).
+- Fastlane English metadata: `fastlane/metadata/android/en-US/` (`icon.png`, descriptions, changelogs `14.txt`, `15.txt`). Real device screenshots under `phoneScreenshots/` are still pending.
 
-## Blocking dependency
+## Resolved blockers & findings
 
-`android/app/build.gradle.kts` includes
-`com.google.mlkit:text-recognition:16.0.1`.
-`LocalOcrEngine.kt` imports Google ML Kit and uses it for bitmap and
-scanned-PDF OCR. ML Kit's terms restrict source extraction and Google
-describes telemetry/metrics behavior. It is not an eligible free-software
-dependency for F-Droid's main repository. The product owner requested
-that OCR continue to work; removing OCR is not an acceptable solution.
+### 1. Google ML Kit OCR removed & replaced with FOSS Tesseract4Android
+- Removed `com.google.mlkit:text-recognition:16.0.1` from `android/gradle/libs.versions.toml`, `android/app/build.gradle.kts`, and `android/app/proguard-rules.pro`.
+- Added `cz.adaptech.tesseract4android:tesseract4android:4.9.0` (Apache-2.0, hosted on JitPack and strictly scoped via `includeGroup("cz.adaptech.tesseract4android")` in `android/settings.gradle.kts`).
+  - Only transitive dependency: `androidx.annotation:annotation:1.9.1`.
+  - Native libraries packaged (`arm64-v8a`): `libtesseract.so`, `libleptonica.so`, `libjpeg.so`, `libpngx.so`.
+- Replaced `LocalOcrEngine.kt` with a thread-safe `TessBaseAPI` implementation supporting:
+  - Bounded PDF page rendering (`<= 1600px`) for single- and multi-page scanned PDFs.
+  - Gallery/camera image URI OCR with EXIF orientation rotation and safe downsampling.
+  - In-memory `Bitmap` OCR with optional rotation compensation.
+- Added `OcrDataManager.kt` and an explicit **Offline OCR Data (English)** dialog in `SettingsScreen.kt`:
+  - Source: `https://github.com/tesseract-ocr/tessdata_fast` (pinned commit `87416418657359cb625c412a48b6e1d6d41c29bd`)
+  - File: `eng.traineddata` (`4,113,088` bytes, ~3.9 MB)
+  - License: `Apache-2.0`
+  - SHA-256: `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2`
+  - User must explicitly tap Download; progress, cancellation, error/retry, and Remove actions are provided. No document or image content is ever transmitted over the network.
 
-A candidate free-software OCR engine needs assessment and device testing
-before replacing the dependency or creating a separate build flavor.
-Keep existing OCR behavior on the regular release until an alternative
-meets functional requirements. Document any difference between variants
-clearly.
+### 2. Gradle wrapper integrity fixed
+- Verified official Gradle `9.7.1` checksums from `https://services.gradle.org/distributions/`:
+  - `gradle-9.7.1-bin.zip.sha256`: `acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a`
+  - `gradle-9.7.1-wrapper.jar.sha256`: `7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d`
+- The previous committed `android/gradle/wrapper/gradle-wrapper.jar` (`2db75c40...`) did not match Gradle `9.7.1` (leftover from `8.10.2`), and two stale backups (`gradle-wrapper.properties.backup`, `gradle-wrapper.properties.bak_java25`) were present.
+- Replaced `gradle-wrapper.jar` with the verified official `9.7.1` jar, added `distributionSha256Sum` to `gradle-wrapper.properties`, and removed both stale backup files.
 
-## Remaining verification
+### 3. Release runtime dependency graph audit (`releaseRuntimeClasspath`)
+Verified **0 matches** for `mlkit`, `play-services`, `firebase`, `datatransport`, `crashlytics`, `analytics`, `gms`, `adjust`, `mixpanel`, `amplitude`, and `sentry`:
+- `cz.adaptech.tesseract4android:tesseract4android:4.9.0` -> `androidx.annotation:annotation:1.9.1` (Apache-2.0)
+- `com.google.ai.edge.litertlm:litertlm-android:0.19.1` -> `com.google.code.gson:gson:2.14.0` -> `com.google.errorprone:error_prone_annotations:2.48.0` (Apache-2.0)
+- `com.tom-roush:pdfbox-android:2.0.27.0` -> `org.bouncycastle:*:1.72` (Apache-2.0 / MIT-style)
 
-1. Implement and test a free-software OCR engine with both PDF pages and
-   bitmap inputs. Audit its model files, trained data, native libraries,
-   licenses, and source availability.
-2. Audit every release dependency and bundled asset for free-software
-   licensing, including transitives from LiteRT-LM.
-3. Verify the model download requires explicit user initiation and disclose
-   that it downloads a large model outside F-Droid.
-4. Verify the explicit unsigned release path in CI and F-Droid's environment:
-   from `android/`, run `./gradlew :app:assembleRelease -PfdroidUnsignedBuild=true`.
-   This flag omits release signing; default
-   release builds still require developer signing credentials. F-Droid must
-   sign the resulting APK itself.
-5. Run `fdroid lint` and `fdroid build` against a proposed metadata YAML,
-   and check the resulting APK on an ARM64 device.
-6. Add storefront icon and real screenshots, then file a merge request
-   in `fdroid/fdroiddata` or a request in `fdroid/rfp` once eligible.
+### 4. `catalog/packs/*.zip` audit
+- Contains 9 small ZIP archives (`2 KB`–`22 KB`) generated deterministically from plain-text Markdown/JSON definitions inside `scripts/package_knowledge_packs.py`.
+- Every ZIP contains only `manifest.json`, `articles.json`, and `articles/*.md`. No executables, native binaries, or proprietary blobs exist inside them.
+- All **9/9** archives match their SHA-256 digests in `catalog/packs.json`.
+- None of the ZIP files are bundled inside the Android APK (`android/app/src/main/assets` does not exist).
+- Note: `first_aid` and `wilderness_survival` remain marked `"distribution_status": "review"` and are excluded from official GitHub Release staging.
+
+### 5. Downloadable AI models (explicit user initiation only)
+| Model | Repository (Pinned Commit) | Size | SHA-256 | Vision | Note |
+|---|---|---|---|---|---|
+| Gemma 4 E2B IT (Default) | `litert-community/gemma-4-E2B-it-litert-lm` (`2e12bfd8...`) | `2.58 GB` | `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` | Yes | Downloaded outside F-Droid during setup |
+| Gemma 4 E4B IT (Optional) | `litert-community/gemma-4-E4B-it-litert-lm` (`b36a4801...`) | `3.25 GB` | `5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d` | Yes | Optional flagship upgrade |
+| Qwen3 0.6B INT8 (Optional) | `litert-community/Qwen3-0.6B` (`8d42ab5f...`) | `585 MB` | `c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108` | No | Optional text-only lite model (Apache-2.0) |
+
+## Remaining verification before requesting fresh F-Droid review
+1. Run `fdroid lint com.openfield.app` and `fdroid build -v -l com.openfield.app` on a host with `fdroidserver` installed (not available in this Windows workstation environment).
+2. Run ARM64 physical-device verification (first launch, Settings OCR data download, image OCR with rotated camera photo, multi-page scanned PDF OCR, Document Q&A citations, and airplane-mode offline operation).
+3. Add real device screenshots to `fastlane/metadata/android/en-US/images/phoneScreenshots/`.
+4. Confirm with F-Droid reviewers whether `catalog/packs/*.zip` should remain in the repository or be moved/generated solely in the release workflow.
+5. Note on `tesseract4android` via JitPack: confirm F-Droid builders allow JitPack for `cz.adaptech.tesseract4android:4.9.0` or require building from source.
+6. Confirm exact upstream license terms for the pinned Gemma 4 `.litertlm` model weights (Gemma Terms of Use vs Apache-2.0) if F-Droid reviews optional external downloads.
 
 References:
 - https://f-droid.org/docs/Inclusion_Policy/
 - https://f-droid.org/docs/Submitting_to_F-Droid_Quick_Start_Guide/
-- https://developers.google.com/ml-kit/terms
+- https://github.com/adaptech-cz/Tesseract4Android
+- https://github.com/tesseract-ocr/tessdata_fast

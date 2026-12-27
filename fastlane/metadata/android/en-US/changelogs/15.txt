@@ -1,0 +1,4 @@
+- Replaced Google ML Kit OCR with Tesseract4Android (Apache-2.0) and optional SHA-256 verified offline English trained data (tessdata_fast, Apache-2.0).
+- Added verified Gradle 9.7.1 distributionSha256Sum and official gradle-wrapper.jar.
+- Added Gemma 4 E4B IT and Qwen3 0.6B (INT8) optional models with a ChatGPT-style in-chat model switcher.
+- Added AES-256-GCM encrypted v2 backups, real-time history across modes, inline chat routing fixes, backend/thread tuning, and diagnostics.

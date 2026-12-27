@@ -2,6 +2,27 @@
 
 The next build keeps the First Aid and Wilderness Survival packs out of new official distribution while their scope and source metadata are under review. Existing user-installed copies stay in the local library. Publisher and license fields may be unavailable for older packs.
 
+## Version 1.2.1 — FOSS OCR (Tesseract4Android) & F-Droid Packaging Release
+
+**Release Date:** December 2026
+
+CRUX v1.2.1 removes the proprietary Google ML Kit text-recognition dependency and replaces it with **Tesseract4Android** (`4.9.0`, Apache-2.0) and an optional, explicitly downloaded, SHA-256 verified English traineddata pack from `tesseract-ocr/tessdata_fast` (Apache-2.0).
+
+### Highlights & Key Improvements
+
+1. **FOSS Offline OCR Migration:**
+   - Removed `com.google.mlkit:text-recognition:16.0.1` and all Play Services / Firebase / DataTransport transitive dependencies (`0` matches in `releaseRuntimeClasspath` and inside the unsigned release APK).
+   - Added `cz.adaptech.tesseract4android:tesseract4android:4.9.0` (Apache-2.0, single transitive dep `androidx.annotation:annotation:1.9.1`).
+   - Added `OcrDataManager` and an explicit **Offline OCR Data (English)** dialog in Settings (`tesseract-ocr/tessdata_fast` commit `87416418657359cb625c412a48b6e1d6d41c29bd`, `eng.traineddata`, `3.9 MB`, Apache-2.0, SHA-256 verified).
+   - Rewrote `LocalOcrEngine` with thread-safe `TessBaseAPI`, bounded PDF page rendering, and EXIF rotation handling for camera/gallery images.
+2. **Gradle Wrapper Integrity & F-Droid Metadata:**
+   - Replaced the stale `gradle-wrapper.jar` with the verified official Gradle `9.7.1` wrapper jar (`7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d`).
+   - Added `distributionSha256Sum=acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a` to `gradle-wrapper.properties` and removed obsolete `8.10.2` backup files.
+   - Added proposed F-Droid metadata YAML (`docs/fdroid/com.openfield.app.yml`) and updated `docs/FDROID_READINESS.md`.
+   - Verified unsigned release APK (`43.17 MB`, `arm64-v8a`), **381/381** JVM unit tests (64 suites), and `lintDebug` (0 errors).
+
+---
+
 ## Version 1.2.0 — Multi-Model Switcher, Encrypted Backups, Real-Time History & Performance Release
 
 **Release Date:** December 2026

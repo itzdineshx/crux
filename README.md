@@ -2,14 +2,12 @@
 
 <img src="docs/logo.png" alt="CRUX Official Logo" width="240" />
 
-# 🌌 CRUX
-
 ### **Offline-First Android AI Companion**
 *Private, on-device AI assistance for everyday questions, learning, document Q&A, image understanding, voice dialogue, writing, and guided problem solving — powered by Gemma 4 E2B IT and Google LiteRT-LM.*
 
 ---
 
-[![Latest Release](https://img.shields.io/badge/Release-v1.2.0-1E88E5?style=for-the-badge&logo=android&logoColor=white)](https://github.com/itzdineshx/crux/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Release-v1.2.1-1E88E5?style=for-the-badge&logo=android&logoColor=white)](https://github.com/itzdineshx/crux/releases/latest)
 [![Unit Tests](https://img.shields.io/badge/Tests-352%20Unit%20%2B%209%20API%20Passing-2E7D32?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/itzdineshx/crux/actions)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=for-the-badge)](LICENSE)
 [![ABI](https://img.shields.io/badge/ABI-arm64--v8a-546E7A?style=for-the-badge)](docs/SUPPORTED_DEVICES.md)
@@ -242,7 +240,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 
 ### Option 1: Install Pre-Built APK (Ready to Use)
 1. Download the latest official release APK from **[GitHub Releases](https://github.com/itzdineshx/crux/releases/latest)**:
-   - **Production APK:** `app-release.apk` (`v1.2.0`, `arm64-v8a`, R8 Minified)
+   - **Production APK:** `app-release.apk` (`v1.2.1`, `arm64-v8a`, R8 Minified)
    - **Size:** `~48.36 MB (50,711,744 bytes)`
    - **SHA-256 Checksum:** Verify against `checksums.txt` attached to the corresponding [GitHub Release](https://github.com/itzdineshx/crux/releases/latest) (`Get-FileHash app-release.apk -Algorithm SHA256` on Windows or `sha256sum app-release.apk` on Linux/macOS).
 2. Open the APK on your Android device (ensure "Install from unknown sources" is enabled).
@@ -298,7 +296,7 @@ This generates `.zip` bundles in `catalog/packs/` and updates `catalog/packs.jso
 
 ## 📚 Documentation
 
-- **[Release Notes](docs/RELEASE_NOTES.md)** — Changelog for v1.2.0 and earlier releases
+- **[Release Notes](docs/RELEASE_NOTES.md)** — Changelog for v1.2.1 and earlier releases
 - **[Supported Devices](docs/SUPPORTED_DEVICES.md)** — Minimum hardware, RAM, and Android version requirements
 - **[Privacy Policy](docs/PRIVACY.md)** — Local-by-default data handling and zero-telemetry commitments
 - **[Database Schema](docs/DATABASE.md)** — Room v9 tables, FTS4 indexing, and migration paths
