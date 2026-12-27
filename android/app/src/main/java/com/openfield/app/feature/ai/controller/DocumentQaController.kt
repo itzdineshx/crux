@@ -84,6 +84,26 @@ class DocumentQaController(
     private val _indexingState = MutableStateFlow(DocumentIndexingState())
     val indexingState: StateFlow<DocumentIndexingState> = _indexingState.asStateFlow()
 
+    private val evidenceByMessageId = java.util.concurrent.ConcurrentHashMap<String, List<com.openfield.app.core.model.KnowledgeEvidence>>()
+    private val _displayedEvidence = MutableStateFlow<List<com.openfield.app.core.model.KnowledgeEvidence>>(emptyList())
+    val displayedEvidence: StateFlow<List<com.openfield.app.core.model.KnowledgeEvidence>> = _displayedEvidence.asStateFlow()
+
+    private val _showEvidenceExplorer = MutableStateFlow(false)
+    val showEvidenceExplorer: StateFlow<Boolean> = _showEvidenceExplorer.asStateFlow()
+
+    fun openEvidenceForMessage(messageId: String): Boolean {
+        val evidence = evidenceByMessageId[messageId].orEmpty()
+        if (evidence.isEmpty()) return false
+        _displayedEvidence.value = evidence
+        _showEvidenceExplorer.value = true
+        return true
+    }
+
+    fun closeEvidenceExplorer() {
+        _showEvidenceExplorer.value = false
+        _displayedEvidence.value = emptyList()
+    }
+
     private var activeIndexingJob: Job? = null
     private var activeQueryJob: Job? = null
 
@@ -315,6 +335,7 @@ class DocumentQaController(
                             text = it.text
                         )
                     }
+                    evidenceByMessageId[assistantMsgId] = evidence
 
                     var accumulated = ""
                     orchestrator.streamCrossSourceQa(PromptBuilder.buildCrossSourceQaPrompt(question, evidence, doc.name)).collect { token ->
@@ -348,6 +369,7 @@ class DocumentQaController(
                             text = it.text
                         )
                     }
+                    evidenceByMessageId[assistantMsgId] = evidence
 
                     var accumulated = ""
                     orchestrator.streamCrossSourceQa(PromptBuilder.buildCrossSourceQaPrompt(question, evidence, "${targetDocIds.size} selected documents")).collect { token ->
@@ -580,6 +602,8 @@ class DocumentQaController(
 
     fun clearMessages() {
         activeThreadId = null
+        evidenceByMessageId.clear()
+        closeEvidenceExplorer()
         _messages.value = emptyList()
     }
 }

@@ -115,8 +115,14 @@ class WritingController(
         _documentTitle.value = newTitle
     }
 
+    private val undoStack = ArrayDeque<String>()
+    private val maxUndoSteps = 10
+
     private val _previousContent = MutableStateFlow<String?>(null)
     val previousContent: StateFlow<String?> = _previousContent.asStateFlow()
+
+    private val _undoDepth = MutableStateFlow(0)
+    val undoDepth: StateFlow<Int> = _undoDepth.asStateFlow()
 
     val usesSourceText: Boolean
         get() = _selectedIntent.value in SOURCE_INTENTS
@@ -159,7 +165,12 @@ class WritingController(
         val runId = ++generationRun
         _isGenerating.value = true
         _errorMessage.value = null
-        if (original.isNotBlank()) _previousContent.value = original
+        if (original.isNotBlank() && undoStack.lastOrNull() != original) {
+            if (undoStack.size >= maxUndoSteps) undoStack.removeFirst()
+            undoStack.addLast(original)
+            _previousContent.value = original
+            _undoDepth.value = undoStack.size
+        }
         if (clearFirst) _documentContent.value = ""
 
         activeJob = scope.launch(Dispatchers.IO) {
@@ -198,9 +209,10 @@ class WritingController(
     }
 
     fun undoLastChange() {
-        val previous = _previousContent.value ?: return
-        _previousContent.value = _documentContent.value.takeIf { it.isNotBlank() }
+        val previous = undoStack.removeLastOrNull() ?: return
         _documentContent.value = previous
+        _previousContent.value = undoStack.lastOrNull()
+        _undoDepth.value = undoStack.size
     }
 
     fun saveDraft() {
@@ -286,7 +298,9 @@ class WritingController(
         _promptInput.value = ""
         _sourceText.value = ""
         _documentContent.value = ""
+        undoStack.clear()
         _previousContent.value = null
+        _undoDepth.value = 0
         _errorMessage.value = null
         _documentTitle.value = _selectedIntent.value.defaultTitle
         currentDraftId = UUID.randomUUID().toString()

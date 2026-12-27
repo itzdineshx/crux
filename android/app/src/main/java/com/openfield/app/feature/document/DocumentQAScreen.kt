@@ -121,6 +121,8 @@ fun DocumentQAScreen(
     val indexingState by controller.indexingState.collectAsState()
     val isQuerying by controller.isQuerying.collectAsState()
     val savedAnswers by repository.savedAnswers.collectAsState()
+    val displayedEvidence by controller.displayedEvidence.collectAsState()
+    val showEvidenceExplorer by controller.showEvidenceExplorer.collectAsState()
 
     val speechManager = remember { SpeechSynthesisManager(context) }
     val isSpeaking by speechManager.isSpeaking.collectAsState()
@@ -392,7 +394,12 @@ fun DocumentQAScreen(
                     onEditClick = if (msg.isUser) { { inputQuestion = msg.text } } else null,
                     onEditPrompt = if (msg.isUser) { { edited -> ask(edited) } } else null,
                     pendingLabel = "Searching your document…",
-                    onSourceClick = { activeDoc?.let { onNavigateToDocumentDetail(it.id) } },
+                    onSourceClick = {
+                        val opened = controller.openEvidenceForMessage(msg.id)
+                        if (!opened) {
+                            activeDoc?.let { onNavigateToDocumentDetail(it.id) }
+                        }
+                    },
                     onSpeakClick = if (!msg.isUser && msg.text.isNotBlank()) {
                         {
                             if (isSpeaking && currentUtteranceId == msg.id) speechManager.stop()
@@ -431,6 +438,18 @@ fun DocumentQAScreen(
                 )
             }
         }
+    }
+
+    if (showEvidenceExplorer && displayedEvidence.isNotEmpty()) {
+        EvidenceExplorerSheet(
+            evidenceList = displayedEvidence,
+            onDismiss = { controller.closeEvidenceExplorer() },
+            onNavigateToSource = { sourceType, sourceId, _ ->
+                if (sourceType == com.openfield.app.core.model.KnowledgeSourceType.DOCUMENT) {
+                    onNavigateToDocumentDetail(sourceId)
+                }
+            }
+        )
     }
 
     if (showHistorySheet) {
