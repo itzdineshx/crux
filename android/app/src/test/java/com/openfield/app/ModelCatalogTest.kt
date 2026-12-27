@@ -2,6 +2,7 @@ package com.openfield.app
 
 import com.openfield.app.feature.ai.model.ModelCatalog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,41 +10,40 @@ import org.junit.Test
 class ModelCatalogTest {
 
     @Test
-    fun catalog_containsOnlyGemma4E2B() {
-        assertEquals(1, ModelCatalog.ALL_MODELS.size)
-        val model = ModelCatalog.ALL_MODELS.first()
-        assertEquals("gemma-4-e2b-it", model.id)
-        assertEquals("Gemma 4 E2B IT", model.displayName)
+    fun catalog_containsRecommendedFlagshipAndLiteModels() {
+        assertEquals(3, ModelCatalog.ALL_MODELS.size)
+        assertEquals("gemma-4-e2b-it", ModelCatalog.GEMMA_4_E2B.id)
+        assertEquals("gemma-4-e4b-it", ModelCatalog.GEMMA_4_E4B.id)
+        assertEquals("qwen3-0.6b", ModelCatalog.QWEN_3_0_6B.id)
+        assertTrue(ModelCatalog.GEMMA_4_E2B.isRecommended)
+        assertFalse(ModelCatalog.GEMMA_4_E4B.isRecommended)
+        assertFalse(ModelCatalog.QWEN_3_0_6B.isRecommended)
     }
 
     @Test
-    fun modelArtifact_hasCorrectExtensionAndSize() {
-        val model = ModelCatalog.GEMMA_4_E2B
-        assertTrue(model.fileName.endsWith(".litertlm"))
-        assertEquals("gemma-4-E2B-it.litertlm", model.fileName)
-        assertEquals(2_588_147_712L, model.sizeBytes)
-        assertTrue(model.sha256?.matches(Regex("[a-f0-9]{64}")) == true)
+    fun allModels_haveValidLitertlmArtifactHashesAndPinnedUrls() {
+        for (model in ModelCatalog.ALL_MODELS) {
+            assertTrue("${model.id} must end with .litertlm", model.fileName.endsWith(".litertlm"))
+            assertTrue("${model.id} must have positive size", model.sizeBytes > 0L)
+            assertTrue("${model.id} must have 64-char hex sha256", model.sha256?.matches(Regex("[a-f0-9]{64}")) == true)
+            assertTrue("${model.id} must point to litert-community HF", model.downloadUrl.contains("huggingface.co/litert-community"))
+            assertTrue("${model.id} must be pinned to 40-char commit SHA", Regex("/resolve/[a-f0-9]{40}/").containsMatchIn(model.downloadUrl))
+        }
     }
 
     @Test
-    fun modelRepository_pointsToOfficialCommunityRepo() {
-        val model = ModelCatalog.GEMMA_4_E2B
-        assertEquals("litert-community/gemma-4-E2B-it-litert-lm", model.repository)
-        assertTrue(model.downloadUrl.contains("huggingface.co/litert-community"))
-        assertTrue(model.downloadUrl.endsWith("gemma-4-E2B-it.litertlm"))
-        assertTrue(Regex("/resolve/[a-f0-9]{40}/").containsMatchIn(model.downloadUrl))
+    fun modelCapabilities_reflectMultimodalVsTextOnly() {
+        assertTrue(ModelCatalog.GEMMA_4_E2B.supportsVision)
+        assertTrue(ModelCatalog.GEMMA_4_E4B.supportsVision)
+        assertFalse(ModelCatalog.QWEN_3_0_6B.supportsVision)
+        assertEquals(4096, ModelCatalog.GEMMA_4_E2B.contextLength)
     }
 
     @Test
-    fun modelCapabilities_supportVisionAndContext() {
-        val model = ModelCatalog.GEMMA_4_E2B
-        assertTrue(model.supportsVision)
-        assertEquals(4096, model.contextLength)
-    }
-
-    @Test
-    fun findByFileName_matchesValidGemmaArtifact() {
+    fun findByFileName_matchesAllCatalogArtifacts() {
         assertNotNull(ModelCatalog.findByFileName("gemma-4-E2B-it.litertlm"))
         assertNotNull(ModelCatalog.findByFileName("GEMMA-4-E2B-it.litertlm"))
+        assertNotNull(ModelCatalog.findByFileName("gemma-4-E4B-it.litertlm"))
+        assertNotNull(ModelCatalog.findByFileName("Qwen3-0.6B.litertlm"))
     }
 }

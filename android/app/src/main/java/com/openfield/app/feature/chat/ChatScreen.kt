@@ -131,6 +131,10 @@ fun ChatScreen(
     var inputMessage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
     var showMenu by remember { mutableStateOf(false) }
+    var showModelSwitcher by remember { mutableStateOf(false) }
+    val modelState by repository.modelRepository.installationState.collectAsState()
+    val activeModelShortName = (modelState as? com.openfield.app.feature.ai.model.ModelInstallationState.Installed)
+        ?.activeModel?.shortName ?: "Models"
     var showClearDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -211,6 +215,28 @@ fun ChatScreen(
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    Surface(
+                        onClick = { showModelSwitcher = true },
+                        shape = RoundedCornerShape(16.dp),
+                        color = OpenFieldSecondaryBackground,
+                        border = BorderStroke(1.dp, OpenFieldCardBorder)
+                    ) {
+                        Text(
+                            text = activeModelShortName,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = OpenFieldNavyText,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            ),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
+                    if (showModelSwitcher) {
+                        com.openfield.app.feature.ai.model.ModelSwitcherSheet(
+                            modelRepository = repository.modelRepository,
+                            onDismiss = { showModelSwitcher = false }
+                        )
+                    }
                     IconButton(onClick = {
                         repository.chatController.stopGeneration()
                         onNavigateBack()

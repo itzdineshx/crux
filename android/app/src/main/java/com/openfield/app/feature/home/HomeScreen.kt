@@ -245,7 +245,7 @@ fun HomeScreen(
         is ModelInstallationState.Verifying -> "Verifying…"
         is ModelInstallationState.Installed -> when (engineState) {
             is com.openfield.app.feature.ai.engine.AiEngineState.Loading -> "Loading…"
-            else -> "Gemma 4 E2B"
+            else -> s.activeModel.shortName
         }
         else -> "Setup Model"
     }
@@ -271,10 +271,10 @@ fun HomeScreen(
                 }
 
                 // Center: Sleek Live Model & Engine Selector Pill (ChatGPT Style)
+                var showModelSwitcher by remember { mutableStateOf(false) }
                 Surface(
                     onClick = {
-                        if (modelState !is ModelInstallationState.Installed) onNavigateToModelSetup()
-                        else showModelDialog = true
+                        showModelSwitcher = true
                     },
                     shape = RoundedCornerShape(20.dp),
                     color = OpenFieldSecondaryBackground,
@@ -307,6 +307,16 @@ fun HomeScreen(
                             modifier = Modifier.size(16.dp)
                         )
                     }
+                }
+                if (showModelSwitcher) {
+                    com.openfield.app.feature.ai.model.ModelSwitcherSheet(
+                        modelRepository = repository.modelRepository,
+                        onDismiss = { showModelSwitcher = false },
+                        onOpenFullManagement = {
+                            if (modelState !is ModelInstallationState.Installed) onNavigateToModelSetup()
+                            else showModelDialog = true
+                        }
+                    )
                 }
 
                 // Right: Voice Call, New Chat [✏️] & Overflow [⋮]

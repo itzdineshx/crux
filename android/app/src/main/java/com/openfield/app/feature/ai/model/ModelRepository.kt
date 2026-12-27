@@ -22,6 +22,7 @@ class ModelRepository(
     private val _installationState = MutableStateFlow<ModelInstallationState>(ModelInstallationState.Checking)
     val installationState: StateFlow<ModelInstallationState> = _installationState.asStateFlow()
 
+    private val prefs = context.getSharedPreferences("openfield_prefs", Context.MODE_PRIVATE)
     private var activeModelInfo: ModelInfo? = null
     private var activeDownloadJob: Job? = null
 
@@ -47,7 +48,10 @@ class ModelRepository(
             )
             activeModelInfo = null
         } else {
-            val (selected, file) = installedModels.first()
+            val savedId = prefs.getString(KEY_ACTIVE_MODEL_ID, null)
+            val (selected, file) = installedModels.find { it.first.id == savedId }
+                ?: installedModels.find { it.first.isRecommended }
+                ?: installedModels.first()
             activeModelInfo = selected
             _installationState.value = ModelInstallationState.Installed(
                 activeModel = selected,
@@ -56,6 +60,11 @@ class ModelRepository(
             )
         }
     }
+
+    fun isModelInstalled(model: ModelInfo): Boolean =
+        storageManager.getModelFile(model.fileName).let { it.exists() && it.isFile }
+
+    fun getAvailableDiskSpaceBytes(): Long = storageManager.getAvailableDiskSpaceBytes()
 
     fun getActiveModelFile(): File? {
         val state = _installationState.value
@@ -145,8 +154,13 @@ class ModelRepository(
         val file = storageManager.getModelFile(model.fileName)
         if (file.exists()) {
             activeModelInfo = model
+            prefs.edit().putString(KEY_ACTIVE_MODEL_ID, model.id).apply()
             refreshState()
         }
+    }
+
+    companion object {
+        private const val KEY_ACTIVE_MODEL_ID = "active_model_id"
     }
 
     fun deleteModel(model: ModelInfo = ModelCatalog.GEMMA_4_E2B): Boolean {

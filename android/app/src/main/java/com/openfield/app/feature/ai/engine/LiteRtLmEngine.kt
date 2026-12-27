@@ -103,12 +103,14 @@ class LiteRtLmEngine : LocalAiEngine {
                     AiBackend.CPU, AiBackend.AUTO -> "CPU (${optimalCpuThreads}T)"
                 }
 
+                val modelInfo = com.openfield.app.feature.ai.model.ModelCatalog.findByFileName(modelFile.name)
+                val supportsVision = modelInfo?.supportsVision ?: true
                 val engineConfig = EngineConfig(
                     modelPath = modelFile.absolutePath,
                     backend = targetBackend,
-                    visionBackend = visionBackend,
-                    maxNumTokens = 4096,
-                    maxNumImages = 1
+                    visionBackend = if (supportsVision) visionBackend else null,
+                    maxNumTokens = modelInfo?.contextLength ?: 4096,
+                    maxNumImages = if (supportsVision) 1 else 0
                 )
 
                 Log.i(
@@ -135,11 +137,11 @@ class LiteRtLmEngine : LocalAiEngine {
                 activeEngine = candidate
 
                 val caps = AiCapabilities(
-                    modelId = "gemma-4-e2b-it",
-                    modelName = "Gemma 4 E2B IT",
-                    supportsVision = true,
+                    modelId = modelInfo?.id ?: "gemma-4-e2b-it",
+                    modelName = modelInfo?.displayName ?: modelFile.nameWithoutExtension,
+                    supportsVision = supportsVision,
                     supportsStreaming = true,
-                    maxContextLength = 4096,
+                    maxContextLength = modelInfo?.contextLength ?: 4096,
                     activeBackend = backendLabel
                 )
                 currentCapabilities = caps

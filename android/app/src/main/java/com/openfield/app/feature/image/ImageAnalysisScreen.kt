@@ -136,6 +136,9 @@ fun ImageAnalysisScreen(
     val followUps by controller.followUpMessages.collectAsState()
     val currentVisionMode by controller.visionMode.collectAsState()
     val historyEntries by controller.historyEntries.collectAsState()
+    val modelState by repository.modelRepository.installationState.collectAsState()
+    val activeModelSupportsVision = (modelState as? com.openfield.app.feature.ai.model.ModelInstallationState.Installed)
+        ?.activeModel?.supportsVision ?: true
 
     var question by remember { mutableStateOf("") }
     var followUpInput by remember { mutableStateOf("") }
@@ -273,6 +276,14 @@ fun ImageAnalysisScreen(
                     onRetry = {
                         if (selectedUri != null) controller.analyzeImage(question) else pickImage()
                     }
+                )
+            }
+
+            if (!activeModelSupportsVision) {
+                InlineErrorCard(
+                    title = "Active model is text-only",
+                    message = "Your current model (${(modelState as? com.openfield.app.feature.ai.model.ModelInstallationState.Installed)?.activeModel?.displayName ?: "Lite"}) does not support image analysis. Switch to **Gemma 4 E2B IT** or **Gemma 4 E4B IT** from the Home model switcher to analyze photos.",
+                    onRetry = null
                 )
             }
 
