@@ -128,8 +128,8 @@ dependencies {
     // PDFBox Android for real document text extraction
     implementation(libs.pdfbox.android)
 
-    // ML Kit On-Device Text Recognition (bundled model, 100% offline, zero cloud calls)
-    implementation(libs.mlkit.text.recognition)
+    // Tesseract4Android (Apache-2.0) for 100% FOSS offline OCR; traineddata downloaded explicitly by user
+    implementation(libs.tesseract4android)
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")

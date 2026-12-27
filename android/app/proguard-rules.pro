@@ -27,9 +27,11 @@
 -keep class com.tom_roush.pdfbox.** { *; }
 -dontwarn com.tom_roush.pdfbox.**
 
-# ML Kit Text Recognition
--keep class com.google.mlkit.** { *; }
--dontwarn com.google.mlkit.**
+# Tesseract4Android & Leptonica (FOSS OCR)
+-keep class com.googlecode.tesseract.** { *; }
+-keep class com.googlecode.leptonica.** { *; }
+-dontwarn com.googlecode.tesseract.**
+-dontwarn com.googlecode.leptonica.**
 
 # Kotlin Coroutines and Reflection metadata
 -keepclassmembers class kotlinx.coroutines.** {

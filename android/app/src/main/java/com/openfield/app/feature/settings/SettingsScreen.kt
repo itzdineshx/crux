@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Storage
@@ -66,6 +67,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -498,6 +500,94 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+                        }
+                    )
+                }
+                SettingsDivider()
+                val ocrDataManager = remember(context) {
+                    com.openfield.app.feature.document.ocr.OcrDataManager(context)
+                }
+                val ocrDataState by ocrDataManager.state.collectAsState()
+                var showOcrDialog by remember { mutableStateOf(false) }
+                val ocrStatusLabel = when (val s = ocrDataState) {
+                    is com.openfield.app.feature.document.ocr.OcrDataState.Installed -> "Installed"
+                    is com.openfield.app.feature.document.ocr.OcrDataState.Downloading -> "${s.progressPercent}%"
+                    is com.openfield.app.feature.document.ocr.OcrDataState.Error -> "Error"
+                    com.openfield.app.feature.document.ocr.OcrDataState.NotInstalled -> "Not installed"
+                }
+                SettingsValueRow(
+                    icon = Icons.Default.Description,
+                    title = "Offline OCR Data (English)",
+                    value = ocrStatusLabel,
+                    onClick = { showOcrDialog = true }
+                )
+
+                if (showOcrDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showOcrDialog = false },
+                        title = { Text("Offline OCR Data (Tesseract)") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "Enables offline OCR for scanned PDFs and image text extraction using Tesseract4Android and tesseract-ocr/tessdata_fast (eng.traineddata).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OpenFieldSecondaryText
+                                )
+                                Text(
+                                    "License: ${com.openfield.app.feature.document.ocr.OcrDataManager.LICENSE_SPDX} · Size: ${com.openfield.app.feature.document.ocr.OcrDataManager.FORMATTED_SIZE} · Verified by SHA-256.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OpenFieldNavyText
+                                )
+                                Text(
+                                    "No documents or images are ever sent over the network.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OpenFieldSecondaryText
+                                )
+                                when (val s = ocrDataState) {
+                                    is com.openfield.app.feature.document.ocr.OcrDataState.Downloading -> {
+                                        LinearProgressIndicator(
+                                            progress = { s.progressPercent / 100f },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Text("Downloading… ${s.progressPercent}%", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    is com.openfield.app.feature.document.ocr.OcrDataState.Error -> {
+                                        Text(s.message, style = MaterialTheme.typography.bodySmall, color = OpenFieldError)
+                                    }
+                                    is com.openfield.app.feature.document.ocr.OcrDataState.Installed -> {
+                                        Text("Ready for offline OCR on this device.", style = MaterialTheme.typography.bodySmall, color = OpenFieldSuccess)
+                                    }
+                                    com.openfield.app.feature.document.ocr.OcrDataState.NotInstalled -> Unit
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            when (ocrDataState) {
+                                is com.openfield.app.feature.document.ocr.OcrDataState.Downloading -> {
+                                    TextButton(onClick = { ocrDataManager.cancelDownload() }) { Text("Cancel") }
+                                }
+                                is com.openfield.app.feature.document.ocr.OcrDataState.Installed -> {
+                                    TextButton(onClick = {
+                                        ocrDataManager.deleteData()
+                                        Toast.makeText(context, "Offline OCR data removed", Toast.LENGTH_SHORT).show()
+                                    }) { Text("Remove", color = OpenFieldError) }
+                                }
+                                else -> {
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            val result = ocrDataManager.downloadEnglishData()
+                                            result.onSuccess {
+                                                Toast.makeText(context, "Offline OCR data installed", Toast.LENGTH_SHORT).show()
+                                            }.onFailure { err ->
+                                                Toast.makeText(context, "OCR download failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }) { Text("Download (${com.openfield.app.feature.document.ocr.OcrDataManager.FORMATTED_SIZE})") }
+                                }
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showOcrDialog = false }) { Text("Close") }
                         }
                     )
                 }
