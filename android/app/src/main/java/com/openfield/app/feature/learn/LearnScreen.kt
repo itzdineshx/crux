@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -142,6 +143,7 @@ fun LearnScreen(
     var topicInput by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var followUpPrompt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var showHistorySheet by remember { mutableStateOf(false) }
+    var showFlashcardsDialog by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     val voice = rememberVoiceInput { recognized ->
@@ -195,6 +197,15 @@ fun LearnScreen(
                                 imageVector = if (isSpeaking) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = if (isSpeaking) "Stop voice" else "Read lesson aloud",
                                 tint = if (isSpeaking) OpenFieldPrimaryBlue else OpenFieldNavyText
+                            )
+                        }
+                    }
+                    if (active != null && (active.lesson.quizzes.isNotEmpty() || active.lesson.terms.isNotEmpty())) {
+                        IconButton(onClick = { showFlashcardsDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Style,
+                                contentDescription = "Review flashcards",
+                                tint = OpenFieldNavyText
                             )
                         }
                     }
@@ -318,6 +329,15 @@ fun LearnScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+
+    if (showFlashcardsDialog && active != null) {
+        val cards = remember(active.lesson) { buildFlashcardsFromLesson(active.lesson) }
+        FlashcardsDialog(
+            title = active.lesson.title.ifBlank { active.lesson.topic },
+            cards = cards,
+            onDismiss = { showFlashcardsDialog = false }
+        )
     }
 
     if (showHistorySheet) {

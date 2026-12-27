@@ -256,6 +256,11 @@ class OpenFieldRepository(
             subtasksJson = subtasksJson
         )
         database.taskDao().insertTask(entity)
+        if (dueDate != null) {
+            runCatching {
+                com.openfield.app.feature.tasks.TaskReminderScheduler.scheduleReminder(context, taskId, title, dueDate)
+            }
+        }
         return taskId
     }
 
@@ -284,9 +289,17 @@ class OpenFieldRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        if (newStatus == "COMPLETED") {
+            runCatching {
+                com.openfield.app.feature.tasks.TaskReminderScheduler.cancelReminder(context, taskId)
+            }
+        }
     }
 
     suspend fun deleteTask(taskId: String) {
+        runCatching {
+            com.openfield.app.feature.tasks.TaskReminderScheduler.cancelReminder(context, taskId)
+        }
         database.taskDao().deleteTask(taskId)
     }
 

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
@@ -257,6 +258,7 @@ fun ImageAnalysisScreen(
                 isBusy = isAnalyzing,
                 onPick = pickImage,
                 onTakePhoto = takePhoto,
+                onRotate = { controller.rotateImage90(context) },
                 onRemove = {
                     controller.reset()
                     question = ""
@@ -606,6 +608,7 @@ private fun ImagePreview(
     isBusy: Boolean,
     onPick: () -> Unit,
     onTakePhoto: () -> Unit,
+    onRotate: () -> Unit,
     onRemove: () -> Unit
 ) {
     Box(
@@ -710,6 +713,7 @@ private fun ImagePreview(
                         .padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    OverlayButton(Icons.Default.RotateRight, "Rotate 90 degrees", onRotate)
                     OverlayButton(Icons.Default.PhotoCamera, "Take photo", onTakePhoto)
                     OverlayButton(Icons.Default.SwapHoriz, "Choose photo", onPick)
                     OverlayButton(Icons.Default.Close, "Remove photo", onRemove)

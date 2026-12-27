@@ -371,6 +371,34 @@ class ImageAnalysisController(
         activeJob?.cancel()
     }
 
+    fun rotateImage90(context: Context) {
+        if (_isAnalyzing.value || _isAnswering.value) return
+        val appContext = context.applicationContext
+        prepJob?.cancel()
+        prepJob = scope.launch(Dispatchers.IO) {
+            try {
+                val srcPath = localImagePath ?: return@launch
+                val srcFile = File(srcPath)
+                if (!srcFile.exists()) return@launch
+                val bitmap = BitmapFactory.decodeFile(srcFile.absolutePath) ?: return@launch
+                val matrix = Matrix().apply { postRotate(90f) }
+                val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                if (rotated != bitmap) bitmap.recycle()
+                val outFile = File(appContext.cacheDir, "vision_rot_${System.currentTimeMillis()}.jpg")
+                FileOutputStream(outFile).use { out ->
+                    rotated.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                }
+                rotated.recycle()
+                localImagePath = outFile.absolutePath
+                _selectedImageUri.value = Uri.fromFile(outFile)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errorMessage.value = "Couldn't rotate image: ${e.message}"
+            }
+        }
+    }
+
     fun reset() {
         stopAnalysis()
         analysisRun++

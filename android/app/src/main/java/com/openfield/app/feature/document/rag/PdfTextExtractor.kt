@@ -94,12 +94,20 @@ class PdfTextExtractor(private val context: Context) {
             }
 
             val mimeType = context.contentResolver.getType(uri) ?: ""
-            val isPdf = fileName.endsWith(".pdf", ignoreCase = true) || mimeType.contains("pdf", ignoreCase = true)
+            val lowerName = fileName.lowercase(Locale.ROOT)
+            val isPdf = lowerName.endsWith(".pdf") || mimeType.contains("pdf", ignoreCase = true)
+            val isDocx = lowerName.endsWith(".docx") || mimeType.contains("wordprocessingml", ignoreCase = true)
+            val isHtml = lowerName.endsWith(".html") || lowerName.endsWith(".htm") || mimeType.contains("html", ignoreCase = true)
+            val isCsv = lowerName.endsWith(".csv") || mimeType.contains("csv", ignoreCase = true)
+            val isTsv = lowerName.endsWith(".tsv") || mimeType.contains("tab-separated", ignoreCase = true)
 
-            val extractionResult = if (isPdf) {
-                extractPdf(uri, fileName, formattedSize, sizeBytes, onProgress)
-            } else {
-                extractPlainText(uri, fileName, formattedSize, sizeBytes)
+            val extractionResult = when {
+                isPdf -> extractPdf(uri, fileName, formattedSize, sizeBytes, onProgress)
+                isDocx -> extractDocx(uri, fileName, formattedSize, sizeBytes)
+                isHtml -> extractFormattedText(uri, fileName, formattedSize, sizeBytes) { DocumentFormatExtractor.extractHtmlText(it) }
+                isCsv -> extractFormattedText(uri, fileName, formattedSize, sizeBytes) { DocumentFormatExtractor.extractCsvText(it, ',') }
+                isTsv -> extractFormattedText(uri, fileName, formattedSize, sizeBytes) { DocumentFormatExtractor.extractCsvText(it, '\t') }
+                else -> extractPlainText(uri, fileName, formattedSize, sizeBytes)
             }
             val elapsed = System.currentTimeMillis() - startTime
             PerformanceTracker.recordDocumentExtraction(elapsed)
@@ -200,6 +208,53 @@ class PdfTextExtractor(private val context: Context) {
                     )
                 )
             }
+        }
+    }
+
+    private fun extractDocx(
+        uri: Uri,
+        fileName: String,
+        formattedSize: String,
+        sizeBytes: Long
+    ): Result<DocumentExtractionResult> {
+        val inputStream = context.contentResolver.openInputStream(uri)
+            ?: return Result.failure(IllegalStateException("Unable to open stream for $uri"))
+        return inputStream.use { stream ->
+            val text = DocumentFormatExtractor.extractDocxText(stream)
+            val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
+            if (text.isBlank() || words == 0) {
+                return Result.failure(IllegalArgumentException("DOCX document contains no readable text."))
+            }
+            Result.success(
+                DocumentExtractionResult(
+                    fileName = fileName,
+                    formattedSize = formattedSize,
+                    sizeBytes = sizeBytes,
+                    pageCount = 1,
+                    pages = listOf(ExtractedPage(pageNumber = 1, text = text)),
+                    isScanned = false,
+                    totalWordCount = words
+                )
+            )
+        }
+    }
+
+    private fun extractFormattedText(
+        uri: Uri,
+        fileName: String,
+        formattedSize: String,
+        sizeBytes: Long,
+        transform: (String) -> String
+    ): Result<DocumentExtractionResult> {
+        val base = extractPlainText(uri, fileName, formattedSize, sizeBytes)
+        return base.mapCatching { res ->
+            val transformed = transform(res.pages.joinToString("\n\n") { it.text }).trim()
+            val words = transformed.split(Regex("\\s+")).count { it.isNotBlank() }
+            require(transformed.isNotBlank() && words > 0) { "Document contains no readable text." }
+            res.copy(
+                pages = listOf(ExtractedPage(pageNumber = 1, text = transformed)),
+                totalWordCount = words
+            )
         }
     }
 

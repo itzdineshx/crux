@@ -145,7 +145,19 @@ fun DocumentQAScreen(
     ) { uri: Uri? ->
         if (uri != null) controller.importPdf(context, uri)
     }
-    val openPicker = { documentPickerLauncher.launch(arrayOf("application/pdf", "text/plain")) }
+    val openPicker = {
+        documentPickerLauncher.launch(
+            arrayOf(
+                "application/pdf",
+                "text/plain",
+                "text/markdown",
+                "text/csv",
+                "text/tab-separated-values",
+                "text/html",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            )
+        )
+    }
 
     fun ask(question: String) {
         if (question.isBlank() || isQuerying) return
