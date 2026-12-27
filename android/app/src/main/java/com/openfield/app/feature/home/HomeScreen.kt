@@ -369,7 +369,19 @@ fun HomeScreen(
                                 text = { Text("Regenerate response", color = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
                                 onClick = {
                                     showMenu = false
-                                    activeSessionId?.let { repository.chatController.regenerateLastResponse(it) }
+                                    activeSessionId?.let { sId ->
+                                        val s = repository.settings.value
+                                        val mem = listOf(s.userCustomMemory, repository.localMemoryManager.buildContextForPrompt())
+                                            .filter { it.isNotBlank() }.joinToString("\n").ifBlank { null }
+                                        repository.chatController.regenerateLastResponse(
+                                            sessionId = sId,
+                                            language = s.language,
+                                            responseLength = s.preferredResponseLength,
+                                            explanationLevel = s.preferredExplanationLevel,
+                                            measurementUnits = s.preferredMeasurementUnits,
+                                            customMemory = mem
+                                        )
+                                    }
                                 },
                                 leadingIcon = { Icon(Icons.Default.Autorenew, contentDescription = null, tint = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
                                 enabled = messages.any { it.isUser } && !isGenerating

@@ -6,6 +6,7 @@ import com.openfield.app.data.local.dao.ChatDao
 import com.openfield.app.data.local.dao.SettingsDao
 import com.openfield.app.data.local.entity.ChatMessageEntity
 import com.openfield.app.feature.ai.mode.AiOrchestrator
+import com.openfield.app.feature.ai.mode.ChatModeRouter
 import com.openfield.app.feature.ai.mode.LearningLevel
 import com.openfield.app.feature.ai.mode.ModeConfigRegistry
 import com.openfield.app.feature.ai.mode.OpenFieldMode
@@ -290,18 +291,21 @@ class ChatController(
             try {
                 if (!orchestrator.awaitReady()) {
                     status = "MODEL_UNAVAILABLE"
+                    accumulated.append("The on-device AI model isn't loaded yet. Open **AI Model Management** from the Home banner or Settings to download/load the model, then try again.")
                     return@launch
                 }
+                val level = when {
+                    explanationLevel?.contains("adv", true) == true -> LearningLevel.ADVANCED
+                    explanationLevel?.contains("inter", true) == true -> LearningLevel.INTERMEDIATE
+                    else -> LearningLevel.BEGINNER
+                }
+                val baseAskConfig = ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig
                 val flow: Flow<String> = when {
                     !imageUri.isNullOrBlank() -> {
                         orchestrator.streamImageAnalysis(
                             imagePath = imageUri,
                             userQuestion = userPrompt.ifBlank { "Describe and analyze this image in detail." }
                         )
-                    }
-                    resolvedMode.equals("IMAGE", ignoreCase = true) -> {
-                        val prompt = "You are an expert visual diagnosis assistant. The user is asking about visual diagnosis, image details, or camera observations:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.ANALYZE_IMAGE).defaultGenConfig)
                     }
                     !knowledgeScopeId.isNullOrBlank() && crossSourceRetriever != null -> {
                         val evidence = crossSourceRetriever.retrieveEvidence(userPrompt, listOf(knowledgeScopeId), maxTotalChunks = 5)
@@ -322,36 +326,30 @@ class ChatController(
                             )
                         } else {
                             status = "NO_EVIDENCE"
+                            val scopeName = knowledgeScopeTitle ?: "the selected source"
+                            accumulated.append("I couldn't find matching passages in **$scopeName** for that question. Try rephrasing with different keywords, or remove the source filter to ask generally.")
                             return@launch
                         }
                     }
-                    resolvedMode.equals("EXPLAIN", ignoreCase = true) || resolvedMode.equals("LEARN", ignoreCase = true) -> {
-                        val level = when {
-                            explanationLevel?.contains("adv", true) == true -> LearningLevel.ADVANCED
-                            explanationLevel?.contains("inter", true) == true -> LearningLevel.INTERMEDIATE
-                            else -> LearningLevel.BEGINNER
-                        }
+                    (resolvedMode.equals("EXPLAIN", ignoreCase = true) || resolvedMode.equals("LEARN", ignoreCase = true)) &&
+                        !ChatModeRouter.isLessonFollowUp(userPrompt, history.isNotEmpty()) -> {
                         orchestrator.streamLessonGeneration(userPrompt, level)
                     }
-                    resolvedMode.equals("WRITE", ignoreCase = true) -> {
-                        val prompt = "You are a professional writing assistant in Create & Write studio. Produce a clear, polished, well-structured draft for the following request. Include an engaging title and clear sections:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.CREATE_WRITE).defaultGenConfig)
-                    }
-                    resolvedMode.equals("SUMMARIZE", ignoreCase = true) -> {
-                        val prompt = "Provide a structured executive summary and key takeaways of the following content:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig)
-                    }
-                    resolvedMode.equals("TRANSLATE", ignoreCase = true) -> {
-                        val targetLang = language ?: "Spanish"
-                        val prompt = "Translate the following text accurately into $targetLang. Output only the clear translation without chat filler:\n\n$userPrompt"
-                        orchestrator.aiEngine.generateStream(prompt, ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig)
+                    resolvedMode in setOf("IMAGE", "EXPLAIN", "LEARN", "WRITE", "SUMMARIZE", "TRANSLATE", "SOLVE", "TROUBLESHOOT") -> {
+                        val prompt = ChatModeRouter.buildModePrompt(
+                            mode = resolvedMode,
+                            userPrompt = userPrompt,
+                            history = history,
+                            language = language,
+                            responseLength = responseLength,
+                            explanationLevel = explanationLevel,
+                            measurementUnits = measurementUnits,
+                            customMemory = customMemory
+                        )
+                        val genConfig = ChatModeRouter.buildChatModeConfig(resolvedMode, responseLength, level, baseAskConfig)
+                        orchestrator.aiEngine.generateStream(prompt, genConfig)
                     }
                     else -> {
-                        val level = when {
-                            explanationLevel?.contains("adv", true) == true -> LearningLevel.ADVANCED
-                            explanationLevel?.contains("inter", true) == true -> LearningLevel.INTERMEDIATE
-                            else -> LearningLevel.BEGINNER
-                        }
                         val prompt = com.openfield.app.feature.ai.context.ConversationContextPipeline.buildContextAwarePrompt(
                             userPrompt = userPrompt,
                             mode = resolvedMode,
@@ -361,21 +359,7 @@ class ChatController(
                             language = language,
                             customMemory = customMemory
                         )
-                        val baseGenConfig = when {
-                            resolvedMode.equals("SOLVE", ignoreCase = true) || resolvedMode.equals("TROUBLESHOOT", ignoreCase = true) ->
-                                ModeConfigRegistry.get(OpenFieldMode.SOLVE_PROBLEM).defaultGenConfig
-                            resolvedMode.equals("EXPLAIN", ignoreCase = true) || resolvedMode.equals("LEARN", ignoreCase = true) ->
-                                ModeConfigRegistry.get(OpenFieldMode.LEARN_EXPLAIN).defaultGenConfig
-                            else ->
-                                ModeConfigRegistry.get(OpenFieldMode.ASK_AI).defaultGenConfig
-                        }
-                        val dynamicMaxTokens = when {
-                            responseLength?.contains("concise", ignoreCase = true) == true -> 450
-                            level == LearningLevel.ADVANCED || responseLength?.contains("detail", ignoreCase = true) == true -> 2048
-                            level == LearningLevel.INTERMEDIATE -> 1200
-                            else -> baseGenConfig.maxTokens
-                        }
-                        val genConfig = baseGenConfig.copy(maxTokens = dynamicMaxTokens)
+                        val genConfig = ChatModeRouter.buildChatModeConfig(resolvedMode, responseLength, level, baseAskConfig)
                         orchestrator.aiEngine.generateStream(prompt, genConfig)
                     }
                 }
@@ -481,6 +465,7 @@ class ChatController(
                     explanationLevel = explanationLevel,
                     measurementUnits = measurementUnits,
                     customMemory = customMemory,
+                    imageUri = userMsg.imageUri,
                     mode = mode,
                     targetAssistantMsgId = assistantMsg.id
                 )
@@ -494,22 +479,39 @@ class ChatController(
                     explanationLevel = explanationLevel,
                     measurementUnits = measurementUnits,
                     customMemory = customMemory,
+                    imageUri = userMsg.imageUri,
                     mode = mode
                 )
             }
         }
     }
 
-    fun regenerateLastResponse(sessionId: String) {
+    fun regenerateLastResponse(
+        sessionId: String,
+        language: String? = null,
+        responseLength: String? = null,
+        explanationLevel: String? = null,
+        measurementUnits: String? = null,
+        customMemory: String? = null,
+        knowledgeScopeId: String? = null,
+        knowledgeScopeTitle: String? = null
+    ) {
         scope.launch(Dispatchers.IO) {
             val messages = chatDao.getMessages(sessionId)
             val lastUserMsg = messages.lastOrNull { it.isUser } ?: return@launch
             val previous = messages.lastOrNull { !it.isUser && it.timestamp > lastUserMsg.timestamp }
             startGeneration(
-                sessionId,
-                lastUserMsg.text,
+                sessionId = sessionId,
+                userPrompt = lastUserMsg.text,
                 insertUserMessage = false,
+                language = language,
+                responseLength = responseLength,
+                explanationLevel = explanationLevel,
+                measurementUnits = measurementUnits,
+                customMemory = customMemory,
                 imageUri = lastUserMsg.imageUri,
+                knowledgeScopeId = knowledgeScopeId,
+                knowledgeScopeTitle = knowledgeScopeTitle,
                 mode = previous?.stepsJson?.takeIf { it.startsWith("MODE:") }?.removePrefix("MODE:"),
                 retryPromptTimestamp = lastUserMsg.timestamp
             )

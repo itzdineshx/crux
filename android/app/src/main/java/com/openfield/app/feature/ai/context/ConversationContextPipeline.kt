@@ -93,9 +93,10 @@ object ConversationContextPipeline {
         val wantsSimple = lower.contains("simpler") ||
                 lower.contains("more simply") ||
                 lower.contains("in simple terms") ||
+                lower.contains("explain simply") ||
                 lower.contains("like i'm 5") ||
                 lower.contains("for beginner") ||
-                lower.contains("simple")
+                lower.contains("eli5")
         if (wantsSimple) constraints.add("WANTS_SIMPLE")
 
         val wantsBrief = lower.contains("briefly") ||
@@ -107,7 +108,7 @@ object ConversationContextPipeline {
         // 3. Classify intent strictly prioritizing explicit instructions
         val intent = when {
             // Explicit code request
-            isCodeOnly || (lower.contains("binary search code") || lower.startsWith("write code") || lower.contains("implementation code")) ->
+            isCodeOnly || lower.startsWith("write code") || lower.contains("implementation code") ->
                 UserIntent.CODE_ONLY
 
             // Diagnostic & Troubleshooting
@@ -117,14 +118,12 @@ object ConversationContextPipeline {
             lower.contains("how do i fix") ||
             lower.contains("how to fix") ||
             lower.contains("troubleshoot") ||
-            lower.contains("drains very quickly") ||
-            lower.contains("draining fast") ||
             lower.contains("won't start") ||
             lower.contains("wont start") ||
-            lower.contains("clicking sound") ||
+            lower.contains("won't turn on") ||
+            lower.contains("not working") ||
             lower.contains("still broken") ||
             lower.contains("next diagnostic step") ||
-            lower.contains("fixed / worked") ||
             (lower.contains("battery") && (lower.contains("drain") || lower.contains("issue") || lower.contains("problem"))) ->
                 UserIntent.DIAGNOSTIC_TROUBLESHOOT
 

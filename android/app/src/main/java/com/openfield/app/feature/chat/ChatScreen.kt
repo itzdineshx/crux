@@ -230,7 +230,17 @@ fun ChatScreen(
                                 text = { Text("Regenerate response", color = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
                                 onClick = {
                                     showMenu = false
-                                    repository.chatController.regenerateLastResponse(sessionId)
+                                    val s = repository.settings.value
+                                    val mem = listOf(s.userCustomMemory, repository.localMemoryManager.buildContextForPrompt())
+                                        .filter { it.isNotBlank() }.joinToString("\n").ifBlank { null }
+                                    repository.chatController.regenerateLastResponse(
+                                        sessionId = sessionId,
+                                        language = s.language,
+                                        responseLength = s.preferredResponseLength,
+                                        explanationLevel = s.preferredExplanationLevel,
+                                        measurementUnits = s.preferredMeasurementUnits,
+                                        customMemory = mem
+                                    )
                                 },
                                 leadingIcon = { Icon(Icons.Default.Autorenew, contentDescription = null, tint = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
                                 enabled = messages.any { it.isUser } && !isGenerating

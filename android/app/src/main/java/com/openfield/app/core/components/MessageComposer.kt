@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.openfield.app.feature.ai.IntentDetector
+import com.openfield.app.feature.ai.mode.ChatModeRouter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -650,7 +651,19 @@ fun UnifiedOmnibar(
                     }
                     if (activeMode?.equals("DOCUMENT", ignoreCase = true) == true && activeScopeId == null) {
                         Surface(
-                            onClick = { documentPickerLauncher.launch(arrayOf("application/pdf", "text/plain")) },
+                            onClick = {
+                                documentPickerLauncher.launch(
+                                    arrayOf(
+                                        "application/pdf",
+                                        "text/plain",
+                                        "text/markdown",
+                                        "text/csv",
+                                        "text/tab-separated-values",
+                                        "text/html",
+                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                    )
+                                )
+                            },
                             shape = RoundedCornerShape(16.dp),
                             color = OpenFieldSecondaryBackground,
                             border = BorderStroke(1.dp, OpenFieldCardBorder)
@@ -790,9 +803,14 @@ fun UnifiedOmnibar(
                                 focusManager.clearFocus()
                                 onSend(value, attachedImageUri, activeScopeId, activeScopeTitle, activeMode)
                                 attachedImageUri = null
-                                activeScopeId = null
-                                activeScopeTitle = null
-                                activeMode = null
+                                if (!ChatModeRouter.isStickyMode(activeMode)) {
+                                    activeMode = null
+                                    activeScopeId = null
+                                    activeScopeTitle = null
+                                } else if (!activeMode.equals("DOCUMENT", ignoreCase = true)) {
+                                    activeScopeId = null
+                                    activeScopeTitle = null
+                                }
                                 onValueChange("")
                             }
                         )
