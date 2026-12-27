@@ -742,8 +742,8 @@ private fun CreateTaskDialog(
                                     Text("Generate Plan with Gemma", fontSize = 12.sp)
                                 }
                             }
-                            if (aiPlanningError != null) {
-                                Text(aiPlanningError!!, style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldError, fontSize = 11.sp))
+                            aiPlanningError?.let { errorMsg ->
+                                Text(errorMsg, style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldError, fontSize = 11.sp))
                             }
                         }
                     }

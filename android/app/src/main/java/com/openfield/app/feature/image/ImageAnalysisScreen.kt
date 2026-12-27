@@ -187,9 +187,10 @@ fun ImageAnalysisScreen(
     val takePhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean ->
-        if (success && cameraPhotoUri != null) {
+        val photoUri = cameraPhotoUri
+        if (success && photoUri != null) {
             question = ""
-            controller.setImage(context, cameraPhotoUri!!)
+            controller.setImage(context, photoUri)
         }
     }
     val takePhoto = {

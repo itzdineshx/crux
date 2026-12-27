@@ -56,10 +56,10 @@ data class CitationValidationResult(
             for (i in 0 until arr.length()) {
                 val item = arr.getJSONObject(i)
                 val raw = item.getString("raw")
-                val title = if (item.has("title")) item.getString("title") else null
-                val page = if (item.has("page")) item.getInt("page") else null
+                val title = if (item.has("title") && !item.isNull("title")) item.getString("title") else null
+                val page = if (item.has("page") && !item.isNull("page")) item.getInt("page") else null
                 val valid = item.getBoolean("valid")
-                val reason = if (item.has("reason")) item.getString("reason") else null
+                val reason = if (item.has("reason") && !item.isNull("reason")) item.getString("reason") else null
                 list.add(Citation(raw, title, page, valid, reason, item.optString("evidenceId").ifBlank { null }))
             }
             return CitationValidationResult(list, validCount, invalidCount, hasHallucinations)

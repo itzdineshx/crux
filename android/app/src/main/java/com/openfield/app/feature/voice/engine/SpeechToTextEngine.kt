@@ -130,13 +130,14 @@ class SystemSpeechToTextEngine(
     private fun scheduleWatchdog() {
         recognizerCallbackReceived = false
         watchdogRunnable?.let { mainHandler.removeCallbacks(it) }
-        watchdogRunnable = Runnable {
+        val runnable = Runnable {
             if (!recognizerCallbackReceived && isListeningSessionActive) {
                 Log.w(tag, "Speech recognizer startup timed out")
                 retryStartup()
             }
         }
-        mainHandler.postDelayed(watchdogRunnable!!, 5000L)
+        watchdogRunnable = runnable
+        mainHandler.postDelayed(runnable, 5000L)
     }
 
     private fun retryStartup() {
@@ -205,8 +206,9 @@ class SystemSpeechToTextEngine(
 
     private fun scheduleCommit(delayMs: Long = 850L) {
         cancelCommitTimer()
-        commitRunnable = Runnable { commitAccumulatedSpeech() }
-        mainHandler.postDelayed(commitRunnable!!, delayMs)
+        val runnable = Runnable { commitAccumulatedSpeech() }
+        commitRunnable = runnable
+        mainHandler.postDelayed(runnable, delayMs)
     }
 
     private fun commitAccumulatedSpeech() {
@@ -315,8 +317,9 @@ class SystemSpeechToTextEngine(
         currentPreferOffline = startPreferOffline
         _isUsingOnlineFallback.value = !startPreferOffline
 
-        val initialLocale = if (startPreferOffline && locale.language.equals("en", ignoreCase = true) && workingEnglishTag != null) {
-            Locale.forLanguageTag(workingEnglishTag!!)
+        val cachedEnglishTag = workingEnglishTag
+        val initialLocale = if (startPreferOffline && locale.language.equals("en", ignoreCase = true) && cachedEnglishTag != null) {
+            Locale.forLanguageTag(cachedEnglishTag)
         } else {
             locale
         }
@@ -351,11 +354,12 @@ class SystemSpeechToTextEngine(
 
     private fun scheduleResultTimeout() {
         cancelWatchdog()
-        watchdogRunnable = Runnable {
+        val runnable = Runnable {
             if (accumulatedSpeech.isNotBlank()) commitAccumulatedSpeech()
             else if (isListeningSessionActive) failStartup()
         }
-        mainHandler.postDelayed(watchdogRunnable!!, 5000L)
+        watchdogRunnable = runnable
+        mainHandler.postDelayed(runnable, 5000L)
     }
 
     override fun cancelListening() = onMain { cancelSession() }

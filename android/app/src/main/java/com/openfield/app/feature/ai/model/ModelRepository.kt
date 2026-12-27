@@ -62,7 +62,7 @@ class ModelRepository(
     }
 
     fun isModelInstalled(model: ModelInfo): Boolean =
-        storageManager.getModelFile(model.fileName).let { it.exists() && it.isFile }
+        storageManager.isModelFilePresent(model.fileName, model.sizeBytes)
 
     fun getAvailableDiskSpaceBytes(): Long = storageManager.getAvailableDiskSpaceBytes()
 
@@ -151,8 +151,7 @@ class ModelRepository(
     }
 
     fun selectModel(model: ModelInfo) {
-        val file = storageManager.getModelFile(model.fileName)
-        if (file.exists()) {
+        if (storageManager.isModelFilePresent(model.fileName, model.sizeBytes)) {
             activeModelInfo = model
             prefs.edit().putString(KEY_ACTIVE_MODEL_ID, model.id).apply()
             refreshState()

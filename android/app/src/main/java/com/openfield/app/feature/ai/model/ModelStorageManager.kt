@@ -34,12 +34,15 @@ class ModelStorageManager(private val context: Context) {
 
     fun listInstalledModelFiles(): List<File> {
         return modelsDir.listFiles { file ->
-            file.isFile &&
-                file.extension.equals("litertlm", ignoreCase = true) &&
-                !file.name.endsWith(".download", ignoreCase = true) &&
-                !file.name.endsWith(".importing", ignoreCase = true) &&
-                file.name == ModelCatalog.GEMMA_4_E2B.fileName &&
-                file.length() == ModelCatalog.GEMMA_4_E2B.sizeBytes
+            if (!file.isFile ||
+                !file.extension.equals("litertlm", ignoreCase = true) ||
+                file.name.endsWith(".download", ignoreCase = true) ||
+                file.name.endsWith(".importing", ignoreCase = true)
+            ) {
+                return@listFiles false
+            }
+            val catalogModel = ModelCatalog.findByFileName(file.name) ?: return@listFiles false
+            file.length() == catalogModel.sizeBytes
         }?.toList() ?: emptyList()
     }
 
@@ -60,7 +63,6 @@ class ModelStorageManager(private val context: Context) {
         uri: Uri,
         onProgress: (bytesCopied: Long, totalBytes: Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
-        val model = ModelCatalog.GEMMA_4_E2B
         var stagedFile: File? = null
         try {
             var originalName = ""
@@ -78,17 +80,30 @@ class ModelStorageManager(private val context: Context) {
             // Strictly require .litertlm extension - do not accept .bin or rename
             if (!originalName.endsWith(".litertlm", ignoreCase = true)) {
                 return@withContext Result.failure(
-                    IllegalArgumentException("Invalid artifact: '$originalName'. Crux requires the official Gemma 4 E2B .litertlm artifact (gemma-4-E2B-it.litertlm). Arbitrary .bin or other model formats are not supported.")
+                    IllegalArgumentException(
+                        "Invalid artifact: '$originalName'. Supported files: " +
+                            ModelCatalog.ALL_MODELS.joinToString(", ") { it.fileName }
+                    )
                 )
             }
 
+            // Match against any catalog model by exact filename, falling back to exact reported size
+            val model = ModelCatalog.findByFileName(originalName)
+                ?: ModelCatalog.ALL_MODELS.find { reportedSize > 0 && it.sizeBytes == reportedSize }
+                ?: return@withContext Result.failure(
+                    IllegalArgumentException(
+                        "Unrecognized model artifact '$originalName'. Supported files: " +
+                            ModelCatalog.ALL_MODELS.joinToString(", ") { it.fileName }
+                    )
+                )
+
             require(reportedSize <= 0 || reportedSize == model.sizeBytes) {
-                "The selected model does not match the expected artifact size."
+                "The selected model does not match the expected size for ${model.displayName} (${model.formattedSize})."
             }
-            check(hasEnoughSpaceFor(model.sizeBytes)) { "Insufficient storage to import the model." }
+            check(hasEnoughSpaceFor(model.sizeBytes)) { "Insufficient storage to import ${model.displayName}." }
 
             val targetFile = getModelFile(model.fileName)
-            val tempFile = File.createTempFile("gemma-import-", ".tmp", modelsDir)
+            val tempFile = File.createTempFile("model-import-", ".tmp", modelsDir)
             stagedFile = tempFile
 
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
@@ -102,14 +117,15 @@ class ModelStorageManager(private val context: Context) {
                         require(totalCopied + bytesRead <= model.sizeBytes) { "Model file exceeds the expected size." }
                         outputStream.write(buffer, 0, bytesRead)
                         totalCopied += bytesRead
-                        onProgress(totalCopied, reportedSize)
+                        onProgress(totalCopied, if (reportedSize > 0) reportedSize else model.sizeBytes)
                     }
                     outputStream.flush()
                 }
             } ?: return@withContext Result.failure(IllegalStateException("Could not open input stream from selected URI"))
 
-            require(tempFile.length() == model.sizeBytes &&
-                verifySha256(tempFile, requireNotNull(model.sha256))) {
+            val expectedSha = model.sha256
+                ?: return@withContext Result.failure(IllegalStateException("No integrity checksum configured for ${model.displayName}."))
+            require(tempFile.length() == model.sizeBytes && verifySha256(tempFile, expectedSha)) {
                 "The selected model failed integrity verification."
             }
             coroutineContext.ensureActive()

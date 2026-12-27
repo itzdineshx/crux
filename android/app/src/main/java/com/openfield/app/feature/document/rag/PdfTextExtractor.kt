@@ -61,9 +61,10 @@ class PdfTextExtractor(private val context: Context) {
                 }
             } catch (ignored: Exception) {}
 
-            if (sizeBytes <= 0L && uri.path != null) {
+            val uriPath = uri.path
+            if (sizeBytes <= 0L && uriPath != null) {
                 try {
-                    val f = File(uri.path!!)
+                    val f = File(uriPath)
                     if (f.exists()) sizeBytes = f.length()
                 } catch (ignored: Exception) {}
             }

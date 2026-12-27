@@ -159,8 +159,9 @@ fun ProblemSolverScreen(
     val stepTakePhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean ->
-        if (success && stepCameraPhotoUri != null) {
-            controller.attachStepImage(context, stepCameraPhotoUri!!)
+        val photoUri = stepCameraPhotoUri
+        if (success && photoUri != null) {
+            controller.attachStepImage(context, photoUri)
         }
     }
     val stepPickImageLauncher = rememberLauncherForActivityResult(
