@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.WifiOff
@@ -341,6 +342,136 @@ fun SettingsScreen(
                     value = modelStatusLabel,
                     onClick = { showModelDialog = true }
                 )
+                SettingsDivider()
+                val inferencePrefs = remember { context.getSharedPreferences("openfield_prefs", Context.MODE_PRIVATE) }
+                var selectedBackend by remember {
+                    mutableStateOf(
+                        inferencePrefs.getString("inference_backend", "CPU") ?: "CPU"
+                    )
+                }
+                var selectedThreads by remember {
+                    mutableStateOf(
+                        inferencePrefs.getInt(
+                            "inference_cpu_threads",
+                            com.openfield.app.feature.ai.engine.LiteRtLmEngine.DEFAULT_CPU_THREADS
+                        )
+                    )
+                }
+                var showBackendPicker by remember { mutableStateOf(false) }
+                var showThreadsPicker by remember { mutableStateOf(false) }
+                val availableCores = remember { Runtime.getRuntime().availableProcessors().coerceIn(2, 4) }
+
+                SettingsValueRow(
+                    icon = Icons.Default.Speed,
+                    title = "Inference Backend",
+                    value = if (selectedBackend == "GPU") "GPU (Exp.)" else "CPU",
+                    onClick = { showBackendPicker = true }
+                )
+                SettingsDivider()
+                SettingsValueRow(
+                    icon = Icons.Default.Tune,
+                    title = "CPU Threads",
+                    value = "${selectedThreads.coerceIn(1, availableCores)}T",
+                    onClick = { showThreadsPicker = true }
+                )
+
+                if (showBackendPicker) {
+                    AlertDialog(
+                        onDismissRequest = { showBackendPicker = false },
+                        title = { Text("Inference Backend") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "CPU is device-verified and recommended. GPU is experimental and falls back to CPU on Java-side initialization errors. Applies on next model load.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OpenFieldSecondaryText
+                                )
+                                listOf("CPU" to "CPU (Recommended)", "GPU" to "GPU (Experimental)").forEach { (key, label) ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedBackend = key
+                                                inferencePrefs.edit().putString("inference_backend", key).apply()
+                                                val backend = if (key == "GPU") {
+                                                    com.openfield.app.feature.ai.engine.AiBackend.GPU
+                                                } else {
+                                                    com.openfield.app.feature.ai.engine.AiBackend.CPU
+                                                }
+                                                (repository.aiEngine as? com.openfield.app.feature.ai.engine.LiteRtLmEngine)
+                                                    ?.setRuntimePreferences(backend, selectedThreads)
+                                                showBackendPicker = false
+                                                Toast.makeText(
+                                                    context,
+                                                    "Backend set to $label. Reload model to apply.",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        RadioButton(selected = selectedBackend == key, onClick = null)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showBackendPicker = false }) { Text("Close") }
+                        }
+                    )
+                }
+
+                if (showThreadsPicker) {
+                    val threadOptions = (2..availableCores).toList().ifEmpty { listOf(2) }
+                    AlertDialog(
+                        onDismissRequest = { showThreadsPicker = false },
+                        title = { Text("CPU Threads") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "2 threads is optimal for most ARM64 big.LITTLE phones. Higher values may improve speed on newer multi-core chips or increase thermal throttling. Applies on next model load.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OpenFieldSecondaryText
+                                )
+                                threadOptions.forEach { threads ->
+                                    val label = if (threads == 2) "2 threads (Recommended)" else "$threads threads"
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedThreads = threads
+                                                inferencePrefs.edit().putInt("inference_cpu_threads", threads).apply()
+                                                val backend = if (selectedBackend == "GPU") {
+                                                    com.openfield.app.feature.ai.engine.AiBackend.GPU
+                                                } else {
+                                                    com.openfield.app.feature.ai.engine.AiBackend.CPU
+                                                }
+                                                (repository.aiEngine as? com.openfield.app.feature.ai.engine.LiteRtLmEngine)
+                                                    ?.setRuntimePreferences(backend, threads)
+                                                showThreadsPicker = false
+                                                Toast.makeText(
+                                                    context,
+                                                    "CPU threads set to $threads. Reload model to apply.",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        RadioButton(selected = selectedThreads == threads, onClick = null)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showThreadsPicker = false }) { Text("Close") }
+                        }
+                    )
+                }
                 if (isModelReady) {
                     SettingsDivider()
                     SettingsActionRow(
@@ -911,7 +1042,7 @@ fun SettingsScreen(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(if (metrics.lastTokensPerSec > 0.0) OpenFieldSuccess else Color(0xFF94A3B8)))
-                            Text(if (metrics.lastTokensPerSec > 0.0) "Active" else "Idle", style = MaterialTheme.typography.labelSmall.copy(color = if (metrics.lastTokensPerSec > 0.0) OpenFieldSuccess else OpenFieldSecondaryText, fontWeight = FontWeight.Bold, fontSize = 9.5.sp))
+                            Text(if (metrics.lastTokensPerSec > 0.0) metrics.activeBackend else "Idle", style = MaterialTheme.typography.labelSmall.copy(color = if (metrics.lastTokensPerSec > 0.0) OpenFieldSuccess else OpenFieldSecondaryText, fontWeight = FontWeight.Bold, fontSize = 9.5.sp))
                         }
                     }
                     Spacer(modifier = Modifier.height(7.dp))
@@ -923,6 +1054,10 @@ fun SettingsScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Speed", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 9.5.sp))
                             Text(if (metrics.lastTokensPerSec > 0.0) "${metrics.lastTokensPerSec} tok/s" else "—", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, color = OpenFieldNavyText))
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Load", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 9.5.sp))
+                            Text(if (metrics.coldInitTimeMs > 0) "${metrics.coldInitTimeMs} ms" else "—", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, color = OpenFieldNavyText))
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text("RAM", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 9.5.sp))
@@ -939,6 +1074,8 @@ fun SettingsScreen(
                                 appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
                                 appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString(", ")}")
                                 appendLine("Model State: ${modelState::class.simpleName}")
+                                appendLine("Active Backend: ${metrics.activeBackend}")
+                                appendLine("Cold Load: ${metrics.coldInitTimeMs} ms")
                                 appendLine("Last TTFT: ${metrics.lastTimeToFirstTokenMs} ms")
                                 appendLine("Last Speed: ${metrics.lastTokensPerSec} tok/s")
                                 appendLine("Process RAM: ${metrics.currentMemoryUsedMb} MB")

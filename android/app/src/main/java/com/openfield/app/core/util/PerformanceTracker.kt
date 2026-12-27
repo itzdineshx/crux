@@ -59,12 +59,13 @@ object PerformanceTracker {
     fun recordGenerationStats(totalTokens: Int, durationMs: Long) {
         updateMemory()
         val tokensPerSec = if (durationMs > 0) {
-            (totalTokens.toDouble() / (durationMs.toDouble() / 1000.0))
+            totalTokens.toDouble() / (durationMs.toDouble() / 1000.0)
         } else 0.0
+        val rounded = kotlin.math.round(tokensPerSec * 10.0) / 10.0
 
         _metrics.update {
             it.copy(
-                lastTokensPerSec = String.format(java.util.Locale.US, "%.1f", tokensPerSec).toDoubleOrNull() ?: tokensPerSec,
+                lastTokensPerSec = rounded,
                 lastGenerationDurationMs = durationMs
             )
         }

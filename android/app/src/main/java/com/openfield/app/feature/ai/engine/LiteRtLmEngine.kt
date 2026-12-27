@@ -49,6 +49,59 @@ class LiteRtLmEngine : LocalAiEngine {
     @Volatile
     private var activeConversation: Conversation? = null
 
+    // Runtime inference preferences (applied on next initialize() call)
+    @Volatile
+    private var configuredBackend: AiBackend = AiBackend.CPU
+    @Volatile
+    private var configuredCpuThreads: Int = DEFAULT_CPU_THREADS
+
+    fun setRuntimePreferences(backend: AiBackend, cpuThreads: Int) {
+        configuredBackend = if (backend == AiBackend.GPU) AiBackend.GPU else AiBackend.CPU
+        val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, MAX_CPU_THREADS)
+        configuredCpuThreads = cpuThreads.coerceIn(1, maxThreads)
+    }
+
+    fun getRuntimePreferences(): Pair<AiBackend, Int> = configuredBackend to configuredCpuThreads
+
+    /**
+     * Releases idle cached [Conversation] KV-cache buffers under Android memory pressure.
+     * Never closes the currently generating conversation.
+     */
+    fun trimMemory(clearAll: Boolean) {
+        val currentActive = activeConversation
+        synchronized(sessionConversations) {
+            if (clearAll) {
+                val iterator = sessionConversations.entries.iterator()
+                while (iterator.hasNext()) {
+                    val entry = iterator.next()
+                    if (entry.value !== currentActive) {
+                        try { entry.value.close() } catch (ignored: Exception) {}
+                        sessionConfigs.remove(entry.key)
+                        iterator.remove()
+                    }
+                }
+            } else {
+                while (sessionConversations.size > 1) {
+                    val iterator = sessionConversations.entries.iterator()
+                    val candidate = iterator.next()
+                    if (candidate.value === currentActive && iterator.hasNext()) {
+                        val second = iterator.next()
+                        try { second.value.close() } catch (ignored: Exception) {}
+                        sessionConfigs.remove(second.key)
+                        iterator.remove()
+                    } else if (candidate.value !== currentActive) {
+                        try { candidate.value.close() } catch (ignored: Exception) {}
+                        sessionConfigs.remove(candidate.key)
+                        iterator.remove()
+                    } else {
+                        break
+                    }
+                }
+            }
+        }
+        PerformanceTracker.updateMemory()
+    }
+
     override fun isReady(): Boolean = _engineState.value is AiEngineState.Ready
 
     override suspend fun initialize(
@@ -84,21 +137,27 @@ class LiteRtLmEngine : LocalAiEngine {
                 _engineState.value = AiEngineState.Loading(modelFile.absolutePath)
                 unloadInternal()
 
-                // On mobile ARM64 big.LITTLE architectures, mobile CPUs feature 2 high-performance cores
-                // (e.g. Cortex-A75/A76) and 4-6 efficiency cores (Cortex-A55). Pinning thread pool to 2 ensures
-                // all GEMM matrix ops execute exclusively on performance cores without thread-barrier stalls.
-                val optimalCpuThreads = 2
-                val targetBackend = when (preferredBackend) {
+                // On mobile ARM64 big.LITTLE architectures, mobile CPUs typically feature 2
+                // high-performance cores and 4-6 efficiency cores. Default is 2 threads to avoid
+                // thread-barrier stalls, overridable via Settings within safe core bounds.
+                val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, MAX_CPU_THREADS)
+                val optimalCpuThreads = configuredCpuThreads.coerceIn(1, maxThreads)
+                val effectiveBackend = if (preferredBackend == AiBackend.AUTO) {
+                    configuredBackend
+                } else {
+                    preferredBackend
+                }
+                val targetBackend = when (effectiveBackend) {
                     AiBackend.GPU -> Backend.GPU()
                     AiBackend.CPU, AiBackend.AUTO -> Backend.CPU(optimalCpuThreads, optimalCpuThreads)
                 }
 
-                val visionBackend = when (preferredBackend) {
+                val visionBackend = when (effectiveBackend) {
                     AiBackend.GPU -> Backend.GPU()
                     AiBackend.CPU, AiBackend.AUTO -> Backend.CPU(optimalCpuThreads, optimalCpuThreads)
                 }
 
-                var backendLabel = when (preferredBackend) {
+                var backendLabel = when (effectiveBackend) {
                     AiBackend.GPU -> "GPU"
                     AiBackend.CPU, AiBackend.AUTO -> "CPU (${optimalCpuThreads}T)"
                 }
@@ -108,6 +167,7 @@ class LiteRtLmEngine : LocalAiEngine {
                 val maxTokens = modelInfo?.contextLength ?: 4096
 
                 val initStart = System.currentTimeMillis()
+                var createdEngine: Engine? = null
                 val candidate = try {
                     val engineConfig = EngineConfig(
                         modelPath = modelFile.absolutePath,
@@ -120,9 +180,14 @@ class LiteRtLmEngine : LocalAiEngine {
                         TAG,
                         "About to construct Engine: path=${modelFile.absolutePath} size=${modelFile.length()} backend=$backendLabel"
                     )
-                    Engine(engineConfig).also { it.initialize() }
+                    Engine(engineConfig).also {
+                        createdEngine = it
+                        it.initialize()
+                    }
                 } catch (gpuError: Exception) {
-                    if (preferredBackend == AiBackend.GPU) {
+                    try { createdEngine?.close() } catch (ignored: Exception) {}
+                    createdEngine = null
+                    if (effectiveBackend == AiBackend.GPU) {
                         Log.w(TAG, "GPU backend failed (${gpuError.message}); falling back to CPU (${optimalCpuThreads}T)")
                         backendLabel = "CPU (${optimalCpuThreads}T fallback)"
                         val cpuBackend = Backend.CPU(optimalCpuThreads, optimalCpuThreads)
@@ -386,5 +451,10 @@ class LiteRtLmEngine : LocalAiEngine {
     override fun close() {
         unloadInternal()
         _engineState.value = AiEngineState.Uninitialized
+    }
+
+    companion object {
+        const val DEFAULT_CPU_THREADS = 2
+        const val MAX_CPU_THREADS = 4
     }
 }
