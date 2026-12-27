@@ -71,6 +71,10 @@ import com.openfield.app.core.components.AnswerOptionRow
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChoicePill
 import com.openfield.app.core.components.GeneratingCard
+import com.openfield.app.core.components.HistoryActionButton
+import com.openfield.app.core.components.HistoryBottomSheet
+import com.openfield.app.core.components.HistorySheetItem
+import com.openfield.app.core.components.formatRelativeTime
 import com.openfield.app.core.components.InlineErrorCard
 import com.openfield.app.core.components.InlineMarkdown
 import com.openfield.app.core.components.MarkdownContent
@@ -136,6 +140,7 @@ fun LearnScreen(
 
     var topicInput by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var followUpPrompt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var showHistorySheet by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     val voice = rememberVoiceInput { recognized ->
@@ -192,6 +197,11 @@ fun LearnScreen(
                             )
                         }
                     }
+                    HistoryActionButton(
+                        count = savedSessions.size,
+                        onClick = { showHistorySheet = true },
+                        contentDescription = "Lesson history"
+                    )
                     if (uiState !is LearningUiState.Idle) {
                         IconButton(onClick = {
                             speechManager.stop()
@@ -275,6 +285,33 @@ fun LearnScreen(
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+
+    if (showHistorySheet) {
+        HistoryBottomSheet(
+            title = "Lesson History",
+            items = savedSessions.map { session ->
+                val quizBadge = if (session.isQuizCompleted) "${session.level} · Quiz done" else session.level
+                HistorySheetItem(
+                    id = session.id,
+                    title = session.lessonTitle.ifBlank { session.topic },
+                    subtitle = session.topic,
+                    badge = quizBadge,
+                    timestampLabel = formatRelativeTime(session.updatedAt)
+                )
+            },
+            emptyMessage = "No saved lessons yet.",
+            onSelect = { item ->
+                savedSessions.find { it.id == item.id }?.let { session ->
+                    speechManager.stop()
+                    controller.resumeLesson(session)
+                }
+            },
+            onDelete = { item ->
+                controller.deleteLesson(item.id)
+            },
+            onDismiss = { showHistorySheet = false }
+        )
     }
 }
 

@@ -1,5 +1,6 @@
 package com.openfield.app.data.remote
 
+import com.openfield.app.BuildConfig
 import com.openfield.app.feature.library.KnowledgePackManifest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,14 +28,15 @@ sealed interface CatalogResult {
  * Never transmits personal prompts, documents, or private device data.
  */
 class CatalogApiClient(
-    private val candidateUrls: List<String> = listOf(
-        "https://raw.githubusercontent.com/itzdineshx/openfield-ai/master/catalog/packs.json",
-        "https://raw.githubusercontent.com/itzdineshx/openfield-ai/main/catalog/packs.json",
-        "https://raw.githubusercontent.com/openfield-ai/openfield/master/catalog/packs.json",
-        "https://raw.githubusercontent.com/openfield-ai/openfield/main/catalog/packs.json",
-        "http://127.0.0.1:8000",
-        "http://10.0.2.2:8000"
-    )
+    private val candidateUrls: List<String> = buildList {
+        add("https://github.com/itzdineshx/crux/releases/latest/download/packs.json")
+        add("https://raw.githubusercontent.com/itzdineshx/crux/master/catalog/packs.json")
+        add("https://raw.githubusercontent.com/itzdineshx/crux/main/catalog/packs.json")
+        if (BuildConfig.DEBUG) {
+            add("http://127.0.0.1:8000")
+            add("http://10.0.2.2:8000")
+        }
+    }
 ) {
     constructor(baseUrl: String) : this(listOf(baseUrl))
 
@@ -60,12 +62,16 @@ class CatalogApiClient(
                 }
 
                 val url = URL(urlString)
+                if (!BuildConfig.DEBUG) {
+                    require(url.protocol == "https") { "Catalog requests require HTTPS in release builds." }
+                }
                 connection = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 4000
                     readTimeout = 6000
                     instanceFollowRedirects = true
                     setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "CRUX-Android/${BuildConfig.VERSION_NAME}")
                 }
 
                 val responseCode = connection.responseCode
@@ -171,7 +177,7 @@ class CatalogApiClient(
                     connectTimeout = 8000
                     readTimeout = 15000
                     instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "CRUX-Android/1.1.0")
+                    setRequestProperty("User-Agent", "CRUX-Android/${BuildConfig.VERSION_NAME}")
                 }
 
                 val responseCode = connection.responseCode

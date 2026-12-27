@@ -29,6 +29,9 @@ interface TaskDao {
     @Query("SELECT * FROM task_items WHERE id = :id LIMIT 1")
     suspend fun getTaskById(id: String): TaskItemEntity?
 
+    @Query("SELECT * FROM task_items ORDER BY updatedAt DESC")
+    suspend fun getAllTasks(): List<TaskItemEntity>
+
     @Query("DELETE FROM task_items")
     suspend fun clearAll()
 }

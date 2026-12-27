@@ -3,6 +3,7 @@ package com.openfield.app.feature.ai.model
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import com.openfield.app.MainActivity
 import com.openfield.app.OpenFieldApplication
 import com.openfield.app.R
 import kotlinx.coroutines.CoroutineScope
@@ -119,7 +121,8 @@ class ModelDownloadService : Service() {
                             title = "Model ready",
                             content = "${state.activeModel.displayName} installed",
                             progressPercent = 100,
-                            indeterminate = false
+                            indeterminate = false,
+                            ongoing = false
                         )
                         stopSelfSafely()
                     }
@@ -128,7 +131,8 @@ class ModelDownloadService : Service() {
                             title = "Download failed",
                             content = state.message.take(120),
                             progressPercent = 0,
-                            indeterminate = false
+                            indeterminate = false,
+                            ongoing = false
                         )
                         stopSelfSafely()
                     }
@@ -154,6 +158,21 @@ class ModelDownloadService : Service() {
         stopSelf()
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // Required on Android 15 (API 35+) when the cumulative dataSync FGS budget expires.
+        // Cancel gracefully and stop the service to avoid ForegroundServiceDidNotStopInTimeException.
+        val app = applicationContext as? OpenFieldApplication
+        app?.modelRepository?.cancelDownload()
+        updateNotification(
+            title = "Download paused",
+            content = "Tap to resume downloading the on-device AI model",
+            progressPercent = 0,
+            indeterminate = false,
+            ongoing = false
+        )
+        stopSelfSafely()
+    }
+
     override fun onDestroy() {
         releaseWakeLock()
         serviceScope.cancel()
@@ -165,7 +184,7 @@ class ModelDownloadService : Service() {
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CRUX:ModelDownload").apply {
             setReferenceCounted(false)
-            acquire(30 * 60 * 1000L /* 30 min safety timeout */)
+            acquire(60 * 60 * 1000L /* 60 min bounded safety timeout for 2.58 GB model */)
         }
     }
 
@@ -198,16 +217,44 @@ class ModelDownloadService : Service() {
         title: String,
         content: String,
         progressPercent: Int,
-        indeterminate: Boolean
+        indeterminate: Boolean,
+        ongoing: Boolean = true
     ): Notification {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(content)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setOngoing(true)
+            .setContentIntent(contentPendingIntent)
+            .setOngoing(ongoing)
+            .setAutoCancel(!ongoing)
             .setOnlyAlertOnce(true)
-            .setProgress(100, progressPercent.coerceIn(0, 100), indeterminate)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+
+        if (ongoing) {
+            builder.setProgress(100, progressPercent.coerceIn(0, 100), indeterminate)
+            val cancelIntent = Intent(this, ModelDownloadService::class.java).apply {
+                action = ACTION_CANCEL
+            }
+            val cancelPendingIntent = PendingIntent.getService(
+                this,
+                1,
+                cancelIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "Cancel", cancelPendingIntent)
+        } else {
+            builder.setProgress(0, 0, false)
+        }
 
         return builder.build()
     }
@@ -218,7 +265,7 @@ class ModelDownloadService : Service() {
         progressPercent: Int,
         indeterminate: Boolean
     ) {
-        val notification = buildNotification(title, content, progressPercent, indeterminate)
+        val notification = buildNotification(title, content, progressPercent, indeterminate, ongoing = true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -234,9 +281,10 @@ class ModelDownloadService : Service() {
         title: String,
         content: String,
         progressPercent: Int,
-        indeterminate: Boolean
+        indeterminate: Boolean,
+        ongoing: Boolean = true
     ) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        nm.notify(NOTIFICATION_ID, buildNotification(title, content, progressPercent, indeterminate))
+        nm.notify(NOTIFICATION_ID, buildNotification(title, content, progressPercent, indeterminate, ongoing))
     }
 }

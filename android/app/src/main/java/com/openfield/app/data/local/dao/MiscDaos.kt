@@ -112,6 +112,9 @@ interface SettingsDao {
 
     @Query("SELECT * FROM app_settings")
     fun getAllSettingsFlow(): Flow<List<SettingEntity>>
+
+    @Query("SELECT * FROM app_settings")
+    suspend fun getAllSettings(): List<SettingEntity>
 }
 
 

@@ -74,7 +74,11 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.openfield.app.core.components.ChatMessageBubble
+import com.openfield.app.core.components.HistoryActionButton
+import com.openfield.app.core.components.HistoryBottomSheet
+import com.openfield.app.core.components.HistorySheetItem
 import com.openfield.app.core.components.InlineErrorCard
+import com.openfield.app.core.components.formatRelativeTime
 import com.openfield.app.core.components.MarkdownContent
 import com.openfield.app.core.components.OpenFieldLogo
 import com.openfield.app.core.components.PrimaryButton
@@ -130,10 +134,12 @@ fun ImageAnalysisScreen(
     val errorMsg by controller.errorMessage.collectAsState()
     val followUps by controller.followUpMessages.collectAsState()
     val currentVisionMode by controller.visionMode.collectAsState()
+    val historyEntries by controller.historyEntries.collectAsState()
 
     var question by remember { mutableStateOf("") }
     var followUpInput by remember { mutableStateOf("") }
     var isSaved by remember(sections) { mutableStateOf(false) }
+    var showHistorySheet by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     val modeQuestions = when (currentVisionMode) {
@@ -218,7 +224,18 @@ fun ImageAnalysisScreen(
 
     Scaffold(
         topBar = {
-            ScreenTopBar(title = "Analyze Image", canNavigateBack = true, onNavigateBack = onNavigateBack)
+            ScreenTopBar(
+                title = "Analyze Image",
+                canNavigateBack = true,
+                onNavigateBack = onNavigateBack,
+                actions = {
+                    HistoryActionButton(
+                        count = historyEntries.size,
+                        onClick = { showHistorySheet = true },
+                        contentDescription = "Analysis history"
+                    )
+                }
+            )
         },
         modifier = modifier
             .fillMaxSize()
@@ -466,8 +483,120 @@ fun ImageAnalysisScreen(
                 )
             }
 
+            if (selectedUri == null && !isAnalyzing && historyEntries.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionTitle("Recent Analyses")
+                    Text(
+                        text = "View all (${historyEntries.size})",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = OpenFieldPrimaryBlue,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showHistorySheet = true }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    historyEntries.take(4).forEach { entry ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = OpenFieldSecondaryBackground,
+                            border = BorderStroke(1.dp, OpenFieldCardBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    question = entry.question
+                                    controller.restoreFromHistory(entry)
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                val thumb = entry.savedImagePath?.let { java.io.File(it) }?.takeIf { it.exists() }
+                                if (thumb != null) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context).data(thumb).crossfade(true).build(),
+                                        contentDescription = entry.subject,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = entry.subject,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                            color = OpenFieldNavyText
+                                        ),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = entry.question.ifBlank { entry.sections.whatISee },
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = OpenFieldSecondaryText,
+                                            fontSize = 11.5.sp
+                                        ),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${entry.visionMode.displayName} · ${formatRelativeTime(entry.updatedAt)}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = OpenFieldSecondaryText.copy(alpha = 0.7f),
+                                            fontSize = 10.5.sp
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showHistorySheet) {
+        HistoryBottomSheet(
+            title = "Image History",
+            items = historyEntries.map { entry ->
+                HistorySheetItem(
+                    id = entry.id,
+                    title = entry.subject,
+                    subtitle = entry.question.ifBlank { entry.sections.whatISee },
+                    badge = entry.visionMode.displayName,
+                    timestampLabel = formatRelativeTime(entry.updatedAt),
+                    thumbnailPath = entry.savedImagePath
+                )
+            },
+            emptyMessage = "No image analyses saved yet.",
+            onSelect = { item ->
+                historyEntries.find { it.id == item.id }?.let { entry ->
+                    question = entry.question
+                    controller.restoreFromHistory(entry)
+                }
+            },
+            onDelete = { item ->
+                controller.deleteHistoryEntry(item.id)
+            },
+            onClearAll = {
+                scope.launch { controller.clearHistory() }
+            },
+            onDismiss = { showHistorySheet = false }
+        )
     }
 }
 

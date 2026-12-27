@@ -80,6 +80,10 @@ import coil.request.ImageRequest
 import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.AnswerOptionRow
 import com.openfield.app.core.components.GeneratingCard
+import com.openfield.app.core.components.HistoryActionButton
+import com.openfield.app.core.components.HistoryBottomSheet
+import com.openfield.app.core.components.HistorySheetItem
+import com.openfield.app.core.components.formatRelativeTime
 import com.openfield.app.core.components.InlineErrorCard
 import com.openfield.app.core.components.InlineMarkdown
 import com.openfield.app.core.components.MarkdownContent
@@ -150,6 +154,7 @@ fun ProblemSolverScreen(
     }
 
     var stepCameraPhotoUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
+    var showHistorySheet by remember { mutableStateOf(false) }
     val stepTakePhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success: Boolean ->
@@ -236,6 +241,11 @@ fun ProblemSolverScreen(
                             )
                         }
                     }
+                    HistoryActionButton(
+                        count = savedSessions.size,
+                        onClick = { showHistorySheet = true },
+                        contentDescription = "Troubleshooting history"
+                    )
                     if (uiState !is TroubleshootingUiState.Idle) {
                         IconButton(onClick = {
                             speechManager.stop()
@@ -334,6 +344,33 @@ fun ProblemSolverScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showHistorySheet) {
+        HistoryBottomSheet(
+            title = "Troubleshooting History",
+            items = savedSessions.map { session ->
+                val statusBadge = if (session.isResolved) "Resolved" else "Step ${session.currentStepNumber}"
+                HistorySheetItem(
+                    id = session.id,
+                    title = session.problem,
+                    subtitle = session.category,
+                    badge = statusBadge,
+                    timestampLabel = formatRelativeTime(session.updatedAt)
+                )
+            },
+            emptyMessage = "No troubleshooting sessions yet.",
+            onSelect = { item ->
+                savedSessions.find { it.id == item.id }?.let { session ->
+                    speechManager.stop()
+                    controller.resumeSession(session)
+                }
+            },
+            onDelete = { item ->
+                controller.deleteSession(item.id)
+            },
+            onDismiss = { showHistorySheet = false }
+        )
     }
 }
 

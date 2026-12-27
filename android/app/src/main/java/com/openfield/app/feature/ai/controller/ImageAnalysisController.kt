@@ -14,6 +14,8 @@ import com.openfield.app.feature.ai.mode.AiOrchestrator
 import com.openfield.app.feature.ai.mode.ImageAnalysisSections
 import com.openfield.app.feature.ai.mode.StructuredOutputParser
 import com.openfield.app.feature.ai.mode.VisionAnalysisMode
+import com.openfield.app.feature.image.ImageAnalysisHistoryEntry
+import com.openfield.app.feature.image.ImageAnalysisHistoryManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,13 +31,23 @@ import java.util.UUID
 
 class ImageAnalysisController(
     private val orchestrator: AiOrchestrator,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val historyManager: ImageAnalysisHistoryManager? = null
 ) {
     private var activeJob: Job? = null
     private var prepJob: Job? = null
 
     @Volatile
     private var analysisRun = 0
+
+    @Volatile
+    private var activeHistoryId: String? = null
+
+    @Volatile
+    private var lastQuestion: String = ""
+
+    val historyEntries: StateFlow<List<ImageAnalysisHistoryEntry>>
+        get() = historyManager?.entries ?: MutableStateFlow(emptyList())
 
     private val _selectedImageUri = MutableStateFlow<Uri?>(null)
     val selectedImageUri: StateFlow<Uri?> = _selectedImageUri.asStateFlow()
@@ -165,6 +177,8 @@ class ImageAnalysisController(
 
         activeJob?.cancel()
         val runId = ++analysisRun
+        activeHistoryId = null
+        lastQuestion = userQuestion?.trim().orEmpty()
         _isAnalyzing.value = true
         _errorMessage.value = null
         _rawAnalysisText.value = ""
@@ -204,7 +218,9 @@ class ImageAnalysisController(
                 val fullText = buffer.toString().trim()
                 _rawAnalysisText.value = fullText
                 if (fullText.isNotEmpty()) {
-                    _analysisSections.value = StructuredOutputParser.parseImageSections(fullText)
+                    val parsed = StructuredOutputParser.parseImageSections(fullText)
+                    _analysisSections.value = parsed
+                    persistCurrentAnalysis(parsed, fullText)
                 }
                 _isAnalyzing.value = false
             }
@@ -258,6 +274,9 @@ class ImageAnalysisController(
             } finally {
                 updateAssistantFollowUp(assistantMsgId, buffer.toString().trim().ifEmpty { "_Stopped._" }, isComplete = true)
                 _isAnswering.value = false
+                _analysisSections.value?.let { parsed ->
+                    persistCurrentAnalysis(parsed, _rawAnalysisText.value)
+                }
             }
         }
     }
@@ -299,6 +318,55 @@ class ImageAnalysisController(
         context.startActivity(Intent.createChooser(send, "Share analysis").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    private fun persistCurrentAnalysis(sections: ImageAnalysisSections, rawText: String) {
+        val manager = historyManager ?: return
+        val entryId = activeHistoryId ?: UUID.randomUUID().toString().also { activeHistoryId = it }
+        val existingImage = manager.entries.value.find { it.id == entryId }?.savedImagePath
+        val persistedPath = existingImage ?: manager.persistImageFile(entryId, localImagePath)
+        val entry = ImageAnalysisHistoryEntry(
+            id = entryId,
+            subject = sections.subject.ifBlank { "Image Analysis" },
+            question = lastQuestion,
+            visionMode = _visionMode.value,
+            savedImagePath = persistedPath,
+            rawText = rawText,
+            sections = sections,
+            followUps = _followUpMessages.value.filter { it.isComplete && it.text.isNotBlank() },
+            updatedAt = System.currentTimeMillis()
+        )
+        manager.saveOrUpdate(entry)
+    }
+
+    fun restoreFromHistory(entry: ImageAnalysisHistoryEntry) {
+        stopAnalysis()
+        analysisRun++
+        prepJob?.cancel()
+        activeHistoryId = entry.id
+        lastQuestion = entry.question
+        _visionMode.value = entry.visionMode
+        val file = entry.savedImagePath?.let { File(it) }?.takeIf { it.exists() }
+        localImagePath = file?.absolutePath
+        _selectedImageUri.value = file?.let { Uri.fromFile(it) }
+        _rawAnalysisText.value = entry.rawText
+        _analysisSections.value = entry.sections
+        _followUpMessages.value = entry.followUps
+        _errorMessage.value = null
+        _isAnalyzing.value = false
+        _isAnswering.value = false
+    }
+
+    fun deleteHistoryEntry(id: String) {
+        historyManager?.deleteEntry(id)
+        if (activeHistoryId == id) {
+            activeHistoryId = null
+        }
+    }
+
+    suspend fun clearHistory() {
+        historyManager?.clearAll()
+        activeHistoryId = null
+    }
+
     fun stopAnalysis() {
         activeJob?.cancel()
     }
@@ -307,6 +375,8 @@ class ImageAnalysisController(
         stopAnalysis()
         analysisRun++
         prepJob?.cancel()
+        activeHistoryId = null
+        lastQuestion = ""
         _selectedImageUri.value = null
         localImagePath = null
         _analysisSections.value = null

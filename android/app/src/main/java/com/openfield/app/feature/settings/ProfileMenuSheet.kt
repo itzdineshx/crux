@@ -1,5 +1,6 @@
 package com.openfield.app.feature.settings
 
+import com.openfield.app.BuildConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -217,7 +218,7 @@ fun ProfileMenuSheet(
                 ProfileMenuItem(
                     icon = Icons.Default.Info,
                     title = "About CRUX",
-                    subtitle = "Version 1.1.2, architecture & license",
+                    subtitle = "Version ${BuildConfig.VERSION_NAME}, architecture & license",
                     onClick = {
                         onDismiss()
                         onNavigateToAbout()

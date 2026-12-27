@@ -1,7 +1,12 @@
 package com.openfield.app.feature.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
+import com.openfield.app.BuildConfig
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -90,7 +95,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.openfield.app.data.local.BackupManager
 import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ScreenTopBar
 import com.openfield.app.core.theme.CardShape
@@ -158,15 +165,25 @@ fun SettingsScreen(
     var selectedMemoryCategory by remember { mutableStateOf(MemoryCategory.PREFERENCES) }
     var meteredConfirmLang by remember { mutableStateOf<String?>(null) }
 
+    var showExportBackupDialog by remember { mutableStateOf(false) }
+    var exportPassphrase by remember { mutableStateOf("") }
+    var exportPassphraseConfirm by remember { mutableStateOf("") }
+    var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
+    var pendingEncryptedBackupJson by remember { mutableStateOf<String?>(null) }
+    var restorePassphrase by remember { mutableStateOf("") }
+
     val scope = rememberCoroutineScope()
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
+        val passphrase = pendingExportPassphrase
+        pendingExportPassphrase = null
         if (uri != null) {
             scope.launch {
-                val result = repository.backupManager.exportBackup(context, uri)
+                val result = repository.backupManager.exportBackup(context, uri, passphrase)
                 result.onSuccess { count ->
-                    Toast.makeText(context, "Backup exported successfully ($count records)", Toast.LENGTH_LONG).show()
+                    val mode = if (!passphrase.isNullOrEmpty()) "encrypted" else "unencrypted"
+                    Toast.makeText(context, "Backup exported ($count records, $mode)", Toast.LENGTH_LONG).show()
                 }.onFailure { err ->
                     Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_LONG).show()
                 }
@@ -179,9 +196,19 @@ fun SettingsScreen(
     ) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
-                val result = repository.backupManager.importBackup(context, uri)
-                result.onSuccess { count ->
-                    Toast.makeText(context, "Restored $count records from backup", Toast.LENGTH_LONG).show()
+                val rawResult = repository.backupManager.readBackupText(context, uri)
+                rawResult.onSuccess { rawText ->
+                    if (BackupManager.isEncryptedBackup(rawText)) {
+                        restorePassphrase = ""
+                        pendingEncryptedBackupJson = rawText
+                    } else {
+                        val result = repository.backupManager.importBackup(rawText)
+                        result.onSuccess { count ->
+                            Toast.makeText(context, "Restored $count records from backup", Toast.LENGTH_LONG).show()
+                        }.onFailure { err ->
+                            Toast.makeText(context, "Restore failed: ${err.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }.onFailure { err ->
                     Toast.makeText(context, "Restore failed: ${err.message}", Toast.LENGTH_LONG).show()
                 }
@@ -814,9 +841,9 @@ fun SettingsScreen(
                 SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.CleaningServices, title = "Clear Cache", subtitle = "Free temporary files", onClick = { repository.clearAppCache(context); cacheRefreshKey++; Toast.makeText(context, "Cache cleared", Toast.LENGTH_SHORT).show() })
                 SettingsDivider()
-                SettingsActionRow(icon = Icons.Default.Download, title = "Export Backup", subtitle = "Save chats, drafts, and sessions (excludes docs & packs)", onClick = { val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date()); exportBackupLauncher.launch("crux_backup_$ts.json") })
+                SettingsActionRow(icon = Icons.Default.Download, title = "Export Backup", subtitle = "Save chats, drafts, saved answers, tasks, collections & settings (optional AES-256 encryption; excludes docs & packs)", onClick = { exportPassphrase = ""; exportPassphraseConfirm = ""; showExportBackupDialog = true })
                 SettingsDivider()
-                SettingsActionRow(icon = Icons.Default.Upload, title = "Restore Backup", subtitle = "Restore chats, drafts, and sessions from backup", onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) })
+                SettingsActionRow(icon = Icons.Default.Upload, title = "Restore Backup", subtitle = "Restore from an encrypted or plain JSON backup (v1/v2)", onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/*")) })
                 SettingsDivider()
                 SettingsActionRow(icon = Icons.Default.DeleteForever, title = "Clear All Data", subtitle = "Reset chats, docs, and local indexes", tint = Color(0xFFD32F2F), onClick = { showClearAllDataDialog = true })
             }
@@ -826,7 +853,7 @@ fun SettingsScreen(
             // ── INFO & PRIVACY ─────────────────────────────────────────────
             SettingsSectionHeader("INFO & PRIVACY")
             SettingsCard {
-                SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v1.1.2 · Apache 2.0", onClick = onNavigateToAbout)
+                SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v${BuildConfig.VERSION_NAME} · Apache 2.0", onClick = onNavigateToAbout)
                 SettingsDivider()
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp),
@@ -872,6 +899,28 @@ fun SettingsScreen(
                             Text("${metrics.currentMemoryUsedMb} MB", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, color = OpenFieldNavyText))
                         }
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    TextButton(
+                        onClick = {
+                            val summary = buildString {
+                                appendLine("CRUX Diagnostics (no chats, docs, or personal data included)")
+                                appendLine("App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                                appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                                appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString(", ")}")
+                                appendLine("Model State: ${modelState::class.simpleName}")
+                                appendLine("Last TTFT: ${metrics.lastTimeToFirstTokenMs} ms")
+                                appendLine("Last Speed: ${metrics.lastTokensPerSec} tok/s")
+                                appendLine("Process RAM: ${metrics.currentMemoryUsedMb} MB")
+                            }
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("CRUX Diagnostics", summary))
+                            Toast.makeText(context, "Diagnostic summary copied (no personal data)", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Copy Diagnostic Summary", fontSize = 11.sp, color = OpenFieldPrimaryBlue)
+                    }
                 }
             }
 
@@ -907,6 +956,120 @@ fun SettingsScreen(
                 },
                 dismissButton = {
                     TextButton(onClick = { meteredConfirmLang = null }) {
+                        Text("Cancel", color = OpenFieldSecondaryText)
+                    }
+                }
+            )
+        }
+        if (showExportBackupDialog) {
+            val passphraseValid = exportPassphrase.length >= BackupManager.MIN_PASSPHRASE_LENGTH &&
+                exportPassphrase == exportPassphraseConfirm
+            AlertDialog(
+                onDismissRequest = { showExportBackupDialog = false },
+                containerColor = OpenFieldBackground,
+                title = { Text("Export Backup", fontWeight = FontWeight.Bold, color = OpenFieldNavyText) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Protect your backup with a passphrase (AES-256-GCM), or export plain JSON. Keep your passphrase safe — it cannot be recovered.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OpenFieldSecondaryText
+                        )
+                        OutlinedTextField(
+                            value = exportPassphrase,
+                            onValueChange = { exportPassphrase = it },
+                            label = { Text("Passphrase (min ${BackupManager.MIN_PASSPHRASE_LENGTH} chars)") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = exportPassphraseConfirm,
+                            onValueChange = { exportPassphraseConfirm = it },
+                            label = { Text("Confirm passphrase") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (exportPassphrase.isNotEmpty() && exportPassphrase != exportPassphraseConfirm) {
+                            Text("Passphrases do not match.", color = Color(0xFFD32F2F), fontSize = 11.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = passphraseValid,
+                        onClick = {
+                            showExportBackupDialog = false
+                            pendingExportPassphrase = exportPassphrase
+                            val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                            exportBackupLauncher.launch("crux_backup_enc_$ts.json")
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue)
+                    ) {
+                        Text("Export Encrypted", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            showExportBackupDialog = false
+                            pendingExportPassphrase = null
+                            val ts = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                            exportBackupLauncher.launch("crux_backup_$ts.json")
+                        }
+                    ) {
+                        Text("Plain JSON", color = OpenFieldSecondaryText)
+                    }
+                }
+            )
+        }
+        val encryptedRaw = pendingEncryptedBackupJson
+        if (encryptedRaw != null) {
+            AlertDialog(
+                onDismissRequest = { pendingEncryptedBackupJson = null; restorePassphrase = "" },
+                containerColor = OpenFieldBackground,
+                title = { Text("Encrypted Backup", fontWeight = FontWeight.Bold, color = OpenFieldNavyText) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Enter the passphrase used when exporting this backup.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OpenFieldSecondaryText
+                        )
+                        OutlinedTextField(
+                            value = restorePassphrase,
+                            onValueChange = { restorePassphrase = it },
+                            label = { Text("Passphrase") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = restorePassphrase.isNotEmpty(),
+                        onClick = {
+                            val pass = restorePassphrase
+                            pendingEncryptedBackupJson = null
+                            restorePassphrase = ""
+                            scope.launch {
+                                val result = repository.backupManager.importBackup(encryptedRaw, pass)
+                                result.onSuccess { count ->
+                                    Toast.makeText(context, "Restored $count records from encrypted backup", Toast.LENGTH_LONG).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(context, "Restore failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = OpenFieldPrimaryBlue)
+                    ) {
+                        Text("Decrypt & Restore", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingEncryptedBackupJson = null; restorePassphrase = "" }) {
                         Text("Cancel", color = OpenFieldSecondaryText)
                     }
                 }

@@ -16,8 +16,8 @@ class VersionConsistencyTest {
             content.contains("v1.0.1") || content.contains("v1.1.0") || content.contains("v1.1.1")
         )
         assertTrue(
-            "SettingsScreen must display current release version 1.1.2",
-            content.contains("v1.1.2 · Apache 2.0")
+            "SettingsScreen must derive version dynamically from BuildConfig.VERSION_NAME",
+            content.contains("BuildConfig.VERSION_NAME") && content.contains("Apache 2.0")
         )
     }
 
@@ -30,8 +30,8 @@ class VersionConsistencyTest {
             content.contains("Version 1.0.1") || content.contains("Version 1.1.0") || content.contains("Version 1.1.1")
         )
         assertTrue(
-            "ProfileMenuSheet must display current release version 1.1.2",
-            content.contains("Version 1.1.2")
+            "ProfileMenuSheet must derive version dynamically from BuildConfig.VERSION_NAME",
+            content.contains("BuildConfig.VERSION_NAME")
         )
     }
 }

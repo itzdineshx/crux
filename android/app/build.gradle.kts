@@ -49,6 +49,9 @@ android {
                 storePassword = System.getenv("CRUX_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("CRUX_KEY_ALIAS")
                 keyPassword = System.getenv("CRUX_KEY_PASSWORD")
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
             } else {
                 val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
                 if (isReleaseTask && !fdroidUnsignedBuild) {
@@ -77,6 +80,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

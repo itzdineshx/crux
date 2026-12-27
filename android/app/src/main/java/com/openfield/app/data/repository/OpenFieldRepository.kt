@@ -127,7 +127,16 @@ class OpenFieldRepository(
         database.chatDao()
     )
     val chatController = ChatController(database.chatDao(), orchestrator, scope, crossSourceRetriever, database.settingsDao())
-    val imageAnalysisController = ImageAnalysisController(orchestrator, scope)
+    val imageAnalysisHistoryManager = com.openfield.app.feature.image.ImageAnalysisHistoryManager(
+        settingsDao = database.settingsDao(),
+        historyDir = java.io.File(context.filesDir, "image_history"),
+        scope = scope
+    )
+    val imageAnalysisController = ImageAnalysisController(orchestrator, scope, imageAnalysisHistoryManager)
+    val toolHistoryManager = com.openfield.app.feature.tools.ToolHistoryManager(
+        settingsDao = database.settingsDao(),
+        scope = scope
+    )
     val documentQaController = DocumentQaController(
         database.documentDao(),
         documentRetriever,
@@ -719,6 +728,13 @@ class OpenFieldRepository(
         }
     }
 
+    fun togglePinSession(sessionId: String) {
+        scope.launch {
+            val entity = database.chatDao().getSession(sessionId) ?: return@launch
+            database.chatDao().updateSession(entity.copy(isPinned = !entity.isPinned))
+        }
+    }
+
     fun clearSessionMessages(sessionId: String) {
         scope.launch {
             database.chatDao().deleteMessagesForSession(sessionId)
@@ -1012,6 +1028,8 @@ class OpenFieldRepository(
         documentQaController.clearDocumentSelection()
         crossSourceQaController.setScope(emptyList())
         imageAnalysisController.reset()
+        imageAnalysisHistoryManager.clearAll()
+        toolHistoryManager.clearAll()
         troubleshootingController.reset()
         learningController.reset()
         writingController.clearAll()

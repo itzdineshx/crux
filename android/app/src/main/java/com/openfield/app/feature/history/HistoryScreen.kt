@@ -191,6 +191,7 @@ fun HistoryScreen(
                         ChatSessionCard(
                             session = session,
                             onClick = { onNavigateToChat(session.id) },
+                            onTogglePin = { repository.togglePinSession(session.id) },
                             onDelete = { sessionToDeleteId = session.id },
                             onRename = { sessionToRenameId = session.id; renameText = session.title }
                         )
@@ -251,6 +252,7 @@ fun HistoryScreen(
 fun ChatSessionCard(
     session: ChatSession,
     onClick: () -> Unit,
+    onTogglePin: () -> Unit = {},
     onDelete: () -> Unit,
     onRename: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -332,6 +334,18 @@ fun ChatSessionCard(
                         color = OpenFieldSecondaryText.copy(alpha = 0.6f),
                         fontSize = 11.sp
                     )
+                )
+            }
+
+            IconButton(
+                onClick = onTogglePin,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PushPin,
+                    contentDescription = if (session.isPinned) "Unpin" else "Pin",
+                    tint = if (session.isPinned) OpenFieldPrimaryBlue else OpenFieldSecondaryText.copy(alpha = 0.45f),
+                    modifier = Modifier.size(16.dp)
                 )
             }
 

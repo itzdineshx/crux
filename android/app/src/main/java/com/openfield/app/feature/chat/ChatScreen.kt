@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -233,6 +234,23 @@ fun ChatScreen(
                                 },
                                 leadingIcon = { Icon(Icons.Default.Autorenew, contentDescription = null, tint = if (messages.any { it.isUser } && !isGenerating) OpenFieldNavyText else OpenFieldMutedText) },
                                 enabled = messages.any { it.isUser } && !isGenerating
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share as Markdown", color = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
+                                onClick = {
+                                    showMenu = false
+                                    val markdown = ChatExportFormatter.formatConversationMarkdown(
+                                        title = messages.firstOrNull { it.isUser }?.text?.take(48),
+                                        messages = messages
+                                    )
+                                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_TEXT, markdown)
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(shareIntent, "Share Conversation"))
+                                },
+                                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
+                                enabled = messages.isNotEmpty()
                             )
                             DropdownMenuItem(
                                 text = { Text("Clear messages", color = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },

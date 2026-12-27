@@ -21,6 +21,7 @@ class ClearUserDataTest {
             override suspend fun setSetting(entity: SettingEntity) { data[entity.key] = entity.value }
             override suspend fun deleteSetting(key: String) { data.remove(key) }
             override fun getAllSettingsFlow() = flowOf(emptyList<SettingEntity>())
+            override suspend fun getAllSettings() = data.entries.map { SettingEntity(it.key, it.value) }
         }
         val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined)
         val manager = LocalMemoryManager(dao, scope)

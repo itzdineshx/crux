@@ -26,6 +26,8 @@ class LocalMemoryManagerTest {
         }
 
         override fun getAllSettingsFlow(): Flow<List<SettingEntity>> = flowOf(emptyList())
+
+        override suspend fun getAllSettings(): List<SettingEntity> = map.entries.map { SettingEntity(it.key, it.value) }
     }
 
     @Test

@@ -51,7 +51,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,16 +96,21 @@ fun ModelSetupScreen(
     val context = LocalContext.current
     val modelRepository: ModelRepository = repository.modelRepository
     val state by modelRepository.installationState.collectAsState()
+    var importProgress by remember { mutableStateOf<Int?>(null) }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
+            importProgress = 0
             Toast.makeText(context, "Verifying and importing Gemma 4 E2B artifact...", Toast.LENGTH_SHORT).show()
             modelRepository.importLocalModel(
                 uri = uri,
-                onProgress = { /* progress */ },
+                onProgress = { fraction ->
+                    importProgress = if (fraction <= 1f) (fraction * 100f).toInt().coerceIn(0, 100) else fraction.toInt().coerceIn(0, 100)
+                },
                 onComplete = { result ->
+                    importProgress = null
                     result.fold(
                         onSuccess = {
                             Toast.makeText(context, "Gemma 4 E2B IT imported successfully!", Toast.LENGTH_SHORT).show()
@@ -219,6 +226,49 @@ fun ModelSetupScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            val activeImport = importProgress
+            if (activeImport != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CardShape,
+                    colors = CardDefaults.cardColors(containerColor = OpenFieldPrimaryBlueLight),
+                    border = BorderStroke(1.dp, OpenFieldPrimaryBlue.copy(alpha = 0.25f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Importing local model…",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = OpenFieldNavyText
+                                )
+                            )
+                            Text(
+                                text = "$activeImport%",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = OpenFieldPrimaryBlue
+                                )
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { activeImport / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = OpenFieldPrimaryBlue,
+                            trackColor = OpenFieldBackground
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
             // Model Specification Card
             Card(

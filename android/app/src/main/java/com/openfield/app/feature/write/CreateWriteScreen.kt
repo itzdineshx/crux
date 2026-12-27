@@ -68,6 +68,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.ChoicePill
+import com.openfield.app.core.components.HistoryActionButton
+import com.openfield.app.core.components.HistoryBottomSheet
+import com.openfield.app.core.components.HistorySheetItem
+import com.openfield.app.core.components.formatRelativeTime
 import com.openfield.app.core.components.InlineErrorCard
 import com.openfield.app.core.components.MarkdownContent
 import com.openfield.app.core.components.PrimaryButton
@@ -114,6 +118,7 @@ fun CreateWriteScreen(
 
     var isEditing by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showHistorySheet by remember { mutableStateOf(false) }
     var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
     val documentRequester = remember { BringIntoViewRequester() }
     val usesSource = intent in WritingController.SOURCE_INTENTS
@@ -153,6 +158,11 @@ fun CreateWriteScreen(
                             Icon(Icons.Default.StopCircle, contentDescription = "Stop writing", tint = OpenFieldError)
                         }
                     }
+                    HistoryActionButton(
+                        count = savedDrafts.size,
+                        onClick = { showHistorySheet = true },
+                        contentDescription = "Saved drafts"
+                    )
                     IconButton(onClick = {
                         if (docContent.isNotBlank() || promptInput.isNotBlank() || sourceText.isNotBlank()) {
                             showClearConfirm = true
@@ -492,6 +502,32 @@ fun CreateWriteScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showHistorySheet) {
+        HistoryBottomSheet(
+            title = "Saved Drafts",
+            items = savedDrafts.map { draft ->
+                HistorySheetItem(
+                    id = draft.id,
+                    title = draft.title.ifBlank { "Untitled Draft" },
+                    subtitle = "${draft.wordCount} words · ${draft.tone}",
+                    badge = draft.intent,
+                    timestampLabel = formatRelativeTime(draft.updatedAt)
+                )
+            },
+            emptyMessage = "No saved drafts yet.",
+            onSelect = { item ->
+                savedDrafts.find { it.id == item.id }?.let { draft ->
+                    isEditing = false
+                    controller.loadDraft(draft)
+                }
+            },
+            onDelete = { item ->
+                controller.deleteDraft(item.id)
+            },
+            onDismiss = { showHistorySheet = false }
+        )
     }
 }
 

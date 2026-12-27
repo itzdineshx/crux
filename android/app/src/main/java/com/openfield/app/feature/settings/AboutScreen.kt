@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openfield.app.BuildConfig
 import com.openfield.app.core.components.CruxLogo
 import com.openfield.app.core.components.OpenFieldLogo
 import com.openfield.app.core.components.ScreenTopBar
@@ -75,7 +76,7 @@ fun AboutScreen(
             )
 
             Text(
-                text = "Version 1.1.2",
+                text = "Version ${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = OpenFieldSecondaryText
                 )
@@ -137,6 +138,42 @@ fun AboutScreen(
                             fontSize = 13.sp,
                             lineHeight = 22.sp,
                             color = OpenFieldNavyText
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CardShape,
+                colors = CardDefaults.cardColors(containerColor = OpenFieldBackground),
+                border = BorderStroke(1.dp, OpenFieldCardBorder)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Open-Source Licenses & Notices",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = OpenFieldNavyText
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "CRUX source code is licensed under the Apache License 2.0 (Copyright 2026 Harishwaran Petchimuthu).\n\n" +
+                            "Third-party components retain their own licenses:\n" +
+                            "• Gemma 4 E2B IT (downloaded separately from litert-community on Hugging Face) — Apache 2.0\n" +
+                            "• Google LiteRT-LM runtime — Apache 2.0\n" +
+                            "• PDFBox-Android — Apache 2.0\n" +
+                            "• AndroidX, Jetpack Compose, Room & WorkManager — Apache 2.0\n" +
+                            "• Coil — Apache 2.0\n" +
+                            "• BouncyCastle (transitive via PDFBox) — MIT\n" +
+                            "• Google ML Kit Text Recognition — Google ML Kit Terms of Service (not Apache 2.0)",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = OpenFieldSecondaryText
                         )
                     )
                 }

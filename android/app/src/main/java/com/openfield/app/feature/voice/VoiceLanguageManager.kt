@@ -341,7 +341,7 @@ class VoiceLanguageManager(
     @Volatile
     private var resolvedEnglishTag: String? = sharedPreferences.getString(PREF_WORKING_ENGLISH_TAG, null)
 
-    private var autoPreparedEnglish = false
+    // Removed silent Wi-Fi auto-download flag to keep network downloads strictly user-initiated.
 
     @Volatile
     private var isCheckingSupport = false
@@ -603,17 +603,7 @@ class VoiceLanguageManager(
                     updateStatus(lang.tag, status)
                 }
 
-                // Auto-prepare default English pack silently when Wi-Fi is available
-                val enStatus = getStatus(DEFAULT_LANGUAGE_TAG)
-                if ((enStatus is VoiceLanguageStatus.NotInstalled ||
-                        (enStatus is VoiceLanguageStatus.Downloading && enStatus.isWaitingForWifi)) &&
-                    !autoPreparedEnglish &&
-                    isUnmetered
-                ) {
-                    autoPreparedEnglish = true
-                    Log.i(tag, "Auto-preparing default offline English speech pack on Wi-Fi")
-                    startDownload(DEFAULT_LANGUAGE_TAG, forceOnMetered = false)
-                }
+                // Do not auto-download speech packs silently on Wi-Fi; keep network downloads strictly user-initiated.
             },
             onError = { err ->
                 if (err == 14) {
@@ -675,16 +665,7 @@ class VoiceLanguageManager(
                 }
                 updateStatus(languageTag, status)
 
-                // Silently prepare default English offline pack on unmetered Wi-Fi if not installed yet
-                if (languageTag == DEFAULT_LANGUAGE_TAG &&
-                    status is VoiceLanguageStatus.NotInstalled &&
-                    !autoPreparedEnglish &&
-                    getNetworkState() == VoiceNetworkState.UNMETERED
-                ) {
-                    autoPreparedEnglish = true
-                    Log.i(tag, "Auto-preparing default offline English speech pack on Wi-Fi")
-                    startDownload(languageTag, forceOnMetered = false)
-                }
+                // Do not auto-download speech packs silently on Wi-Fi; keep network downloads strictly user-initiated.
             },
             onError = { _ ->
                 // Keep cached status or leave as Unknown

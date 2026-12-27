@@ -3,7 +3,13 @@ package com.openfield.app
 import com.openfield.app.data.local.BackupManager
 import com.openfield.app.data.local.entity.ChatMessageEntity
 import com.openfield.app.data.local.entity.ChatSessionEntity
+import com.openfield.app.data.local.entity.CollectionSourceCrossRefEntity
+import com.openfield.app.data.local.entity.KnowledgeCollectionEntity
 import com.openfield.app.data.local.entity.LearningSessionEntity
+import com.openfield.app.data.local.entity.SavedAnswerEntity
+import com.openfield.app.data.local.entity.SettingEntity
+import com.openfield.app.data.local.entity.TaskItemEntity
+import com.openfield.app.data.local.entity.TaskSessionEntity
 import com.openfield.app.data.local.entity.TroubleshootSessionEntity
 import com.openfield.app.data.local.entity.WritingDraftEntity
 import org.junit.Assert.assertEquals
@@ -250,5 +256,134 @@ class BackupManagerTest {
         assertEquals(1001, restored.totalRecords)
         assertEquals(1000, restored.messages.size)
         assertEquals("msg_1000", restored.messages.last().id)
+    }
+
+    @Test
+    fun serializeAndParseBackup_v2ExtendedTablesRoundTrip() {
+        val payload = BackupManager.BackupPayload(
+            savedAnswers = listOf(
+                SavedAnswerEntity(
+                    id = "sa_1",
+                    question = "What is Ohms law?",
+                    answer = "V = I * R",
+                    sourceTitle = "Electronics",
+                    sourceType = "CHAT",
+                    savedAt = 1700000000000L
+                )
+            ),
+            collections = listOf(
+                KnowledgeCollectionEntity(
+                    id = "col_1",
+                    name = "Study",
+                    description = "Exam prep",
+                    colorHex = 0xFF1769E8L,
+                    createdAt = 1700000000000L,
+                    updatedAt = 1700000000001L
+                )
+            ),
+            collectionCrossRefs = listOf(
+                CollectionSourceCrossRefEntity(
+                    collectionId = "col_1",
+                    sourceId = "doc_1",
+                    sourceType = "DOCUMENT",
+                    addedAt = 1700000000002L
+                )
+            ),
+            taskItems = listOf(
+                TaskItemEntity(
+                    id = "task_1",
+                    title = "Review notes",
+                    description = "Chapter 3",
+                    status = "PENDING",
+                    priority = "HIGH",
+                    dueDate = 1700086400000L,
+                    createdAt = 1700000000000L,
+                    updatedAt = 1700000000003L,
+                    subtasksJson = "[]",
+                    linkedSourceIdsJson = "[]"
+                )
+            ),
+            taskSessions = listOf(
+                TaskSessionEntity(
+                    id = "ts_1",
+                    title = "Research flow",
+                    createdAt = 1700000000000L,
+                    updatedAt = 1700000000004L,
+                    status = "ACTIVE",
+                    sourceWorkspace = "DOCUMENT",
+                    targetWorkspace = "WRITER",
+                    contextPayload = "{}",
+                    tagsJson = "[]"
+                )
+            ),
+            settings = listOf(
+                SettingEntity(key = "theme_mode", value = "Dark")
+            )
+        )
+
+        val json = BackupManager.serializeBackup(payload)
+        val result = BackupManager.parseBackup(json)
+        assertTrue(result.isSuccess)
+        val restored = result.getOrThrow()
+        assertEquals(6, restored.totalRecords)
+        assertEquals("sa_1", restored.savedAnswers.single().id)
+        assertEquals("col_1", restored.collections.single().id)
+        assertEquals("doc_1", restored.collectionCrossRefs.single().sourceId)
+        assertEquals(1700086400000L, restored.taskItems.single().dueDate)
+        assertEquals("ts_1", restored.taskSessions.single().id)
+        assertEquals("Dark", restored.settings.single().value)
+    }
+
+    @Test
+    fun encryptAndDecryptBackup_roundTripSucceeds() {
+        val original = BackupManager.serializeBackup(
+            BackupManager.BackupPayload(
+                savedAnswers = listOf(
+                    SavedAnswerEntity(
+                        id = "enc_1",
+                        question = "Secret Q",
+                        answer = "Secret A",
+                        sourceTitle = "Private",
+                        sourceType = "CHAT",
+                        savedAt = 1700000000000L
+                    )
+                )
+            )
+        )
+        val encrypted = BackupManager.encryptBackupJson(original, "correct-horse-99").getOrThrow()
+        assertTrue(BackupManager.isEncryptedBackup(encrypted))
+
+        val decrypted = BackupManager.decryptBackupJson(encrypted, "correct-horse-99").getOrThrow()
+        val parsed = BackupManager.parseBackup(decrypted).getOrThrow()
+        assertEquals("Secret A", parsed.savedAnswers.single().answer)
+    }
+
+    @Test
+    fun decryptBackup_wrongPassphraseFails() {
+        val original = BackupManager.serializeBackup(BackupManager.BackupPayload())
+        val encrypted = BackupManager.encryptBackupJson(original, "my-secret-pass").getOrThrow()
+        val result = BackupManager.decryptBackupJson(encrypted, "wrong-passphrase")
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is SecurityException)
+    }
+
+    @Test
+    fun encryptBackup_rejectsShortPassphrase() {
+        val original = BackupManager.serializeBackup(BackupManager.BackupPayload())
+        val result = BackupManager.encryptBackupJson(original, "123")
+        assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun decryptBackup_tamperedCiphertextFails() {
+        val original = BackupManager.serializeBackup(BackupManager.BackupPayload())
+        val encrypted = BackupManager.encryptBackupJson(original, "strong-passphrase").getOrThrow()
+        val obj = org.json.JSONObject(encrypted)
+        val bytes = java.util.Base64.getDecoder().decode(obj.getString("ciphertext"))
+        bytes[0] = (bytes[0].toInt() xor 0xFF).toByte()
+        obj.put("ciphertext", java.util.Base64.getEncoder().encodeToString(bytes))
+        val result = BackupManager.decryptBackupJson(obj.toString(), "strong-passphrase")
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is SecurityException)
     }
 }

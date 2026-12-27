@@ -55,9 +55,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Stop
+import com.openfield.app.core.components.HistoryActionButton
+import com.openfield.app.core.components.HistoryBottomSheet
+import com.openfield.app.core.components.HistorySheetItem
 import com.openfield.app.core.components.MarkdownContent
 import com.openfield.app.core.components.PrimaryButton
 import com.openfield.app.core.components.TypingIndicator
+import com.openfield.app.core.components.formatRelativeTime
 import com.openfield.app.core.text.Markdown
 import kotlinx.coroutines.Job
 import com.openfield.app.core.components.ScreenTopBar
@@ -99,10 +103,17 @@ fun ToolDetailScreen(
     var isExecuting by remember { mutableStateOf(false) }
     var runJob by remember { mutableStateOf<Job?>(null) }
     var selectedLanguage by remember(toolId) { mutableStateOf("Spanish") }
+    var showHistorySheet by remember { mutableStateOf(false) }
+    val allToolHistory by repository.toolHistoryManager.entries.collectAsState()
+    val toolHistory = remember(allToolHistory, tool.id) {
+        allToolHistory.filter { it.toolId == tool.id }
+    }
 
     androidx.compose.runtime.DisposableEffect(toolId) {
         onDispose {
-            repository.aiEngine.cancelGeneration()
+            if (runJob?.isActive == true) {
+                repository.aiEngine.cancelGeneration()
+            }
             runJob?.cancel()
         }
     }
@@ -114,6 +125,11 @@ fun ToolDetailScreen(
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    HistoryActionButton(
+                        count = toolHistory.size,
+                        onClick = { showHistorySheet = true },
+                        contentDescription = "Tool history"
+                    )
                     IconButton(onClick = {
                         if (isExecuting) {
                             repository.aiEngine.cancelGeneration()
@@ -303,7 +319,17 @@ fun ToolDetailScreen(
                                         outputText = buffer.toString()
                                     }
                                 }
-                                outputText = buffer.toString()
+                                val finalOutput = buffer.toString()
+                                outputText = finalOutput
+                                if (finalOutput.isNotBlank()) {
+                                    repository.toolHistoryManager.recordRun(
+                                        toolId = tool.id,
+                                        toolTitle = tool.title,
+                                        inputText = inputText,
+                                        outputText = finalOutput,
+                                        targetLanguage = selectedLanguage
+                                    )
+                                }
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 // stopped by the user; keep partial output
                             } catch (e: Exception) {
@@ -376,6 +402,39 @@ fun ToolDetailScreen(
 
             Spacer(modifier = Modifier.height(30.dp))
         }
+    }
+
+    if (showHistorySheet) {
+        HistoryBottomSheet(
+            title = "${tool.title} History",
+            items = toolHistory.map { entry ->
+                val badge = if (tool.id == "translate") entry.targetLanguage else entry.toolTitle
+                HistorySheetItem(
+                    id = entry.id,
+                    title = entry.inputText.lineSequence().firstOrNull().orEmpty().ifBlank { entry.toolTitle },
+                    subtitle = entry.outputText.lineSequence().firstOrNull().orEmpty(),
+                    badge = badge,
+                    timestampLabel = formatRelativeTime(entry.updatedAt)
+                )
+            },
+            emptyMessage = "No saved runs for this tool yet.",
+            onSelect = { item ->
+                toolHistory.find { it.id == item.id }?.let { entry ->
+                    inputText = entry.inputText
+                    outputText = entry.outputText
+                    selectedLanguage = entry.targetLanguage
+                }
+            },
+            onDelete = { item ->
+                repository.toolHistoryManager.deleteEntry(item.id)
+            },
+            onClearAll = {
+                scope.launch {
+                    toolHistory.forEach { repository.toolHistoryManager.deleteEntry(it.id) }
+                }
+            },
+            onDismiss = { showHistorySheet = false }
+        )
     }
 }
 

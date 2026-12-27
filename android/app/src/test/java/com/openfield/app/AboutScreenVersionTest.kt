@@ -16,8 +16,8 @@ class AboutScreenVersionTest {
             content.contains("Version 1.0.1") || content.contains("Version 1.1.0") || content.contains("Version 1.1.1")
         )
         assertTrue(
-            "AboutScreen must display current release version 1.1.2",
-            content.contains("Version 1.1.2")
+            "AboutScreen must derive version dynamically from BuildConfig.VERSION_NAME",
+            content.contains("BuildConfig.VERSION_NAME")
         )
     }
 }

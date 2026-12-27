@@ -11,12 +11,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.InputStream
-import java.io.InputStreamReader
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
@@ -51,27 +50,32 @@ class PackZipInstaller(
         inputStream: InputStream,
         expectedSha256: String? = null
     ): Result<KnowledgePackInstallResult> = withContext(Dispatchers.IO) {
+        val tempZipFile = File.createTempFile("crux_pack_", ".zip")
         try {
-            // Buffer stream bytes to allow both SHA-256 computation and zip extraction
-            val byteStream = ByteArrayOutputStream()
+            // Stream archive directly to a temp file while computing SHA-256 to avoid
+            // buffering up to 50 MB in JVM heap on low-RAM devices.
+            val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(8192)
             var bytesRead: Int
             var totalRead = 0L
-            val MAX_ARCHIVE_SIZE = 50 * 1024 * 1024L // 50 MB limit
-            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                totalRead += bytesRead
-                if (totalRead > MAX_ARCHIVE_SIZE) {
-                    return@withContext Result.failure(
-                        SecurityException("Security violation: Archive exceeds maximum allowable size of 50 MB")
-                    )
+            val maxArchiveSize = 50 * 1024 * 1024L // 50 MB limit
+            FileOutputStream(tempZipFile).use { out ->
+                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                    coroutineContext.ensureActive()
+                    totalRead += bytesRead
+                    if (totalRead > maxArchiveSize) {
+                        return@withContext Result.failure(
+                            SecurityException("Security violation: Archive exceeds maximum allowable size of 50 MB")
+                        )
+                    }
+                    digest.update(buffer, 0, bytesRead)
+                    out.write(buffer, 0, bytesRead)
                 }
-                byteStream.write(buffer, 0, bytesRead)
             }
-            val zipBytes = byteStream.toByteArray()
 
             // 1. Verify SHA-256 Checksum if provided
             if (!expectedSha256.isNullOrBlank()) {
-                val computedHash = computeSha256(zipBytes)
+                val computedHash = digest.digest().joinToString("") { "%02x".format(it) }
                 if (!computedHash.equals(expectedSha256.trim(), ignoreCase = true)) {
                     return@withContext Result.failure(
                         SecurityException("SHA-256 integrity verification failed. Expected: $expectedSha256, Computed: $computedHash")
@@ -80,50 +84,51 @@ class PackZipInstaller(
             }
 
             // 2. Extract Archive Content
-            val zipInput = ZipInputStream(ByteArrayInputStream(zipBytes))
             var manifestJsonStr: String? = null
             var articlesJsonStr: String? = null
             val rawMarkdownFiles = mutableListOf<Pair<String, String>>() // Path to content
             var totalUncompressedBytes = 0L
-            val MAX_UNCOMPRESSED_SIZE = 100 * 1024 * 1024L // 100 MB decompressed limit
+            val maxUncompressedSize = 100 * 1024 * 1024L // 100 MB decompressed limit
 
-            var entry = zipInput.nextEntry
-            while (entry != null) {
-                val entryName = entry.name.replace('\\', '/')
+            ZipInputStream(FileInputStream(tempZipFile)).use { zipInput ->
+                var entry = zipInput.nextEntry
+                while (entry != null) {
+                    val entryName = entry.name.replace('\\', '/')
 
-                // Zip-Slip Security Check: Reject entries attempting path traversal
-                if (entryName.contains("..") || entryName.startsWith("/")) {
-                    throw SecurityException("Security violation: Malicious path traversal detected in zip entry '$entryName'")
-                }
-
-                if (!entry.isDirectory) {
-                    val entryContent = ByteArrayOutputStream()
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val count = zipInput.read(buffer)
-                        if (count == -1) break
-                        totalUncompressedBytes += count
-                        if (totalUncompressedBytes > MAX_UNCOMPRESSED_SIZE ||
-                            entryContent.size() + count > MAX_ENTRY_BYTES) {
-                            throw SecurityException("Knowledge pack exceeds the decompression limit.")
-                        }
-                        entryContent.write(buffer, 0, count)
+                    // Zip-Slip Security Check: Reject entries attempting path traversal
+                    if (entryName.contains("..") || entryName.startsWith("/")) {
+                        throw SecurityException("Security violation: Malicious path traversal detected in zip entry '$entryName'")
                     }
-                    val isManifest = entryName.equals("manifest.json", ignoreCase = true) || entryName.endsWith("/manifest.json", ignoreCase = true)
-                    val isArticles = entryName.equals("articles.json", ignoreCase = true) || entryName.endsWith("/articles.json", ignoreCase = true)
-                    val isMarkdown = entryName.endsWith(".md", ignoreCase = true) || entryName.endsWith(".markdown", ignoreCase = true)
 
-                    if (isManifest || isArticles || isMarkdown) {
-                        val textContent = entryContent.toString(Charsets.UTF_8.name())
-                        when {
-                            isManifest -> manifestJsonStr = textContent
-                            isArticles -> articlesJsonStr = textContent
-                            isMarkdown -> rawMarkdownFiles.add(entryName to textContent)
+                    if (!entry.isDirectory) {
+                        val entryContent = ByteArrayOutputStream()
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val count = zipInput.read(buffer)
+                            if (count == -1) break
+                            totalUncompressedBytes += count
+                            if (totalUncompressedBytes > maxUncompressedSize ||
+                                entryContent.size() + count > MAX_ENTRY_BYTES) {
+                                throw SecurityException("Knowledge pack exceeds the decompression limit.")
+                            }
+                            entryContent.write(buffer, 0, count)
+                        }
+                        val isManifest = entryName.equals("manifest.json", ignoreCase = true) || entryName.endsWith("/manifest.json", ignoreCase = true)
+                        val isArticles = entryName.equals("articles.json", ignoreCase = true) || entryName.endsWith("/articles.json", ignoreCase = true)
+                        val isMarkdown = entryName.endsWith(".md", ignoreCase = true) || entryName.endsWith(".markdown", ignoreCase = true)
+
+                        if (isManifest || isArticles || isMarkdown) {
+                            val textContent = entryContent.toString(Charsets.UTF_8.name())
+                            when {
+                                isManifest -> manifestJsonStr = textContent
+                                isArticles -> articlesJsonStr = textContent
+                                isMarkdown -> rawMarkdownFiles.add(entryName to textContent)
+                            }
                         }
                     }
+                    zipInput.closeEntry()
+                    entry = zipInput.nextEntry
                 }
-                zipInput.closeEntry()
-                entry = zipInput.nextEntry
             }
 
             if (manifestJsonStr == null) {
@@ -139,7 +144,7 @@ class PackZipInstaller(
             val description = manifestJson.optString("description").trim()
             val category = manifestJson.optString("category", "General").trim()
             val version = manifestJson.optString("version", "1.0.0").trim()
-            val size = manifestJson.optString("size", "${zipBytes.size / 1024} KB").trim()
+            val size = manifestJson.optString("size", "${totalRead / 1024} KB").trim()
             val iconColorHex = manifestJson.optLong("icon_color_hex", 0xFF1E88E5)
 
             val topicsList = mutableListOf<String>()
@@ -261,6 +266,10 @@ class PackZipInstaller(
             )
         } catch (e: Exception) {
             Result.failure(e)
+        } finally {
+            try {
+                if (tempZipFile.exists()) tempZipFile.delete()
+            } catch (_: Exception) {}
         }
     }
 
@@ -285,11 +294,5 @@ class PackZipInstaller(
         inputStream.use { stream ->
             installFromZipStream(stream, expectedSha256)
         }
-    }
-
-    private fun computeSha256(bytes: ByteArray): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val hash = digest.digest(bytes)
-        return hash.joinToString("") { "%02x".format(it) }
     }
 }

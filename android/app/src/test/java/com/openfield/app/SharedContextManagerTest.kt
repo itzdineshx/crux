@@ -52,6 +52,10 @@ class FakeTaskSessionDao : TaskSessionDao {
         return flowOf(sessions.values.sortedByDescending { it.updatedAt })
     }
 
+    override suspend fun getAllSessions(): List<TaskSessionEntity> {
+        return sessions.values.sortedByDescending { it.updatedAt }
+    }
+
     override suspend fun getSession(id: String): TaskSessionEntity? {
         return sessions[id]
     }
