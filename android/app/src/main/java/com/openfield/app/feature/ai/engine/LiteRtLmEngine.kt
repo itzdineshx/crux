@@ -98,38 +98,46 @@ class LiteRtLmEngine : LocalAiEngine {
                     AiBackend.CPU, AiBackend.AUTO -> Backend.CPU(optimalCpuThreads, optimalCpuThreads)
                 }
 
-                val backendLabel = when (preferredBackend) {
+                var backendLabel = when (preferredBackend) {
                     AiBackend.GPU -> "GPU"
                     AiBackend.CPU, AiBackend.AUTO -> "CPU (${optimalCpuThreads}T)"
                 }
 
                 val modelInfo = com.openfield.app.feature.ai.model.ModelCatalog.findByFileName(modelFile.name)
                 val supportsVision = modelInfo?.supportsVision ?: true
-                val engineConfig = EngineConfig(
-                    modelPath = modelFile.absolutePath,
-                    backend = targetBackend,
-                    visionBackend = if (supportsVision) visionBackend else null,
-                    maxNumTokens = modelInfo?.contextLength ?: 4096,
-                    maxNumImages = if (supportsVision) 1 else 0
-                )
+                val maxTokens = modelInfo?.contextLength ?: 4096
 
-                Log.i(
-                    TAG,
-                    "About to construct Engine: " +
-                        "path=${modelFile.absolutePath} " +
-                        "size=${modelFile.length()} " +
-                        "backend=$backendLabel"
-                )
-                val candidate = Engine(engineConfig)
-                Log.i(TAG, "Engine constructor returned. Calling initialize() on $backendLabel…")
-                // If the LiteRT-LM runtime version does not match the .litertlm container
-                // version, OR if a required sub-engine (audio/vision adapter) cannot be
-                // built for this backend, the native layer aborts inside this call.
-                // Neither OutOfMemoryError nor Throwable catches below will fire for that —
-                // the whole process dies with SIGABRT. The user must see the Loading state
-                // in the UI so that when a crash happens they know which action caused it.
                 val initStart = System.currentTimeMillis()
-                candidate.initialize()
+                val candidate = try {
+                    val engineConfig = EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = targetBackend,
+                        visionBackend = if (supportsVision) visionBackend else null,
+                        maxNumTokens = maxTokens,
+                        maxNumImages = if (supportsVision) 1 else 0
+                    )
+                    Log.i(
+                        TAG,
+                        "About to construct Engine: path=${modelFile.absolutePath} size=${modelFile.length()} backend=$backendLabel"
+                    )
+                    Engine(engineConfig).also { it.initialize() }
+                } catch (gpuError: Exception) {
+                    if (preferredBackend == AiBackend.GPU) {
+                        Log.w(TAG, "GPU backend failed (${gpuError.message}); falling back to CPU (${optimalCpuThreads}T)")
+                        backendLabel = "CPU (${optimalCpuThreads}T fallback)"
+                        val cpuBackend = Backend.CPU(optimalCpuThreads, optimalCpuThreads)
+                        val fallbackConfig = EngineConfig(
+                            modelPath = modelFile.absolutePath,
+                            backend = cpuBackend,
+                            visionBackend = if (supportsVision) cpuBackend else null,
+                            maxNumTokens = maxTokens,
+                            maxNumImages = if (supportsVision) 1 else 0
+                        )
+                        Engine(fallbackConfig).also { it.initialize() }
+                    } else {
+                        throw gpuError
+                    }
+                }
                 val initElapsed = System.currentTimeMillis() - initStart
                 PerformanceTracker.recordColdInit(initElapsed, backendLabel)
                 Log.i(TAG, "Engine.initialize() returned OK on $backendLabel in ${initElapsed}ms")
@@ -185,15 +193,17 @@ class LiteRtLmEngine : LocalAiEngine {
         val engine = activeEngine ?: throw AiEngineException("LiteRT-LM engine is not initialized")
 
         if (sessionId != null) {
-            val existing = sessionConversations[sessionId]
-            val existingConfig = sessionConfigs[sessionId]
-            if (existing != null && existing.isAlive && existingConfig == config) {
-                return existing
-            }
-            if (existing != null && existingConfig != config) {
-                try { existing.close() } catch (ignored: Exception) {}
-                sessionConversations.remove(sessionId)
-                sessionConfigs.remove(sessionId)
+            synchronized(sessionConversations) {
+                val existing = sessionConversations[sessionId]
+                val existingConfig = sessionConfigs[sessionId]
+                if (existing != null && existing.isAlive && existingConfig == config) {
+                    return existing
+                }
+                if (existing != null) {
+                    try { existing.close() } catch (ignored: Exception) {}
+                    sessionConversations.remove(sessionId)
+                    sessionConfigs.remove(sessionId)
+                }
             }
         }
 
@@ -217,96 +227,49 @@ class LiteRtLmEngine : LocalAiEngine {
 
         val conversation = engine.createConversation(convConfig)
         if (sessionId != null) {
-            sessionConversations.put(sessionId, conversation)?.close()
-            sessionConfigs[sessionId] = config
-            if (sessionConversations.size > 2) {
-                val oldest = sessionConversations.entries.iterator()
-                val evictedEntry = oldest.next()
-                val evictedKey = evictedEntry.key
-                val evicted = evictedEntry.value
-                oldest.remove()
-                sessionConfigs.remove(evictedKey)
-                evicted.close()
+            synchronized(sessionConversations) {
+                sessionConversations.put(sessionId, conversation)?.close()
+                sessionConfigs[sessionId] = config
+                if (sessionConversations.size > 2) {
+                    val oldest = sessionConversations.entries.iterator()
+                    val evictedEntry = oldest.next()
+                    val evictedKey = evictedEntry.key
+                    val evicted = evictedEntry.value
+                    oldest.remove()
+                    sessionConfigs.remove(evictedKey)
+                    try { evicted.close() } catch (ignored: Exception) {}
+                }
             }
         }
         return conversation
     }
 
-    override fun generateStream(
-        prompt: String,
-        config: AiGenerationConfig
-    ): Flow<String> = flow {
-        inferenceMutex.withLock {
-            val conversation = getOrCreateConversation(null, config)
-            activeConversation = conversation
-            val startTime = System.currentTimeMillis()
-            var isFirstToken = true
-            var emittedChunks = 0
-
-            try {
-                _engineState.value = AiEngineState.Generating(prompt)
-                val message = Message.user(Contents.of(prompt))
-                var accumulated = ""
-
-                conversation.sendMessageAsync(message).collect { responseMsg ->
-                    val chunkText = responseMsg.text
-
-                    if (chunkText.isNotEmpty()) {
-                        if (isFirstToken) {
-                            val ttft = System.currentTimeMillis() - startTime
-                            PerformanceTracker.recordTimeToFirstToken(ttft)
-                            isFirstToken = false
-                        }
-                        emittedChunks++
-
-                        if (chunkText.startsWith(accumulated) && accumulated.isNotEmpty()) {
-                            val delta = chunkText.substring(accumulated.length)
-                            accumulated = chunkText
-                            if (delta.isNotEmpty()) emit(delta)
-                        } else {
-                            accumulated += chunkText
-                            emit(chunkText)
-                        }
-                    }
-                }
-            } catch (c: CancellationException) {
-                conversation.cancelProcess()
-                throw c
-            } finally {
-                val duration = System.currentTimeMillis() - startTime
-                PerformanceTracker.recordGenerationStats(emittedChunks, duration)
-                try { conversation.close() } catch (ignored: Exception) {}
-                activeConversation = null
-                currentCapabilities?.let { _engineState.value = AiEngineState.Ready(it) }
-            }
-        }
-    }.flowOn(Dispatchers.Default)
-
-    override fun generateConversationStream(
-        sessionId: String,
-        prompt: String,
-        config: AiGenerationConfig
+    private fun streamWithConversation(
+        sessionId: String?,
+        promptLabel: String,
+        config: AiGenerationConfig,
+        closeOnFinish: Boolean,
+        messageBuilder: () -> Message
     ): Flow<String> = flow {
         inferenceMutex.withLock {
             val conversation = getOrCreateConversation(sessionId, config)
             activeConversation = conversation
             val startTime = System.currentTimeMillis()
-            var isFirstToken = true
+            var firstTokenAtMs = 0L
             var emittedChunks = 0
 
             try {
-                _engineState.value = AiEngineState.Generating(prompt)
-                val message = Message.user(Contents.of(prompt))
+                _engineState.value = AiEngineState.Generating(promptLabel)
+                val message = messageBuilder()
                 var accumulated = ""
 
                 conversation.sendMessageAsync(message).collect { responseMsg ->
                     val chunkText = responseMsg.text
 
                     if (chunkText.isNotEmpty()) {
-                        if (isFirstToken) {
-                            val ttft = System.currentTimeMillis() - startTime
-                            PerformanceTracker.recordTimeToFirstToken(ttft)
-                            isFirstToken = false
+                        if (firstTokenAtMs == 0L) {
+                            firstTokenAtMs = System.currentTimeMillis()
+                            PerformanceTracker.recordTimeToFirstToken(firstTokenAtMs - startTime)
                         }
                         emittedChunks++
 
@@ -324,74 +287,71 @@ class LiteRtLmEngine : LocalAiEngine {
                 conversation.cancelProcess()
                 throw c
             } finally {
-                val duration = System.currentTimeMillis() - startTime
-                PerformanceTracker.recordGenerationStats(emittedChunks, duration)
+                val endTime = System.currentTimeMillis()
+                // Measure true decode throughput excluding prefill/TTFT latency when multiple chunks arrive.
+                val decodeDurationMs = if (firstTokenAtMs > 0L && emittedChunks > 1) {
+                    (endTime - firstTokenAtMs).coerceAtLeast(1L)
+                } else {
+                    (endTime - startTime).coerceAtLeast(1L)
+                }
+                val decodeCount = if (firstTokenAtMs > 0L && emittedChunks > 1) emittedChunks - 1 else emittedChunks
+                PerformanceTracker.recordGenerationStats(decodeCount, decodeDurationMs)
+                if (closeOnFinish) {
+                    try { conversation.close() } catch (ignored: Exception) {}
+                }
                 activeConversation = null
                 currentCapabilities?.let { _engineState.value = AiEngineState.Ready(it) }
             }
         }
     }.flowOn(Dispatchers.Default)
+
+    override fun generateStream(
+        prompt: String,
+        config: AiGenerationConfig
+    ): Flow<String> = streamWithConversation(
+        sessionId = null,
+        promptLabel = prompt,
+        config = config,
+        closeOnFinish = true,
+        messageBuilder = { Message.user(Contents.of(prompt)) }
+    )
+
+    override fun generateConversationStream(
+        sessionId: String,
+        prompt: String,
+        config: AiGenerationConfig
+    ): Flow<String> = streamWithConversation(
+        sessionId = sessionId,
+        promptLabel = prompt,
+        config = config,
+        closeOnFinish = false,
+        messageBuilder = { Message.user(Contents.of(prompt)) }
+    )
 
     override fun generateWithImageStream(
         imagePath: String,
         prompt: String,
         config: AiGenerationConfig
     ): Flow<String> = flow {
-        inferenceMutex.withLock {
-            val caps = currentCapabilities ?: throw AiEngineException("Gemma 4 E2B model is not initialized")
-            if (!caps.supportsVision) {
-                throw AiEngineException("Vision capability is not available for the active configuration.")
-            }
-
-            val conversation = getOrCreateConversation(null, config)
-            activeConversation = conversation
-            val startTime = System.currentTimeMillis()
-            var isFirstToken = true
-            var emittedChunks = 0
-
-            try {
-                _engineState.value = AiEngineState.Generating(prompt)
-                val message = Message.user(
+        val caps = currentCapabilities ?: throw AiEngineException("Local AI model is not initialized")
+        if (!caps.supportsVision) {
+            throw AiEngineException("Vision capability is not available for ${caps.modelName}.")
+        }
+        streamWithConversation(
+            sessionId = null,
+            promptLabel = prompt,
+            config = config,
+            closeOnFinish = true,
+            messageBuilder = {
+                Message.user(
                     Contents.of(
                         Content.ImageFile(imagePath),
                         Content.Text(prompt)
                     )
                 )
-                var accumulated = ""
-
-                conversation.sendMessageAsync(message).collect { responseMsg ->
-                    val chunkText = responseMsg.text
-
-                    if (chunkText.isNotEmpty()) {
-                        if (isFirstToken) {
-                            val ttft = System.currentTimeMillis() - startTime
-                            PerformanceTracker.recordTimeToFirstToken(ttft)
-                            isFirstToken = false
-                        }
-                        emittedChunks++
-
-                        if (chunkText.startsWith(accumulated) && accumulated.isNotEmpty()) {
-                            val delta = chunkText.substring(accumulated.length)
-                            accumulated = chunkText
-                            if (delta.isNotEmpty()) emit(delta)
-                        } else {
-                            accumulated += chunkText
-                            emit(chunkText)
-                        }
-                    }
-                }
-            } catch (c: CancellationException) {
-                conversation.cancelProcess()
-                throw c
-            } finally {
-                val duration = System.currentTimeMillis() - startTime
-                PerformanceTracker.recordGenerationStats(emittedChunks, duration)
-                try { conversation.close() } catch (ignored: Exception) {}
-                activeConversation = null
-                currentCapabilities?.let { _engineState.value = AiEngineState.Ready(it) }
             }
-        }
-    }.flowOn(Dispatchers.Default)
+        ).collect { emit(it) }
+    }
 
     override fun cancelGeneration() {
         activeConversation?.cancelProcess()
