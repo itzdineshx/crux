@@ -2,6 +2,39 @@
 
 The next build keeps the First Aid and Wilderness Survival packs out of new official distribution while their scope and source metadata are under review. Existing user-installed copies stay in the local library. Publisher and license fields may be unavailable for older packs.
 
+## Version 1.2.0 — Multi-Model Switcher, Encrypted Backups, Real-Time History & Performance Release
+
+**Release Date:** December 2026
+
+CRUX v1.2.0 introduces a 3-tier local `.litertlm` model catalog with a ChatGPT-style in-chat model switcher, optional AES-256-GCM encrypted v2 backups, persistent history across all modes, inline multi-mode Chat routing fixes, new document formats, widgets, flashcards, offline task reminders, and engine runtime/performance tuning.
+
+### Highlights & Key Improvements
+
+1. **Multi-Model Catalog & ChatGPT-Style Switcher:**
+   - Added optional **Gemma 4 E4B IT** (Flagship, 8 GB+ RAM, Vision + Text) and **Qwen3 0.6B (INT8)** (Lite · Text-only, 3–4 GB RAM) alongside the default **Gemma 4 E2B IT** (`ModelCatalog`, `ModelSwitcherSheet`).
+   - Fixed `ModelStorageManager` and `ModelRepository` so all catalog models are properly recognized when installed, verified by exact size/SHA-256, switched, and locally imported.
+   - `LiteRtLmEngine` disables vision adapter/image slots for text-only models; `ImageAnalysisScreen` shows a clear notice when vision is unavailable.
+2. **Inference & Performance Enhancements:**
+   - Added safe Java-side `GPU` → `CPU` fallback in `LiteRtLmEngine` with cleanup of failed GPU instances.
+   - Added **Inference Backend** (`CPU (Recommended)` / `GPU (Experimental)`) and **CPU Threads** pickers in Settings, persisted and applied on model load.
+   - Synchronized conversation cache access, deduplicated streaming logic, fixed decode tok/s tracking to exclude prefill/TTFT latency, and added `onTrimMemory` idle KV-cache eviction.
+   - Expanded **Inference Diagnostics** in Settings with active backend and cold load time.
+3. **Chat Multi-Mode Routing & Productivity:**
+   - Routed inline chat modes through `ChatModeRouter`, preserving settings/memory on regenerate, keeping multi-turn modes sticky, preserving `imageUri` on edit/branch, and replacing blank error bubbles with clear system messages.
+   - Added **inline citation preview** in Document Q&A and a **10-step undo stack** in Create & Write.
+4. **Encrypted Backups & Real-Time History:**
+   - Upgraded `BackupManager` to **v2** (backwards-compatible with v1) covering saved answers, collections, tasks, task sessions, and settings, with optional **AES-256-GCM + PBKDF2** passphrase encryption.
+   - Added real-time persistent history sheets for Image Analysis (with local thumbnails), Learn, Problem Solver, Create & Write, AI Tools, Document Q&A, Cross-Source Q&A, and Calculator.
+   - Added **Share as Markdown** exports (Home, Chat, Learn, Problem Solver), conversation pinning, and **Verify Model Integrity** in Settings.
+5. **New Formats, Widgets & Study Tools:**
+   - Added `.docx`, `.html`, `.htm`, `.csv`, `.tsv`, `.md`, and `.txt` document import alongside PDF.
+   - Added 90° image rotation, home-screen **Quick Actions widget**, offline **WorkManager** task due-date reminders, and **Flashcards** review mode in Learn.
+6. **Hardening & Release Fixes:**
+   - Canonical `itzdineshx/crux` catalog URLs, HTTPS-enforced release checks, Android 15 `ModelDownloadService` `onTimeout` handling, redirect/retry download resumption, streaming SHA-256 pack verification, and release v2/v3 signing parity.
+   - Removed unsafe `!!` assertions in `SpeechToTextEngine`, `PdfTextExtractor`, `ImageAnalysisScreen`, `ProblemSolverScreen`, and `TaskAutomationScreen`, and guarded `CitationValidator` JSON decoding.
+
+---
+
 ## Version 1.1.2 — Chat UX, Security, Voice Call & Stability Release
 
 **Release Date:** December 2026
