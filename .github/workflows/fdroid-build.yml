@@ -1,0 +1,135 @@
+name: F-Droid Build Verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/fdroid-build.yml'
+      - 'docs/fdroid/com.openfield.app.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fdroid-build:
+    name: fdroid lint & fdroid build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install fdroidserver
+        run: |
+          python -m pip install --upgrade pip -q
+          python -m pip install fdroidserver -q
+          fdroid --version
+
+      - name: Ensure Android SDK 35 components
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          echo "Using SDK: $SDK"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install SHA-256 verified Gradle 9.7.1 (gradlew-fdroid contract)
+        run: |
+          GRADLE_DIR="$HOME/gradle-9.7.1"
+          ZIP="$HOME/gradle-9.7.1-bin.zip"
+          curl -fsSL "https://services.gradle.org/distributions/gradle-9.7.1-bin.zip" -o "$ZIP"
+          echo "acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a  $ZIP" | sha256sum -c -
+          mkdir -p "$GRADLE_DIR"
+          unzip -q "$ZIP" -d "$GRADLE_DIR"
+          rm -f "$ZIP"
+          cat > "$HOME/gradlew-fdroid-ci" <<EOF
+          #!/usr/bin/env bash
+          set -euo pipefail
+          exec "$GRADLE_DIR/gradle-9.7.1/bin/gradle" --no-daemon "\$@"
+          EOF
+          chmod +x "$HOME/gradlew-fdroid-ci"
+
+      - name: Prepare local fdroiddata workspace
+        run: |
+          WORK="$RUNNER_TEMP/fdroiddata"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          mkdir -p "$WORK/config" "$WORK/metadata" "$WORK/build" "$WORK/srclibs" "$WORK/logs" "$WORK/unsigned"
+          cat > "$WORK/config.yml" <<EOF
+          sdk_path: $SDK
+          gradle: $HOME/gradlew-fdroid-ci
+          accepted_licences:
+            - Apache-2.0
+          EOF
+          cat > "$WORK/config/categories.yml" <<'EOF'
+          Science & Education:
+            name:
+              en-US: Science & Education
+          EOF
+          cp docs/fdroid/com.openfield.app.yml "$WORK/metadata/com.openfield.app.yml"
+
+      - name: Run fdroid lint
+        run: |
+          cd "$RUNNER_TEMP/fdroiddata"
+          fdroid lint com.openfield.app
+
+      - name: Run fdroid build -v -l com.openfield.app
+        run: |
+          cd "$RUNNER_TEMP/fdroiddata"
+          mkdir -p build
+          git clone https://github.com/itzdineshx/crux.git build/com.openfield.app
+          fdroid build -v -l com.openfield.app 2>&1 | tee "$RUNNER_TEMP/fdroid-build.log"
+
+      - name: Verify F-Droid output APK
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/fdroiddata"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          SUMMARY="$RUNNER_TEMP/fdroid-summary.txt"
+          APKS=("$WORK"/unsigned/*.apk)
+          if [ ! -e "${APKS[0]}" ]; then
+            echo "ERROR: No unsigned APK produced in $WORK/unsigned/" | tee -a "$SUMMARY"
+            exit 1
+          fi
+          {
+            echo "=== F-Droid Build Verification Summary ==="
+            echo "fdroidserver: $(fdroid --version)"
+            for f in "${APKS[@]}"; do
+              echo "APK_PATH=$f"
+              echo "APK_SIZE=$(stat -c%s "$f")"
+              echo "APK_SHA256=$(sha256sum "$f" | awk '{print $1}')"
+              echo "--- aapt dump badging ---"
+              "$SDK/build-tools/35.0.0/aapt" dump badging "$f" | head -n 6
+              echo "--- Native Libraries ---"
+              unzip -l "$f" | grep 'lib/' || true
+              echo "--- Forbidden Artifact Check ---"
+              unzip -l "$f" | grep -iE 'mlkit|play-services|firebase|datatransport|gms' || echo "0 matches"
+              echo "--- Signature Check ---"
+              unzip -l "$f" | grep -E 'META-INF/.*\.(RSA|DSA|EC|SF)$' || echo "UNSIGNED (no META-INF signature files)"
+            done
+          } | tee "$SUMMARY"
+          cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload F-Droid unsigned APK and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fdroid-build-v1.2.1
+          path: |
+            ${{ runner.temp }}/fdroiddata/unsigned/*.apk
+            ${{ runner.temp }}/fdroiddata/logs/*.log
+            ${{ runner.temp }}/fdroid-build.log
+            ${{ runner.temp }}/fdroid-summary.txt
+          if-no-files-found: warn
