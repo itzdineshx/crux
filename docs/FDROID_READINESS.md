@@ -41,10 +41,13 @@ Status: **FOSS OCR migration, Gradle wrapper verification, dependency audit, and
 - Replaced `gradle-wrapper.jar` with the verified official `9.7.1` jar, added `distributionSha256Sum` to `gradle-wrapper.properties`, and removed both stale backup files.
 
 ### 3. Release runtime dependency graph audit (`releaseRuntimeClasspath`)
-Verified **0 matches** for `mlkit`, `play-services`, `firebase`, `datatransport`, `crashlytics`, `analytics`, `gms`, `adjust`, `mixpanel`, `amplitude`, and `sentry`:
-- `cz.adaptech.tesseract4android:tesseract4android:4.9.0` -> `androidx.annotation:annotation:1.9.1` (Apache-2.0)
-- `com.google.ai.edge.litertlm:litertlm-android:0.19.1` -> `com.google.code.gson:gson:2.14.0` -> `com.google.errorprone:error_prone_annotations:2.48.0` (Apache-2.0)
-- `com.tom-roush:pdfbox-android:2.0.27.0` -> `org.bouncycastle:*:1.72` (Apache-2.0 / MIT-style)
+Enumerated **130 unique `group:artifact` pairs across 46 Maven groups** — verified **0 matches** for `mlkit`, `play-services`, `firebase`, `datatransport`, `crashlytics`, `analytics`, `gms`, `adjust`, `mixpanel`, `amplitude`, and `sentry`:
+- `androidx.*` (31 groups) — Apache-2.0
+- `com.google.accompanist`, `com.google.guava`, `com.squareup.okhttp3`, `com.squareup.okio`, `io.coil-kt`, `org.jetbrains*`, `org.jspecify` — Apache-2.0
+- `cz.adaptech.tesseract4android:tesseract4android:4.9.0` (Apache-2.0, JitPack; supports `publishToMavenLocal` for building from source in `srclibs`) -> `androidx.annotation:annotation:1.9.1`
+  - Bundled native libraries verified from upstream README: **Tesseract 5** (Apache-2.0), **Leptonica 1.85.0** (BSD-2-Clause), **libjpeg v9f** (IJG permissive), **libpng 1.6.48** (libpng license).
+- `com.google.ai.edge.litertlm:litertlm-android:0.19.1` (Apache-2.0) -> `com.google.code.gson:gson:2.14.0` -> `com.google.errorprone:error_prone_annotations:2.48.0` (Apache-2.0)
+- `com.tom-roush:pdfbox-android:2.0.27.0` (Apache-2.0) -> `org.bouncycastle:*:1.72` (Bouncy Castle MIT-style permissive)
 
 ### 4. `catalog/packs/*.zip` audit
 - Contains 9 small ZIP archives (`2 KB`–`22 KB`) generated deterministically from plain-text Markdown/JSON definitions inside `scripts/package_knowledge_packs.py`.
@@ -54,11 +57,13 @@ Verified **0 matches** for `mlkit`, `play-services`, `firebase`, `datatransport`
 - Note: `first_aid` and `wilderness_survival` remain marked `"distribution_status": "review"` and are excluded from official GitHub Release staging.
 
 ### 5. Downloadable AI models (explicit user initiation only)
-| Model | Repository (Pinned Commit) | Size | SHA-256 | Vision | Note |
-|---|---|---|---|---|---|
-| Gemma 4 E2B IT (Default) | `litert-community/gemma-4-E2B-it-litert-lm` (`2e12bfd8...`) | `2.58 GB` | `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` | Yes | Downloaded outside F-Droid during setup |
-| Gemma 4 E4B IT (Optional) | `litert-community/gemma-4-E4B-it-litert-lm` (`b36a4801...`) | `3.25 GB` | `5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d` | Yes | Optional flagship upgrade |
-| Qwen3 0.6B INT8 (Optional) | `litert-community/Qwen3-0.6B` (`8d42ab5f...`) | `585 MB` | `c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108` | No | Optional text-only lite model (Apache-2.0) |
+All three Hugging Face repositories were verified directly via the Hugging Face API (`gated=False`, `license:apache-2.0`, `cardData.license=apache-2.0`):
+
+| Model | Repository (Pinned Commit) | License | Size | SHA-256 | Vision | Note |
+|---|---|---|---|---|---|---|
+| Gemma 4 E2B IT (Default) | `litert-community/gemma-4-E2B-it-litert-lm` (`2e12bfd8...`) | `Apache-2.0` | `2.58 GB` | `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` | Yes | Downloaded outside F-Droid during setup |
+| Gemma 4 E4B IT (Optional) | `litert-community/gemma-4-E4B-it-litert-lm` (`b36a4801...`) | `Apache-2.0` | `3.25 GB` | `5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d` | Yes | Optional flagship upgrade |
+| Qwen3 0.6B INT8 (Optional) | `litert-community/Qwen3-0.6B` (`8d42ab5f...`) | `Apache-2.0` | `585 MB` | `c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108` | No | Optional text-only lite model |
 
 ## Remaining verification before requesting fresh F-Droid review
 1. Run `fdroid lint com.openfield.app` and `fdroid build -v -l com.openfield.app` on a host with `fdroidserver` installed (not available in this Windows workstation environment).

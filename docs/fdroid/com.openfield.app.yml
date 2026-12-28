@@ -4,7 +4,7 @@ License: Apache-2.0
 AuthorName: itzdineshx
 SourceCode: https://github.com/itzdineshx/crux
 IssueTracker: https://github.com/itzdineshx/crux/issues
-Changelog: https://github.com/itzdineshx/crux/blob/master/docs/RELEASE_NOTES.md
+Changelog: https://github.com/itzdineshx/crux/blob/HEAD/docs/RELEASE_NOTES.md
 
 AutoName: CRUX
 Summary: Offline-first Android AI companion for chat, documents, images, and learning
@@ -18,11 +18,8 @@ Description: |-
     Features:
     * On-device chat, learning tutor, guided problem solver, and writing workspace
     * Local PDF, DOCX, Markdown, CSV, HTML, and TXT import with FTS4 retrieval
-    * Offline OCR for scanned PDFs and images via Tesseract4Android (Apache-2.0)
-      with optional user-initiated download of eng.traineddata (tessdata_fast,
-      Apache-2.0, 3.9 MB, SHA-256 verified)
-    * Multi-model catalog (Gemma 4 E2B IT, Gemma 4 E4B IT, Qwen3 0.6B INT8) with
-      pinned Hugging Face commits and SHA-256 verification
+    * Offline OCR for scanned PDFs and images via Tesseract4Android (Apache-2.0) with optional user-initiated download of eng.traineddata (tessdata_fast, Apache-2.0, 3.9 MB, SHA-256 verified)
+    * Multi-model catalog (Gemma 4 E2B IT, Gemma 4 E4B IT, Qwen3 0.6B INT8) with pinned Hugging Face commits and SHA-256 verification
     * Optional AES-256-GCM encrypted local backups
 
     Requires Android 8.0+ on ARM64 (arm64-v8a).
@@ -43,6 +40,5 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-UpdateCheckData: ^v([0-9]+\.[0-9]+\.[0-9]+)$
 CurrentVersion: 1.2.1
 CurrentVersionCode: 16

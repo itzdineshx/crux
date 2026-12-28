@@ -229,7 +229,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 | **Local AI Model** | Gemma 4 E2B IT | `litertlm` artifact | 2.58 GB quantized instruction-tuned model |
 | **Local Database** | Room over SQLite | 2.7.2 | Room v9 with FTS4 full-text search |
 | **Document Parsing**| PDFBox Android | 2.0.27.0 | Page-aware PDF text extraction |
-| **Vision / OCR** | ML Kit Text Recognition| 16.0.1 | 100% on-device offline OCR |
+| **Vision / OCR** | Tesseract4Android | 4.9.0 | Apache-2.0 offline OCR (optional `tessdata_fast`, 3.9 MB) |
 | **Speech Audio** | Android Native Speech | API 26+ | `SpeechRecognizer` (STT) & `TextToSpeech` (TTS) |
 | **Background Work** | AndroidX WorkManager | 2.9.1 | Durable background tasks & pack downloads |
 | **Build & Tooling** | Android Gradle Plugin | 9.3.1 (Gradle 9.7.1) | ProGuard, KSP 2.3.14, Lint Vital |
@@ -241,7 +241,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 ### Option 1: Install Pre-Built APK (Ready to Use)
 1. Download the latest official release APK from **[GitHub Releases](https://github.com/itzdineshx/crux/releases/latest)**:
    - **Production APK:** `app-release.apk` (`v1.2.1`, `arm64-v8a`, R8 Minified)
-   - **Size:** `~48.36 MB (50,711,744 bytes)`
+   - **Size:** `~43.18 MB (45,279,433 bytes)` *(signed `arm64-v8a` release APK)*
    - **SHA-256 Checksum:** Verify against `checksums.txt` attached to the corresponding [GitHub Release](https://github.com/itzdineshx/crux/releases/latest) (`Get-FileHash app-release.apk -Algorithm SHA256` on Windows or `sha256sum app-release.apk` on Linux/macOS).
 2. Open the APK on your Android device (ensure "Install from unknown sources" is enabled).
 3. On first launch, download or sideload the **Gemma 4 E2B IT** model (~2.58 GB) via the Model Setup screen.
@@ -259,7 +259,7 @@ CRUX implements modern Android Clean Architecture with unidirectional data flow 
 git clone https://github.com/itzdineshx/crux.git
 cd crux/android
 
-# 2. Run unit tests (352 tests)
+# 2. Run unit tests (381 tests)
 .\gradlew.bat testDebugUnitTest
 
 # 3. Run Android Lint verification
