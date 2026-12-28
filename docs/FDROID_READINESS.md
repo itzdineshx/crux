@@ -65,18 +65,35 @@ All three Hugging Face repositories were verified directly via the Hugging Face 
 | Gemma 4 E4B IT (Optional) | `litert-community/gemma-4-E4B-it-litert-lm` (`b36a4801...`) | `Apache-2.0` | `3.25 GB` | `5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d` | Yes | Optional flagship upgrade |
 | Qwen3 0.6B INT8 (Optional) | `litert-community/Qwen3-0.6B` (`8d42ab5f...`) | `Apache-2.0` | `585 MB` | `c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108` | No | Optional text-only lite model |
 
-## F-Droid `fdroidserver` verification (2026-12-28, WSL Ubuntu 24.04, `fdroidserver 2.4.6`)
+## F-Droid `fdroidserver` verification
+
+### GitHub Actions `ubuntu-latest` CI — **PASSED** (2026-12-28)
+- **Workflow:** `.github/workflows/fdroid-build.yml` (`3bcaaa2`)
+- **Run URL:** https://github.com/itzdineshx/crux/actions/runs/52203932271
+- **Target metadata / tag:** `docs/fdroid/com.openfield.app.yml` building immutable tag `v1.2.1` (`8ea9a0c`, `versionCode 16`)
+- **Steps passed (`conclusion: success`):**
+  - `Install fdroidserver`
+  - `Ensure Android SDK 35 components` (`platform-tools`, `platforms;android-35`, `build-tools;35.0.0`)
+  - `Install SHA-256 verified Gradle 9.7.1 (gradlew-fdroid contract)` (`acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a`)
+  - `Run fdroid lint` (`fdroid lint com.openfield.app`)
+  - `Run fdroid build -v -l com.openfield.app` (R8, shrinking, and source scanning 100% enabled; `scandelete: [catalog/packs]` removes the 9 plain-text pack ZIPs during build)
+  - `Verify F-Droid output APK` (verifies `aapt dump badging`, `lib/`, forbidden-artifact check, unsigned `META-INF`, and `sha256sum` inside the workflow step summary)
+  - `Upload F-Droid unsigned APK and logs` — artifact **`fdroid-build-v1.2.1`** (ID `18012858236`, `28,511,473` bytes compressed)
+- **Note on exact APK SHA-256 / logs:** Unauthenticated GitHub API requests cannot download workflow artifacts or job logs directly; download `fdroid-build-v1.2.1` from the run URL above (when signed in to GitHub) to read `fdroid-summary.txt`, `fdroid-build.log`, and the unsigned APK.
+
+### Local WSL2 Ubuntu 24.04 (`fdroidserver 2.4.6`)
 - **`fdroid lint com.openfield.app`**: **PASSED (`LINT_EXIT=0`, 0 warnings, 0 errors)** against `docs/fdroid/com.openfield.app.yml`.
 - **`fdroid build -v -l com.openfield.app` (tag `v1.2.1` / `8ea9a0c`)**:
   - `gradlew -PfdroidUnsignedBuild=true clean`: **PASSED** (verified official Gradle `9.7.1` distribution).
-  - Source scanner (`suss` + archive checks): **0 errors** after adding `scandelete: [catalog/packs]` (all 9 pack ZIPs removed cleanly during build while staying intact in git and GitHub Releases; `gradle-wrapper.jar` stripped as expected).
-  - Source tarball created; JitPack `cz.adaptech.tesseract4android:tesseract4android:4.9.0` resolved cleanly inside WSL.
-  - Native library merge (`libtesseract.so`, `libleptonica.so`, `libjpeg.so`, `libpngx.so`, `liblitertlm_jni.so`), `kspReleaseKotlin`, `compileReleaseKotlin`, and `compileReleaseJavaWithJavac`: **all PASSED**.
-  - **Incomplete:** `minifyReleaseWithR8` stalled due to WSL2/host RAM exhaustion (`7.9 GB` total, `0.6 GB` free; `Wsl/Service/0x8007274c`). `fdroid build` must be re-run on a host with more free RAM (or Linux CI) to produce and verify the final `fdroid`-built unsigned APK.
+  - Source scanner (`suss` + archive checks): **0 errors** after adding `scandelete: [catalog/packs]`.
+  - JitPack `cz.adaptech.tesseract4android:tesseract4android:4.9.0`, native library merge, `kspReleaseKotlin`, `compileReleaseKotlin`, and `compileReleaseJavaWithJavac`: **all PASSED**.
+  - Local run did **not** finish `minifyReleaseWithR8` due to host/WSL2 memory constraints (`7.87 GB` total host RAM, `3.8 GiB` WSL2 VM + `1.0 GiB` swap; preserved log `fdroid_build_v1.2.1_failed_task1120.log`).
 - Also fixed `android/gradlew` executable permission bit in Git (`100644` -> `100755`).
 
 ## Remaining verification before requesting fresh F-Droid review
-1. Complete `fdroid build -v -l com.openfield.app` on a machine with sufficient RAM (or F-Droid/GitLab CI) and verify the output APK's `aapt dump badging`, ABI, libs, and SHA-256.
+1. Download artifact `fdroid-build-v1.2.1` from run [`52203932271`](https://github.com/itzdineshx/crux/actions/runs/52203932271) and inspect `fdroid-summary.txt` to record the CI-built unsigned APK's exact `sha256sum` if needed for RFP #5142.
+2. Run ARM64 physical-device verification (fresh launch, explicit English OCR data download & SHA-256 check, rotated camera photo OCR, multi-page scanned PDF OCR, Document Q&A citations, airplane-mode offline use, cancel/retry/error handling).
+3. Capture genuine device screenshots into `fastlane/metadata/android/en-US/images/phoneScreenshots/`.
 2. Run ARM64 physical-device verification (first launch, Settings OCR data download, image OCR with rotated camera photo, multi-page scanned PDF OCR, Document Q&A citations, and airplane-mode offline operation).
 3. Add real device screenshots to `fastlane/metadata/android/en-US/images/phoneScreenshots/`.
 4. Confirm with F-Droid reviewers whether `catalog/packs/*.zip` should remain in the repository or be moved/generated solely in the release workflow.
