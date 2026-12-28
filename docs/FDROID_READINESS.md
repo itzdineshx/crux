@@ -65,8 +65,18 @@ All three Hugging Face repositories were verified directly via the Hugging Face 
 | Gemma 4 E4B IT (Optional) | `litert-community/gemma-4-E4B-it-litert-lm` (`b36a4801...`) | `Apache-2.0` | `3.25 GB` | `5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d` | Yes | Optional flagship upgrade |
 | Qwen3 0.6B INT8 (Optional) | `litert-community/Qwen3-0.6B` (`8d42ab5f...`) | `Apache-2.0` | `585 MB` | `c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108` | No | Optional text-only lite model |
 
+## F-Droid `fdroidserver` verification (2026-12-28, WSL Ubuntu 24.04, `fdroidserver 2.4.6`)
+- **`fdroid lint com.openfield.app`**: **PASSED (`LINT_EXIT=0`, 0 warnings, 0 errors)** against `docs/fdroid/com.openfield.app.yml`.
+- **`fdroid build -v -l com.openfield.app` (tag `v1.2.1` / `8ea9a0c`)**:
+  - `gradlew -PfdroidUnsignedBuild=true clean`: **PASSED** (verified official Gradle `9.7.1` distribution).
+  - Source scanner (`suss` + archive checks): **0 errors** after adding `scandelete: [catalog/packs]` (all 9 pack ZIPs removed cleanly during build while staying intact in git and GitHub Releases; `gradle-wrapper.jar` stripped as expected).
+  - Source tarball created; JitPack `cz.adaptech.tesseract4android:tesseract4android:4.9.0` resolved cleanly inside WSL.
+  - Native library merge (`libtesseract.so`, `libleptonica.so`, `libjpeg.so`, `libpngx.so`, `liblitertlm_jni.so`), `kspReleaseKotlin`, `compileReleaseKotlin`, and `compileReleaseJavaWithJavac`: **all PASSED**.
+  - **Incomplete:** `minifyReleaseWithR8` stalled due to WSL2/host RAM exhaustion (`7.9 GB` total, `0.6 GB` free; `Wsl/Service/0x8007274c`). `fdroid build` must be re-run on a host with more free RAM (or Linux CI) to produce and verify the final `fdroid`-built unsigned APK.
+- Also fixed `android/gradlew` executable permission bit in Git (`100644` -> `100755`).
+
 ## Remaining verification before requesting fresh F-Droid review
-1. Run `fdroid lint com.openfield.app` and `fdroid build -v -l com.openfield.app` on a host with `fdroidserver` installed (not available in this Windows workstation environment).
+1. Complete `fdroid build -v -l com.openfield.app` on a machine with sufficient RAM (or F-Droid/GitLab CI) and verify the output APK's `aapt dump badging`, ABI, libs, and SHA-256.
 2. Run ARM64 physical-device verification (first launch, Settings OCR data download, image OCR with rotated camera photo, multi-page scanned PDF OCR, Document Q&A citations, and airplane-mode offline operation).
 3. Add real device screenshots to `fastlane/metadata/android/en-US/images/phoneScreenshots/`.
 4. Confirm with F-Droid reviewers whether `catalog/packs/*.zip` should remain in the repository or be moved/generated solely in the release workflow.

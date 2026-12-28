@@ -32,6 +32,8 @@ Builds:
     versionCode: 16
     commit: v1.2.1
     subdir: android/app
+    scandelete:
+      - catalog/packs
     gradle:
       - yes
     gradleprops:
