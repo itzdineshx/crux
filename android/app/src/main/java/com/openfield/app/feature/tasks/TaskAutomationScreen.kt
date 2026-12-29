@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
@@ -107,6 +108,9 @@ fun TaskAutomationScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var taskToEdit by remember { mutableStateOf<TaskItemEntity?>(null) }
     var taskToDelete by remember { mutableStateOf<TaskItemEntity?>(null) }
+    var taskForPlugin by remember { mutableStateOf<TaskItemEntity?>(null) }
+    val pendingPluginAction by repository.appPluginManager.pendingAction.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var activeHandoff by remember { mutableStateOf<SharedContextHandoff?>(null) }
 
     LaunchedEffect(Unit) {
@@ -172,6 +176,22 @@ fun TaskAutomationScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            pendingPluginAction?.let { action ->
+                item {
+                    com.openfield.app.feature.plugins.PendingPluginActionCard(
+                        action = action,
+                        onConfirm = {
+                            val res = repository.appPluginManager.executePendingAction { title, notes ->
+                                scope.launch { repository.createTask(title = title, description = notes) }
+                            }
+                            res.onFailure { err ->
+                                android.widget.Toast.makeText(context, err.message ?: "Action failed", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        onDismiss = { repository.appPluginManager.dismissPendingAction() }
+                    )
+                }
+            }
             activeHandoff?.let { handoff ->
                 item {
                     ActiveContextBanner(
@@ -302,6 +322,7 @@ fun TaskAutomationScreen(
                             repository.exportTaskToWriter(task)
                             onNavigateToWriter?.invoke()
                         },
+                        onRunWithPlugin = { taskForPlugin = task },
                         onDelete = { taskToDelete = task }
                     )
                 }
@@ -338,6 +359,61 @@ fun TaskAutomationScreen(
         )
     }
 
+    taskForPlugin?.let { task ->
+        val enabledPlugins = repository.appPluginManager.plugins.collectAsState().value.filter {
+            it.isEnabled && it.id != com.openfield.app.feature.plugins.AppPluginManager.PLUGIN_CRUX_TASKS
+        }
+        AlertDialog(
+            onDismissRequest = { taskForPlugin = null },
+            title = { Text("Run Task with Plugin") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, color = OpenFieldNavyText)
+                    )
+                    if (enabledPlugins.isEmpty()) {
+                        Text("No external app plugins are enabled. Enable them in Plugins & Apps.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        enabledPlugins.forEach { plugin ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val pm = repository.appPluginManager
+                                        when (plugin.id) {
+                                            com.openfield.app.feature.plugins.AppPluginManager.PLUGIN_WHATSAPP ->
+                                                pm.stageWhatsappMessage("", "${task.title}${if (task.description.isNotBlank()) "\n${task.description}" else ""}")
+                                            com.openfield.app.feature.plugins.AppPluginManager.PLUGIN_EMAIL ->
+                                                pm.stageEmail("", task.title, task.description)
+                                            com.openfield.app.feature.plugins.AppPluginManager.PLUGIN_SMS ->
+                                                pm.stageSmsMessage("", "${task.title}${if (task.description.isNotBlank()) " - ${task.description}" else ""}")
+                                            com.openfield.app.feature.plugins.AppPluginManager.PLUGIN_CALENDAR ->
+                                                pm.stageCalendarEvent(task.title, task.description)
+                                            com.openfield.app.feature.plugins.AppPluginManager.PLUGIN_CLOCK ->
+                                                pm.stageAlarm(9, 0, task.title)
+                                            com.openfield.app.feature.plugins.AppPluginManager.PLUGIN_BROWSER ->
+                                                pm.stageBrowserAction(task.title)
+                                        }
+                                        taskForPlugin = null
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(plugin.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, color = OpenFieldNavyText))
+                                Text("Select", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldPrimaryBlue))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { taskForPlugin = null }) { Text("Close") }
+            }
+        )
+    }
+
     // Delete Confirmation Dialog
     ConfirmationDialog(
         show = taskToDelete != null,
@@ -362,6 +438,7 @@ private fun TaskCard(
     onToggleSubtask: (String) -> Unit,
     onEdit: () -> Unit,
     onExportToWriter: () -> Unit,
+    onRunWithPlugin: () -> Unit,
     onDelete: () -> Unit
 ) {
     var isExpanded by remember { mutableStateOf(false) }
@@ -442,6 +519,14 @@ private fun TaskCard(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = onRunWithPlugin, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Extension,
+                            contentDescription = "Run with Plugin",
+                            tint = OpenFieldPrimaryBlue,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                     IconButton(onClick = onExportToWriter, modifier = Modifier.size(28.dp)) {
                         Icon(
                             imageVector = Icons.Default.EditNote,

@@ -53,6 +53,9 @@ class OpenFieldApplication : Application() {
             modelRepository = modelRepository,
             aiEngine = aiEngine
         )
+        aiEngine.setToolProvider(
+            com.google.ai.edge.litertlm.tool(repository.appPluginManager.mobileTools)
+        )
     }
 
     @Suppress("DEPRECATION")

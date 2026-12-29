@@ -328,6 +328,21 @@ fun ChatScreen(
                         )
                     }
                 }
+                val pendingPluginAction by repository.appPluginManager.pendingAction.collectAsState()
+                pendingPluginAction?.let { action ->
+                    com.openfield.app.feature.plugins.PendingPluginActionCard(
+                        action = action,
+                        onConfirm = {
+                            val res = repository.appPluginManager.executePendingAction { title, notes ->
+                                scope.launch { repository.createTask(title = title, description = notes) }
+                            }
+                            res.onFailure { err ->
+                                android.widget.Toast.makeText(context, err.message ?: "Action failed", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        onDismiss = { repository.appPluginManager.dismissPendingAction() }
+                    )
+                }
                 val maxTokens = (modelState as? ModelInstallationState.Installed)?.activeModel?.contextLength
                     ?: TokenBudgetEstimator.DEFAULT_MAX_TOKENS
                 val usedTokens = remember(messages, inputMessage) {

@@ -1,5 +1,7 @@
 package com.openfield.app.feature.setup
 
+import android.app.ActivityManager
+import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -7,6 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import com.openfield.app.feature.ai.model.ModelInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,7 +183,23 @@ fun ModelSetupScreen(
             // Storage & Hardware Readiness Card
             val freeBytes = (state as? ModelInstallationState.NotInstalled)?.availableDiskSpaceBytes ?: 0L
             val freeGb = freeBytes / (1024.0 * 1024.0 * 1024.0)
-            val hasEnoughSpace = state !is ModelInstallationState.NotInstalled || freeGb >= 3.5
+            val deviceTotalRamGb = remember(context) {
+                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                val memInfo = ActivityManager.MemoryInfo()
+                am?.getMemoryInfo(memInfo)
+                memInfo.totalMem / (1024.0 * 1024.0 * 1024.0)
+            }
+            val cpuCores = remember { Runtime.getRuntime().availableProcessors() }
+            val recommendedModel = remember(deviceTotalRamGb, freeGb) {
+                when {
+                    deviceTotalRamGb >= 7.5 && freeGb >= 4.0 -> ModelCatalog.GEMMA_4_E4B
+                    deviceTotalRamGb >= 4.5 && freeGb >= 3.0 -> ModelCatalog.GEMMA_4_E2B
+                    else -> ModelCatalog.QWEN_3_0_6B
+                }
+            }
+            var selectedModel by remember(recommendedModel) { mutableStateOf(recommendedModel) }
+            val requiredGb = (selectedModel.sizeBytes / (1024.0 * 1024.0 * 1024.0)) + 0.5
+            val hasEnoughSpace = state !is ModelInstallationState.NotInstalled || freeGb >= requiredGb
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -208,14 +230,20 @@ fun ModelSetupScreen(
 
                     Column {
                         Text(
-                            text = if (hasEnoughSpace) "Storage Ready" else "Low Storage Warning",
+                            text = if (hasEnoughSpace) "Device Ready · ${recommendedModel.shortName} Recommended" else "Low Storage Warning",
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = OpenFieldNavyText
                             )
                         )
                         Text(
-                            text = String.format(Locale.getDefault(), "Available: %.1f GB · Required: 3.5 GB", freeGb),
+                            text = String.format(
+                                Locale.getDefault(),
+                                "%.1f GB RAM · %d cores · %.1f GB free",
+                                deviceTotalRamGb,
+                                cpuCores,
+                                freeGb
+                            ),
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = OpenFieldSecondaryText,
                                 fontSize = 12.sp
@@ -270,82 +298,113 @@ fun ModelSetupScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Model Specification Card
-            Card(
+            // Model Catalog Picker (Device-recommended + all other models)
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                shape = CardShape,
-                colors = CardDefaults.cardColors(containerColor = OpenFieldCardBackground),
-                border = BorderStroke(1.dp, OpenFieldCardBorder)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                ModelCatalog.ALL_MODELS.forEach { model ->
+                    val isSelected = selectedModel.id == model.id
+                    val isDeviceRec = model.id == recommendedModel.id
+                    val lowRamForModel = deviceTotalRamGb + 0.5 < model.recommendedRamGb
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = state !is ModelInstallationState.Downloading) {
+                                selectedModel = model
+                            },
+                        shape = CardShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) OpenFieldPrimaryBlueLight else OpenFieldCardBackground
+                        ),
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) OpenFieldPrimaryBlue else OpenFieldCardBorder
+                        )
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = OpenFieldPrimaryBlueLight,
-                                modifier = Modifier.size(36.dp)
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Memory,
-                                        contentDescription = null,
-                                        tint = OpenFieldPrimaryBlue,
-                                        modifier = Modifier.size(20.dp)
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = { if (state !is ModelInstallationState.Downloading) selectedModel = model },
+                                    colors = RadioButtonDefaults.colors(selectedColor = OpenFieldPrimaryBlue)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = model.displayName,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = OpenFieldNavyText
+                                            )
+                                        )
+                                        if (isDeviceRec) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = OpenFieldPrimaryBlue
+                                            ) {
+                                                Text(
+                                                    text = "Recommended",
+                                                    color = Color.White,
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = model.description,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = OpenFieldSecondaryText,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 15.sp
+                                        )
                                     )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = OpenFieldSecondaryBackground
+                                        ) {
+                                            Text(
+                                                text = model.formattedSize,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = OpenFieldPrimaryBlue,
+                                                    fontSize = 10.sp
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "${model.recommendedRamGb} GB+ RAM · ${if (model.supportsVision) "Vision + Text" else "Text only"}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = if (lowRamForModel) OpenFieldError else OpenFieldSecondaryText,
+                                                fontSize = 10.5.sp
+                                            )
+                                        )
+                                    }
                                 }
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Gemma 4 E2B IT",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = OpenFieldNavyText
-                                    )
-                                )
-                                Text(
-                                    text = "Google LiteRT-LM (.litertlm)",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = OpenFieldSecondaryText,
-                                        fontSize = 11.sp
-                                    )
-                                )
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = OpenFieldPrimaryBlueLight
-                        ) {
-                            Text(
-                                text = "2.58 GB",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = OpenFieldPrimaryBlue
-                                ),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = "• Multimodal (Text and Image Understanding)\n• 4,096 Token Context Window\n• Optimized for CPU execution on ARM64\n• Zero data leaves your device",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = OpenFieldNavyText,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp
-                        )
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             // Dynamic Action Area depending on installation state
             when (val s = state) {
@@ -355,9 +414,9 @@ fun ModelSetupScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         PrimaryButton(
-                            text = "Download Gemma 4 (~2.58 GB)",
+                            text = "Download ${selectedModel.shortName} (${selectedModel.formattedSize})",
                             onClick = {
-                                modelRepository.startDownload(ModelCatalog.GEMMA_4_E2B)
+                                modelRepository.startDownload(selectedModel)
                             },
                             leadingIcon = Icons.Default.CloudDownload,
                             modifier = Modifier.fillMaxWidth()
@@ -535,7 +594,7 @@ fun ModelSetupScreen(
                         )
 
                         Text(
-                            text = "Gemma 4 E2B IT is ready to provide 100% offline intelligence.",
+                            text = "${s.activeModel.displayName} is ready to provide 100% offline intelligence.",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = OpenFieldSecondaryText
                             ),

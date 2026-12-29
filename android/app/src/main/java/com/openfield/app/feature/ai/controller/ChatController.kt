@@ -43,7 +43,8 @@ class ChatController(
     private val orchestrator: AiOrchestrator,
     private val scope: CoroutineScope,
     private val crossSourceRetriever: CrossSourceRetriever? = null,
-    private val settingsDao: SettingsDao? = null
+    private val settingsDao: SettingsDao? = null,
+    private val appPluginManager: com.openfield.app.feature.plugins.AppPluginManager? = null
 ) {
     private val timeFormat = ThreadLocal.withInitial { SimpleDateFormat("h:mm a", Locale.getDefault()) }
     private val dateFormat = ThreadLocal.withInitial { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
@@ -289,7 +290,19 @@ class ChatController(
             var baseCitationLabel: String? = null
             var status = "FAILED"
             try {
+                val stagedPluginNote = appPluginManager?.tryStageActionFromPrompt(userPrompt)
+                val isFunctionGemma = orchestrator.aiEngine.capabilities?.modelId?.startsWith("functiongemma", ignoreCase = true) == true
+                if (stagedPluginNote != null && !isFunctionGemma) {
+                    status = "COMPLETE"
+                    accumulated.append(stagedPluginNote)
+                    return@launch
+                }
                 if (!orchestrator.awaitReady()) {
+                    if (stagedPluginNote != null) {
+                        status = "COMPLETE"
+                        accumulated.append(stagedPluginNote)
+                        return@launch
+                    }
                     status = "MODEL_UNAVAILABLE"
                     accumulated.append("The on-device AI model isn't loaded yet. Open **AI Model Management** from the Home banner or Settings to download/load the model, then try again.")
                     return@launch

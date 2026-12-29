@@ -57,8 +57,19 @@ import com.openfield.app.feature.ai.mode.ChatModeRouter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import com.openfield.app.core.theme.LocalCruxPalette
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -528,14 +539,80 @@ fun UnifiedOmnibar(
         )
     }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = OpenFieldBackground,
-        shadowElevation = 8.dp
+    val palette = LocalCruxPalette.current
+    val auraTransition = rememberInfiniteTransition(label = "chat_box_blue_aura")
+    val auraShift by auraTransition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "aura_shift"
+    )
+    val auraPulse by auraTransition.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "aura_pulse"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(OpenFieldBackground)
+            .drawBehind {
+                val isDark = palette.isDark
+                val intensity = when {
+                    isListening -> 1.25f
+                    isGenerating -> 1.15f
+                    else -> 1.0f
+                }
+                val primaryAlpha = ((if (isDark) 0.42f else 0.24f) * auraPulse * intensity).coerceAtMost(0.65f)
+                val cyanAlpha = ((if (isDark) 0.30f else 0.16f) * auraPulse * intensity).coerceAtMost(0.50f)
+                val centerX = size.width * (0.5f + auraShift * 0.45f)
+                val auraCenter = Offset(centerX, size.height * 0.88f)
+                val auraRadius = (size.width * 0.62f).coerceAtLeast(180f)
+
+                // Soft radial blue aura underneath the chat input box
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF1769E8).copy(alpha = primaryAlpha),
+                            Color(0xFF38BDF8).copy(alpha = cyanAlpha),
+                            Color.Transparent
+                        ),
+                        center = auraCenter,
+                        radius = auraRadius
+                    )
+                )
+
+                // Subtle bottom-edge blue aura bar under the chat box
+                val stripHeight = 10.dp.toPx()
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0xFF1769E8).copy(alpha = primaryAlpha * 0.9f),
+                            Color(0xFF38BDF8).copy(alpha = cyanAlpha * 1.1f),
+                            Color(0xFF1769E8).copy(alpha = primaryAlpha * 0.9f),
+                            Color.Transparent
+                        ),
+                        startX = centerX - size.width * 0.55f,
+                        endX = centerX + size.width * 0.55f
+                    ),
+                    topLeft = Offset(0f, size.height - stripHeight),
+                    size = Size(size.width, stripHeight)
+                )
+            }
     ) {
         Column(
             modifier = Modifier
                 .padding(horizontal = 14.dp, vertical = 8.dp)
+                .padding(bottom = 4.dp)
                 .fillMaxWidth()
         ) {
             // Intent suggestion chip — shown when typing and no mode is manually set

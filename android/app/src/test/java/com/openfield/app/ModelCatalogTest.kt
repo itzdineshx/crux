@@ -11,13 +11,15 @@ class ModelCatalogTest {
 
     @Test
     fun catalog_containsRecommendedFlagshipAndLiteModels() {
-        assertEquals(3, ModelCatalog.ALL_MODELS.size)
+        assertEquals(4, ModelCatalog.ALL_MODELS.size)
         assertEquals("gemma-4-e2b-it", ModelCatalog.GEMMA_4_E2B.id)
         assertEquals("gemma-4-e4b-it", ModelCatalog.GEMMA_4_E4B.id)
         assertEquals("qwen3-0.6b", ModelCatalog.QWEN_3_0_6B.id)
+        assertEquals("functiongemma-270m", ModelCatalog.FUNCTION_GEMMA_270M.id)
         assertTrue(ModelCatalog.GEMMA_4_E2B.isRecommended)
         assertFalse(ModelCatalog.GEMMA_4_E4B.isRecommended)
         assertFalse(ModelCatalog.QWEN_3_0_6B.isRecommended)
+        assertFalse(ModelCatalog.FUNCTION_GEMMA_270M.isRecommended)
     }
 
     @Test
@@ -36,6 +38,8 @@ class ModelCatalogTest {
         assertTrue(ModelCatalog.GEMMA_4_E2B.supportsVision)
         assertTrue(ModelCatalog.GEMMA_4_E4B.supportsVision)
         assertFalse(ModelCatalog.QWEN_3_0_6B.supportsVision)
+        assertFalse(ModelCatalog.FUNCTION_GEMMA_270M.supportsVision)
+        assertEquals(1024, ModelCatalog.FUNCTION_GEMMA_270M.contextLength)
         assertEquals(4096, ModelCatalog.GEMMA_4_E2B.contextLength)
     }
 
@@ -45,5 +49,6 @@ class ModelCatalogTest {
         assertNotNull(ModelCatalog.findByFileName("GEMMA-4-E2B-it.litertlm"))
         assertNotNull(ModelCatalog.findByFileName("gemma-4-E4B-it.litertlm"))
         assertNotNull(ModelCatalog.findByFileName("Qwen3-0.6B.litertlm"))
+        assertNotNull(ModelCatalog.findByFileName("mobile_actions_q8_ekv1024.litertlm"))
     }
 }

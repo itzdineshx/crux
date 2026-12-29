@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
@@ -532,6 +533,13 @@ fun AppNavigation(
                     )
                 }
 
+                // 14b. App Plugins & Automation
+                composable(AppRoutes.PLUGINS) {
+                    com.openfield.app.feature.plugins.PluginsScreen(
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
                 // 15. Settings
                 composable(AppRoutes.SETTINGS) {
                     SettingsScreen(
@@ -583,6 +591,7 @@ private fun AppDrawerContent(
     val exploreItems = remember {
         listOf(
             DrawerFeatureItem("All AI Tools", AppRoutes.TOOLS, Icons.Default.Build),
+            DrawerFeatureItem("Plugins & Apps", AppRoutes.PLUGINS, Icons.Default.Extension),
             DrawerFeatureItem("Library", AppRoutes.LIBRARY, Icons.AutoMirrored.Filled.MenuBook),
             DrawerFeatureItem("Tasks", AppRoutes.TASKS, Icons.AutoMirrored.Filled.PlaylistAddCheck)
         )

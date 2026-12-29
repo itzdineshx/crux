@@ -87,7 +87,25 @@ object ModelCatalog {
         tierLabel = "Lite · Text-only"
     )
 
-    val ALL_MODELS = listOf(GEMMA_4_E2B, GEMMA_4_E4B, QWEN_3_0_6B)
+    val FUNCTION_GEMMA_270M = ModelInfo(
+        id = "functiongemma-270m",
+        displayName = "FunctionGemma 270M (Tools)",
+        shortName = "FunctionGemma",
+        description = "Ultra-compact tool-calling model for Plugins, WhatsApp/Email/Calendar intents & Task automation.",
+        fileName = "mobile_actions_q8_ekv1024.litertlm",
+        sizeBytes = 288_964_608L,
+        formattedSize = "276 MB",
+        downloadUrl = "https://huggingface.co/litert-community/functiongemma-270m-ft-mobile-actions/resolve/322205aa5b7b724bd3afa025a760a7577078ac6a/mobile_actions_q8_ekv1024.litertlm",
+        repository = "litert-community/functiongemma-270m-ft-mobile-actions",
+        sha256 = "33e295cbd996b419bb1de8f3f85c5b6b01ee058a2c89bdb2173cf3e6ff4ce9d0",
+        supportsVision = false,
+        isRecommended = false,
+        contextLength = 1024,
+        recommendedRamGb = 2,
+        tierLabel = "Tools · 276 MB"
+    )
+
+    val ALL_MODELS = listOf(GEMMA_4_E2B, GEMMA_4_E4B, QWEN_3_0_6B, FUNCTION_GEMMA_270M)
 
     fun findById(id: String): ModelInfo? = ALL_MODELS.find { it.id == id }
     fun findByFileName(fileName: String): ModelInfo? =

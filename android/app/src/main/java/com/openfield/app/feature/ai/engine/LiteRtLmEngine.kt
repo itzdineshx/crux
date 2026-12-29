@@ -56,7 +56,13 @@ class LiteRtLmEngine : LocalAiEngine {
     private var configuredCpuThreads: Int = DEFAULT_CPU_THREADS
     @Volatile
     private var configuredThinkingEnabled: Boolean = false
+    @Volatile
+    private var configuredToolProvider: com.google.ai.edge.litertlm.ToolProvider? = null
     private val sessionThinkingModes = HashMap<String, Boolean>()
+
+    fun setToolProvider(provider: com.google.ai.edge.litertlm.ToolProvider?) {
+        configuredToolProvider = provider
+    }
 
     fun setRuntimePreferences(backend: AiBackend, cpuThreads: Int) {
         configuredBackend = if (backend == AiBackend.GPU) AiBackend.GPU else AiBackend.CPU
@@ -310,10 +316,17 @@ class LiteRtLmEngine : LocalAiEngine {
             Contents.of(it)
         }
 
+        val isFunctionGemma = currentCapabilities?.modelId?.startsWith("functiongemma", ignoreCase = true) == true
+        val activeTools = if (isFunctionGemma && configuredToolProvider != null) {
+            listOf(configuredToolProvider!!)
+        } else {
+            emptyList()
+        }
         val convConfig = ConversationConfig(
             systemInstruction = systemInstruction,
-            tools = emptyList(),
+            tools = activeTools,
             samplerConfig = samplerConfig,
+            automaticToolCalling = activeTools.isNotEmpty(),
             maxOutputToken = config.maxTokens
         )
 

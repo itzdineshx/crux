@@ -126,7 +126,8 @@ class OpenFieldRepository(
         database.modeSessionDao(),
         database.chatDao()
     )
-    val chatController = ChatController(database.chatDao(), orchestrator, scope, crossSourceRetriever, database.settingsDao())
+    val appPluginManager = com.openfield.app.feature.plugins.AppPluginManager(context)
+    val chatController = ChatController(database.chatDao(), orchestrator, scope, crossSourceRetriever, database.settingsDao(), appPluginManager)
     val imageAnalysisHistoryManager = com.openfield.app.feature.image.ImageAnalysisHistoryManager(
         settingsDao = database.settingsDao(),
         historyDir = java.io.File(context.filesDir, "image_history"),
