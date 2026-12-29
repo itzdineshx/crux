@@ -1,0 +1,4 @@
+- Added live 4,096-token Context Budget indicator in Chat & Document Q&A.
+- Added Reload Model action in Settings to apply backend/thread changes without restarting.
+- Added Unified Recent Activity Timeline, free-form image crop, and optional Biometric App Lock.
+- Improved voice language pack polling on mobile data, automatic ON_RESUME refresh, and Tamil online fallback guidance.

@@ -2,6 +2,29 @@
 
 The next build keeps the First Aid and Wilderness Survival packs out of new official distribution while their scope and source metadata are under review. Existing user-installed copies stay in the local library. Publisher and license fields may be unavailable for older packs.
 
+## Version 1.2.2 — Experience Polish, App Lock & Voice Language Improvements
+
+**Release Date:** December 2026
+
+CRUX v1.2.2 builds on the v1.2.1 F-Droid/FOSS OCR baseline with context-window visibility, biometric security, unified history, free-form image cropping, and real-time voice language pack improvements.
+
+### Highlights & Key Improvements
+
+1. **Chat & Inference Experience:**
+   - Added a live **4,096-token Context Budget** bar/counter in Chat and Document Q&A.
+   - Added a direct **Reload Model** action inside Settings so backend and CPU thread changes apply immediately without restarting the app.
+   - Unified **Recent Activity Timeline** across Chat, Image, Document, Learn, Problem Solver, Write, and Tools.
+2. **Multimodal, Security & Localization:**
+   - Added **free-form image crop** alongside 90° rotation before image analysis.
+   - Added optional **Biometric App Lock** (`androidx.biometric.BiometricPrompt`).
+   - Completed string extraction (`strings.xml`) and OpenField/CRUX brand naming unification across Compose screens.
+3. **Voice Languages & Real-Time Pack Status:**
+   - Kept download polling active when **Download Now** is chosen on mobile data (`forceOnMetered`).
+   - Added automatic `ON_RESUME` status refresh when returning from Google's speech downloader or system settings.
+   - Added **Google Settings** and **Check** actions plus clearer guidance for languages without a Google offline pack (such as Tamil).
+
+---
+
 ## Version 1.2.1 — FOSS OCR (Tesseract4Android) & F-Droid Packaging Release
 
 **Release Date:** December 2026
