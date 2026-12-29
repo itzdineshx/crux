@@ -174,7 +174,7 @@ class LiteRtLmEngine : LocalAiEngine {
                         backend = targetBackend,
                         visionBackend = if (supportsVision) visionBackend else null,
                         maxNumTokens = maxTokens,
-                        maxNumImages = if (supportsVision) 1 else 0
+                        maxNumImages = if (supportsVision) 1 else null
                     )
                     Log.i(
                         TAG,
@@ -196,7 +196,7 @@ class LiteRtLmEngine : LocalAiEngine {
                             backend = cpuBackend,
                             visionBackend = if (supportsVision) cpuBackend else null,
                             maxNumTokens = maxTokens,
-                            maxNumImages = if (supportsVision) 1 else 0
+                            maxNumImages = if (supportsVision) 1 else null
                         )
                         Engine(fallbackConfig).also { it.initialize() }
                     } else {
@@ -244,6 +244,7 @@ class LiteRtLmEngine : LocalAiEngine {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                Log.e(TAG, "Failed to load LiteRT model: ${e.message}", e)
                 val ex = AiEngineException("Failed to load LiteRT model: ${e.message}", e)
                 _engineState.value = AiEngineState.Error(ex.message ?: "Init error", ex)
                 Result.failure(ex)

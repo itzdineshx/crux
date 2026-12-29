@@ -155,6 +155,7 @@ fun ModelSwitcherSheet(
                         .fillMaxWidth()
                         .clickable(enabled = isInstalled && !isActive && switchingModelId == null && downloadingState == null) {
                             switchingModelId = model.id
+                            val previousModel = modelRepository.getActiveModel()
                             scope.launch {
                                 repository.aiEngine.unload()
                                 modelRepository.selectModel(model)
@@ -162,6 +163,12 @@ fun ModelSwitcherSheet(
                                 if (file != null) {
                                     val result = repository.aiEngine.initialize(file)
                                     result.onFailure { err ->
+                                        if (previousModel != null && previousModel.id != model.id) {
+                                            modelRepository.selectModel(previousModel)
+                                            modelRepository.getActiveModelFile()?.let { prevFile ->
+                                                repository.aiEngine.initialize(prevFile)
+                                            }
+                                        }
                                         Toast.makeText(context, "Failed to load ${model.shortName}: ${err.message}", Toast.LENGTH_LONG).show()
                                     }
                                 }
