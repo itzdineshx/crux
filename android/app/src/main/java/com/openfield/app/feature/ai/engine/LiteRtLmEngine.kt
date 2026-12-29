@@ -301,7 +301,9 @@ class LiteRtLmEngine : LocalAiEngine {
         )
 
         val isQwen = currentCapabilities?.modelId?.startsWith("qwen", ignoreCase = true) == true
+        val isFunctionGemma = currentCapabilities?.modelId?.startsWith("functiongemma", ignoreCase = true) == true
         val thinkingDirective = when {
+            isFunctionGemma -> "You are FunctionGemma, an on-device mobile action assistant. Always call the matching tool when the user asks to send a WhatsApp message, SMS, email, create a calendar event, set an alarm, add a task, or open the browser."
             isQwen && configuredThinkingEnabled -> "/think"
             isQwen && !configuredThinkingEnabled -> "/no_think\nAnswer directly and concisely."
             !isQwen && configuredThinkingEnabled -> "Think step by step and show your reasoning clearly before giving the final answer."
@@ -316,7 +318,6 @@ class LiteRtLmEngine : LocalAiEngine {
             Contents.of(it)
         }
 
-        val isFunctionGemma = currentCapabilities?.modelId?.startsWith("functiongemma", ignoreCase = true) == true
         val activeTools = if (isFunctionGemma && configuredToolProvider != null) {
             listOf(configuredToolProvider!!)
         } else {

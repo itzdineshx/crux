@@ -57,6 +57,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -283,18 +285,42 @@ fun PluginsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val appIconBitmap = androidx.compose.runtime.remember<ImageBitmap?>(plugin.packageNames) {
+                                plugin.packageNames.firstNotNullOfOrNull { pkg ->
+                                    runCatching {
+                                        val drawable = context.packageManager.getApplicationIcon(pkg)
+                                        val bmp = android.graphics.Bitmap.createBitmap(
+                                            drawable.intrinsicWidth.coerceAtLeast(48),
+                                            drawable.intrinsicHeight.coerceAtLeast(48),
+                                            android.graphics.Bitmap.Config.ARGB_8888
+                                        )
+                                        val canvas = android.graphics.Canvas(bmp)
+                                        drawable.setBounds(0, 0, canvas.width, canvas.height)
+                                        drawable.draw(canvas)
+                                        bmp.asImageBitmap()
+                                    }.getOrNull()
+                                }
+                            }
                             Surface(
                                 shape = CircleShape,
                                 color = OpenFieldPrimaryBlueLight,
-                                modifier = Modifier.size(38.dp)
+                                modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = OpenFieldPrimaryBlue,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    if (appIconBitmap != null) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = appIconBitmap,
+                                            contentDescription = plugin.name,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = OpenFieldPrimaryBlue,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.width(12.dp))

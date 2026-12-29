@@ -567,45 +567,68 @@ fun UnifiedOmnibar(
             .drawBehind {
                 val isDark = palette.isDark
                 val intensity = when {
-                    isListening -> 1.25f
-                    isGenerating -> 1.15f
+                    isListening -> 1.3f
+                    isGenerating -> 1.2f
                     else -> 1.0f
                 }
-                val primaryAlpha = ((if (isDark) 0.42f else 0.24f) * auraPulse * intensity).coerceAtMost(0.65f)
-                val cyanAlpha = ((if (isDark) 0.30f else 0.16f) * auraPulse * intensity).coerceAtMost(0.50f)
-                val centerX = size.width * (0.5f + auraShift * 0.45f)
-                val auraCenter = Offset(centerX, size.height * 0.88f)
-                val auraRadius = (size.width * 0.62f).coerceAtLeast(180f)
+                val w = size.width
+                val h = size.height
+                val baseAlpha1 = ((if (isDark) 0.42f else 0.24f) * auraPulse * intensity).coerceAtMost(0.68f)
+                val baseAlpha2 = ((if (isDark) 0.30f else 0.16f) * auraPulse * intensity).coerceAtMost(0.52f)
+                val phase1 = auraShift * 6.28318f
 
-                // Soft radial blue aura underneath the chat input box
-                drawRect(
-                    brush = Brush.radialGradient(
+                // Wave 1: Flowing primary blue sine wave under the chat box
+                val wave1 = androidx.compose.ui.graphics.Path().apply {
+                    val baseY = h * 0.72f
+                    moveTo(0f, h)
+                    lineTo(0f, baseY)
+                    val steps = 36
+                    for (i in 0..steps) {
+                        val x = w * (i.toFloat() / steps)
+                        val normX = i.toFloat() / steps
+                        val y = baseY + kotlin.math.sin(normX * 4.2f + phase1) * (8.dp.toPx() * auraPulse)
+                        lineTo(x, y)
+                    }
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(
+                    path = wave1,
+                    brush = Brush.horizontalGradient(
                         colors = listOf(
-                            Color(0xFF1769E8).copy(alpha = primaryAlpha),
-                            Color(0xFF38BDF8).copy(alpha = cyanAlpha),
-                            Color.Transparent
-                        ),
-                        center = auraCenter,
-                        radius = auraRadius
+                            Color(0xFF1769E8).copy(alpha = baseAlpha1 * 0.45f),
+                            Color(0xFF38BDF8).copy(alpha = baseAlpha1),
+                            Color(0xFF6366F1).copy(alpha = baseAlpha1 * 0.85f),
+                            Color(0xFF1769E8).copy(alpha = baseAlpha1 * 0.45f)
+                        )
                     )
                 )
 
-                // Subtle bottom-edge blue aura bar under the chat box
-                val stripHeight = 10.dp.toPx()
-                drawRect(
+                // Wave 2: Counter-phase cyan/blue highlight wave
+                val wave2 = androidx.compose.ui.graphics.Path().apply {
+                    val baseY = h * 0.80f
+                    moveTo(0f, h)
+                    lineTo(0f, baseY)
+                    val steps = 36
+                    for (i in 0..steps) {
+                        val x = w * (i.toFloat() / steps)
+                        val normX = i.toFloat() / steps
+                        val y = baseY + kotlin.math.sin(normX * 5.5f - phase1 * 1.25f) * (6.dp.toPx() * auraPulse)
+                        lineTo(x, y)
+                    }
+                    lineTo(w, h)
+                    close()
+                }
+                drawPath(
+                    path = wave2,
                     brush = Brush.horizontalGradient(
                         colors = listOf(
-                            Color.Transparent,
-                            Color(0xFF1769E8).copy(alpha = primaryAlpha * 0.9f),
-                            Color(0xFF38BDF8).copy(alpha = cyanAlpha * 1.1f),
-                            Color(0xFF1769E8).copy(alpha = primaryAlpha * 0.9f),
-                            Color.Transparent
-                        ),
-                        startX = centerX - size.width * 0.55f,
-                        endX = centerX + size.width * 0.55f
-                    ),
-                    topLeft = Offset(0f, size.height - stripHeight),
-                    size = Size(size.width, stripHeight)
+                            Color(0xFF38BDF8).copy(alpha = baseAlpha2 * 0.35f),
+                            Color(0xFF60A5FA).copy(alpha = baseAlpha2),
+                            Color(0xFF38BDF8).copy(alpha = baseAlpha2 * 0.9f),
+                            Color(0xFF1769E8).copy(alpha = baseAlpha2 * 0.35f)
+                        )
+                    )
                 )
             }
     ) {

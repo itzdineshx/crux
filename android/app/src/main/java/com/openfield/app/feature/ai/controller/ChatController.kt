@@ -391,6 +391,11 @@ class ChatController(
                         chatDao.updateMessageContent(assistantMsgId, accumulated.toString(), isComplete = false)
                     }
                 }
+                if (isFunctionGemma && appPluginManager?.pendingAction?.value == null) {
+                    appPluginManager?.tryStageActionFromPrompt(userPrompt)?.let { fallbackNote ->
+                        accumulated.append("\n\n$fallbackNote")
+                    }
+                }
                 if (accumulated.isNotBlank()) status = "COMPLETE"
             } catch (e: CancellationException) {
                 status = "CANCELLED"
