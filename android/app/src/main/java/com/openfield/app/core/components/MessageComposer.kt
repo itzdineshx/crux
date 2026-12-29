@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -635,7 +636,7 @@ fun UnifiedOmnibar(
         Column(
             modifier = Modifier
                 .padding(horizontal = 14.dp, vertical = 8.dp)
-                .padding(bottom = 4.dp)
+                .navigationBarsPadding()
                 .fillMaxWidth()
         ) {
             // Intent suggestion chip — shown when typing and no mode is manually set

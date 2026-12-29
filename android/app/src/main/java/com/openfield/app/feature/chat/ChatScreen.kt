@@ -395,7 +395,6 @@ fun ChatScreen(
         },
         modifier = modifier
             .fillMaxSize()
-            .navigationBarsPadding()
     ) { innerPadding ->
         Box(
             modifier = Modifier

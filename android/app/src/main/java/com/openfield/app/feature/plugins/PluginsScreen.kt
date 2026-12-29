@@ -393,6 +393,11 @@ fun PluginsScreen(
                                         AppPluginManager.PLUGIN_CLOCK -> pluginManager.stageAlarm(7, 30, "CRUX Alarm")
                                         AppPluginManager.PLUGIN_BROWSER -> pluginManager.stageBrowserAction("https://github.com/itzdineshx/crux")
                                         AppPluginManager.PLUGIN_CRUX_TASKS -> pluginManager.stageLocalTask("Review CRUX Plugins", "Added from Plugins test")
+                                        AppPluginManager.PLUGIN_PHONE -> pluginManager.stagePhoneCall("+919876543210")
+                                        AppPluginManager.PLUGIN_MAPS -> pluginManager.stageMapsSearch("Chennai Central")
+                                        AppPluginManager.PLUGIN_YOUTUBE -> pluginManager.stageYoutubeSearch("Android LiteRT-LM")
+                                        AppPluginManager.PLUGIN_TELEGRAM -> pluginManager.stageTelegramMessage("Hello from CRUX!")
+                                        AppPluginManager.PLUGIN_SETTINGS -> pluginManager.stageDeviceSettings("wifi")
                                     }
                                 }
                             ) {

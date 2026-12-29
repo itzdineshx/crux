@@ -53,6 +53,11 @@ class AppPluginManager(private val context: Context) {
         const val PLUGIN_CLOCK = "clock"
         const val PLUGIN_BROWSER = "browser"
         const val PLUGIN_CRUX_TASKS = "crux_tasks"
+        const val PLUGIN_PHONE = "phone"
+        const val PLUGIN_MAPS = "maps"
+        const val PLUGIN_YOUTUBE = "youtube"
+        const val PLUGIN_TELEGRAM = "telegram"
+        const val PLUGIN_SETTINGS = "settings"
         private const val PREF_PREFIX = "pref_plugin_enabled_"
     }
 
@@ -84,7 +89,7 @@ class AppPluginManager(private val context: Context) {
             name = "Messages (SMS)",
             description = "Draft SMS text messages in your default messaging app.",
             examplePrompt = "Send SMS to 9876543210 saying Running 10 mins late",
-            packageNames = emptyList()
+            packageNames = listOf("com.google.android.apps.messaging")
         ),
         PluginSpec(
             id = PLUGIN_CALENDAR,
@@ -105,7 +110,42 @@ class AppPluginManager(private val context: Context) {
             name = "Web Browser",
             description = "Open links or web searches when online.",
             examplePrompt = "Search web for Android LiteRT-LM docs",
-            packageNames = emptyList()
+            packageNames = listOf("com.android.chrome")
+        ),
+        PluginSpec(
+            id = PLUGIN_PHONE,
+            name = "Phone Dialer",
+            description = "Open the phone dialer with a number ready to call.",
+            examplePrompt = "Call +919876543210",
+            packageNames = listOf("com.google.android.dialer")
+        ),
+        PluginSpec(
+            id = PLUGIN_MAPS,
+            name = "Google Maps",
+            description = "Search places or directions in Maps.",
+            examplePrompt = "Open Chennai Central in Maps",
+            packageNames = listOf("com.google.android.apps.maps")
+        ),
+        PluginSpec(
+            id = PLUGIN_YOUTUBE,
+            name = "YouTube",
+            description = "Search or open videos on YouTube.",
+            examplePrompt = "Search YouTube for lo-fi coding beats",
+            packageNames = listOf("com.google.android.youtube")
+        ),
+        PluginSpec(
+            id = PLUGIN_TELEGRAM,
+            name = "Telegram",
+            description = "Share or draft messages in Telegram.",
+            examplePrompt = "Send Telegram message Hello from CRUX",
+            packageNames = listOf("org.telegram.messenger")
+        ),
+        PluginSpec(
+            id = PLUGIN_SETTINGS,
+            name = "Device Settings",
+            description = "Open Wi-Fi, Bluetooth, or Android System Settings.",
+            examplePrompt = "Open Wi-Fi settings",
+            packageNames = listOf("com.android.settings")
         ),
         PluginSpec(
             id = PLUGIN_CRUX_TASKS,
@@ -326,6 +366,90 @@ class AppPluginManager(private val context: Context) {
         return "Staged local CRUX task '$title'."
     }
 
+    fun stagePhoneCall(phoneNumber: String): String {
+        if (!isPluginEnabled(PLUGIN_PHONE)) return "Phone plugin is disabled in Plugins."
+        val clean = phoneNumber.filter { it.isDigit() || it == '+' }.trim()
+        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean"))
+        _pendingAction.value = PendingPluginAction(
+            pluginId = PLUGIN_PHONE,
+            pluginName = "Phone Dialer",
+            title = "Dial Number",
+            summary = "Number: ${clean.ifBlank { "Open dialer" }}",
+            intent = intent
+        )
+        return "Staged phone dialer for $clean."
+    }
+
+    fun stageMapsSearch(query: String): String {
+        if (!isPluginEnabled(PLUGIN_MAPS)) return "Maps plugin is disabled in Plugins."
+        val clean = query.trim()
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${URLEncoder.encode(clean, "UTF-8")}"))
+        _pendingAction.value = PendingPluginAction(
+            pluginId = PLUGIN_MAPS,
+            pluginName = "Google Maps",
+            title = "Open in Maps",
+            summary = "Location: $clean",
+            intent = intent
+        )
+        return "Staged Maps search for '$clean'."
+    }
+
+    fun stageYoutubeSearch(query: String): String {
+        if (!isPluginEnabled(PLUGIN_YOUTUBE)) return "YouTube plugin is disabled in Plugins."
+        val clean = query.trim()
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://www.youtube.com/results?search_query=${URLEncoder.encode(clean, "UTF-8")}")
+        )
+        _pendingAction.value = PendingPluginAction(
+            pluginId = PLUGIN_YOUTUBE,
+            pluginName = "YouTube",
+            title = "Search YouTube",
+            summary = "Query: $clean",
+            intent = intent
+        )
+        return "Staged YouTube search for '$clean'."
+    }
+
+    fun stageTelegramMessage(message: String): String {
+        if (!isPluginEnabled(PLUGIN_TELEGRAM)) return "Telegram plugin is disabled in Plugins."
+        val clean = message.trim()
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, clean)
+            if (isAnyPackageInstalled(listOf("org.telegram.messenger"))) {
+                setPackage("org.telegram.messenger")
+            }
+        }
+        _pendingAction.value = PendingPluginAction(
+            pluginId = PLUGIN_TELEGRAM,
+            pluginName = "Telegram",
+            title = "Send via Telegram",
+            summary = clean,
+            intent = intent
+        )
+        return "Staged Telegram message."
+    }
+
+    fun stageDeviceSettings(section: String): String {
+        if (!isPluginEnabled(PLUGIN_SETTINGS)) return "Device Settings plugin is disabled in Plugins."
+        val lower = section.lowercase()
+        val action = when {
+            lower.contains("wifi") || lower.contains("wi-fi") -> android.provider.Settings.ACTION_WIFI_SETTINGS
+            lower.contains("bluetooth") -> android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
+            lower.contains("display") -> android.provider.Settings.ACTION_DISPLAY_SETTINGS
+            else -> android.provider.Settings.ACTION_SETTINGS
+        }
+        _pendingAction.value = PendingPluginAction(
+            pluginId = PLUGIN_SETTINGS,
+            pluginName = "Device Settings",
+            title = "Open Settings",
+            summary = "Section: ${section.ifBlank { "Main Settings" }}",
+            intent = Intent(action)
+        )
+        return "Staged Android Settings ($section)."
+    }
+
     /**
      * Stages a plugin action from natural-language chat prompts when a user explicitly asks
      * to interact with a connected app (e.g. WhatsApp, Email, Calendar, Alarm, SMS, Tasks).
@@ -399,6 +523,47 @@ class AppPluginManager(private val context: Context) {
             }
         }
 
+        // Phone Call
+        if ((lower.startsWith("call ") || lower.contains("dial ")) && isPluginEnabled(PLUGIN_PHONE)) {
+            val number = text.replace(Regex("^(call|dial)\\s+", RegexOption.IGNORE_CASE), "").trim()
+            if (number.isNotBlank()) {
+                stagePhoneCall(number)
+                return "Prepared a Phone Dialer card below — tap **Confirm & Open** to dial."
+            }
+        }
+
+        // Google Maps
+        if ((lower.contains("maps") || lower.startsWith("navigate to ") || lower.startsWith("directions to ")) && isPluginEnabled(PLUGIN_MAPS)) {
+            val query = text.replace(Regex("^(open|search|navigate to|directions to)\\s+", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s+in\\s+maps$", RegexOption.IGNORE_CASE), "").trim()
+            if (query.isNotBlank()) {
+                stageMapsSearch(query)
+                return "Prepared a Google Maps card below — tap **Confirm & Open** to view."
+            }
+        }
+
+        // YouTube
+        if (lower.contains("youtube") && isPluginEnabled(PLUGIN_YOUTUBE)) {
+            val query = text.replace(Regex("^(open|search)\\s+youtube(\\s+for)?\\s*", RegexOption.IGNORE_CASE), "").trim()
+            if (query.isNotBlank()) {
+                stageYoutubeSearch(query)
+                return "Prepared a YouTube card below — tap **Confirm & Open** to search."
+            }
+        }
+
+        // Telegram
+        if (lower.contains("telegram") && isPluginEnabled(PLUGIN_TELEGRAM)) {
+            val msg = text.replace(Regex("^(send\\s+)?telegram(\\s+message)?\\s*", RegexOption.IGNORE_CASE), "").trim()
+            stageTelegramMessage(msg.ifBlank { text })
+            return "Prepared a Telegram card below — tap **Confirm & Open** to send."
+        }
+
+        // Device Settings
+        if ((lower.contains("wifi settings") || lower.contains("wi-fi settings") || lower.contains("bluetooth settings") || lower.startsWith("open settings")) && isPluginEnabled(PLUGIN_SETTINGS)) {
+            stageDeviceSettings(text)
+            return "Prepared a Device Settings card below — tap **Confirm & Open** to open."
+        }
+
         return null
     }
 }
@@ -450,4 +615,29 @@ class CruxMobileTools(private val manager: AppPluginManager) : ToolSet {
     fun openBrowser(
         @ToolParam(description = "URL or search query") queryOrUrl: String
     ): String = manager.stageBrowserAction(queryOrUrl)
+
+    @Tool(description = "Open the phone dialer with a phone number")
+    fun makePhoneCall(
+        @ToolParam(description = "Phone number to dial") phoneNumber: String
+    ): String = manager.stagePhoneCall(phoneNumber)
+
+    @Tool(description = "Search for a location or directions in Google Maps")
+    fun openMaps(
+        @ToolParam(description = "Place name or address") query: String
+    ): String = manager.stageMapsSearch(query)
+
+    @Tool(description = "Search for videos on YouTube")
+    fun searchYoutube(
+        @ToolParam(description = "Video search query") query: String
+    ): String = manager.stageYoutubeSearch(query)
+
+    @Tool(description = "Draft a message in Telegram")
+    fun sendTelegramMessage(
+        @ToolParam(description = "Message text") message: String
+    ): String = manager.stageTelegramMessage(message)
+
+    @Tool(description = "Open Android device settings such as Wi-Fi or Bluetooth")
+    fun openDeviceSettings(
+        @ToolParam(description = "Settings section like wifi, bluetooth, display, or main") section: String
+    ): String = manager.stageDeviceSettings(section)
 }
