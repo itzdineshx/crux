@@ -90,10 +90,23 @@ All three Hugging Face repositories were verified directly via the Hugging Face 
   - Local run did **not** finish `minifyReleaseWithR8` due to host/WSL2 memory constraints (`7.87 GB` total host RAM, `3.8 GiB` WSL2 VM + `1.0 GiB` swap; preserved log `fdroid_build_v1.2.1_failed_task1120.log`).
 - Also fixed `android/gradlew` executable permission bit in Git (`100644` -> `100755`).
 
-## Remaining verification before requesting fresh F-Droid review
-1. Download artifact `fdroid-build-v1.2.1` from run [`52203932271`](https://github.com/itzdineshx/crux/actions/runs/52203932271) and inspect `fdroid-summary.txt` to record the CI-built unsigned APK's exact `sha256sum` if needed for RFP #5142.
-2. Run ARM64 physical-device verification (fresh launch, explicit English OCR data download & SHA-256 check, rotated camera photo OCR, multi-page scanned PDF OCR, Document Q&A citations, airplane-mode offline use, cancel/retry/error handling).
-3. Capture genuine device screenshots into `fastlane/metadata/android/en-US/images/phoneScreenshots/`.
+## Physical ARM64 device verification (2026-12-29)
+- **Device:** `LAVA LXX503` (`BL1XBV23EB028863`), Android 14 (API 34), `arm64-v8a`, `5.74 GB` RAM, `720x1600`.
+- **Artifact tested:** Signed `v1.2.1` release APK from GitHub Releases (`45,279,433` bytes, SHA-256 `73eee922d8db34bd1d8185d006f6e520f64e60448a300e85372f420a03b41a57`, verified `Match: True`).
+- **Verified live on device (`logcat -b crash` empty — 0 crashes):**
+  - Fresh install (`primaryCpuAbi=arm64-v8a`, `versionCode=16`, `versionName=1.2.1`) and cold launch (`pid 4525`).
+  - Onboarding (`Skip`), Model Setup (`Gemma 4 E2B IT`, `Storage Ready`, explicit download / import / explore-first actions).
+  - Home screen and ChatGPT-style **Choose Local Model** sheet (`Gemma 4 E2B IT`, `Gemma 4 E4B IT`, `Qwen3 0.6B INT8`).
+  - Settings screen (`Inference Backend`, `CPU Threads`, `Offline OCR Data (English)`).
+  - Explicit **Offline OCR Data (Tesseract)** dialog: tapped `Download (3.9 MB)`, downloaded `eng.traineddata` (`4,113,088` bytes, `Apache-2.0`) over HTTPS, passed SHA-256 verification, transitioned to **`Ready for offline OCR on this device.`** with `Remove` action.
+- **Genuine Fastlane screenshots captured (`fastlane/metadata/android/en-US/images/phoneScreenshots/`):**
+  - `1_home.png`, `2_model_setup.png`, `3_model_switcher.png`, `4_onboarding.png`, `5_settings.png`, `6_ocr_tesseract.png`.
+- **Still recommended to verify manually on-device:** importing a sample multi-page scanned PDF and rotated camera photo into `Ask Document` after downloading a local AI model, plus airplane-mode Q&A.
+
+## Remaining actions to publish on F-Droid
+1. Post the updated review comment (referencing `v1.2.1`, CI run `52203932271`, device verification, and Fastlane screenshots) on [RFP #5142](https://gitlab.com/fdroid/rfp/-/work_items/5142).
+2. Open a merge request in `gitlab.com/fdroid/fdroiddata` with `metadata/com.openfield.app.yml` (copied from `docs/fdroid/com.openfield.app.yml`) once reviewers confirm there are no remaining objections (e.g., `scandelete: [catalog/packs]`, JitPack vs `srclibs` for `tesseract4android`).
+3. Optional: download artifact `fdroid-build-v1.2.1` from run [`52203932271`](https://github.com/itzdineshx/crux/actions/runs/52203932271) to attach `fdroid-summary.txt` if reviewers ask for the exact CI-built unsigned APK SHA-256.
 2. Run ARM64 physical-device verification (first launch, Settings OCR data download, image OCR with rotated camera photo, multi-page scanned PDF OCR, Document Q&A citations, and airplane-mode offline operation).
 3. Add real device screenshots to `fastlane/metadata/android/en-US/images/phoneScreenshots/`.
 4. Confirm with F-Droid reviewers whether `catalog/packs/*.zip` should remain in the repository or be moved/generated solely in the release workflow.
