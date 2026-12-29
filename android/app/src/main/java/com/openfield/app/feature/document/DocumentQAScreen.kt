@@ -72,7 +72,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChatMessageBubble
+import com.openfield.app.core.components.ContextBudgetBar
 import com.openfield.app.core.components.DocumentCard
+import com.openfield.app.core.components.TokenBudgetEstimator
 import com.openfield.app.core.components.HistoryActionButton
 import com.openfield.app.core.components.HistoryBottomSheet
 import com.openfield.app.core.components.HistorySheetItem
@@ -244,25 +246,34 @@ fun DocumentQAScreen(
         },
         bottomBar = {
             if (documents.isNotEmpty()) {
+                val docTokens = remember(messages, inputQuestion) {
+                    TokenBudgetEstimator.estimateConversationTokens(
+                        messages = messages.map { it.text },
+                        draft = inputQuestion
+                    )
+                }
                 val scopeHint = when {
                     selectedDocIds.size > 1 -> "Ask across ${selectedDocIds.size} documents…"
                     else -> "Ask another question…"
                 }
-                ChatBottomComposer(
-                    value = inputQuestion,
-                    onValueChange = { inputQuestion = it },
-                    onSend = ::ask,
-                    onAttach = openPicker,
-                    onVoiceClick = voice.toggle,
-                    isListening = voice.isListening,
-                    voiceRecordingHint = voice.recordingHint,
-                    onStopListening = voice.stop,
-                    onCancelListening = voice.cancel,
-                    isGenerating = isQuerying,
-                    onStopGenerating = { controller.stopAnswer() },
-                    placeholder = scopeHint,
-                    modifier = Modifier.imePadding()
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ContextBudgetBar(usedTokens = docTokens)
+                    ChatBottomComposer(
+                        value = inputQuestion,
+                        onValueChange = { inputQuestion = it },
+                        onSend = ::ask,
+                        onAttach = openPicker,
+                        onVoiceClick = voice.toggle,
+                        isListening = voice.isListening,
+                        voiceRecordingHint = voice.recordingHint,
+                        onStopListening = voice.stop,
+                        onCancelListening = voice.cancel,
+                        isGenerating = isQuerying,
+                        onStopGenerating = { controller.stopAnswer() },
+                        placeholder = scopeHint,
+                        modifier = Modifier.imePadding()
+                    )
+                }
             }
         },
         modifier = modifier

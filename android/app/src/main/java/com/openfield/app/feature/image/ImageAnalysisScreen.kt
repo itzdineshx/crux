@@ -35,10 +35,11 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.RotateRight
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
@@ -263,6 +264,9 @@ fun ImageAnalysisScreen(
                 onPick = pickImage,
                 onTakePhoto = takePhoto,
                 onRotate = { controller.rotateImage90(context) },
+                onCrop = { left, top, right, bottom ->
+                    controller.cropImage(context, left, top, right, bottom)
+                },
                 onRemove = {
                     controller.reset()
                     question = ""
@@ -621,8 +625,10 @@ private fun ImagePreview(
     onPick: () -> Unit,
     onTakePhoto: () -> Unit,
     onRotate: () -> Unit,
+    onCrop: (Float, Float, Float, Float) -> Unit,
     onRemove: () -> Unit
 ) {
+    var showCropDialog by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -725,13 +731,51 @@ private fun ImagePreview(
                         .padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OverlayButton(Icons.Default.RotateRight, "Rotate 90 degrees", onRotate)
+                    OverlayButton(Icons.Default.Crop, "Crop image", { showCropDialog = true })
+                    OverlayButton(Icons.AutoMirrored.Filled.RotateRight, "Rotate 90 degrees", onRotate)
                     OverlayButton(Icons.Default.PhotoCamera, "Take photo", onTakePhoto)
                     OverlayButton(Icons.Default.SwapHoriz, "Choose photo", onPick)
                     OverlayButton(Icons.Default.Close, "Remove photo", onRemove)
                 }
             }
         }
+    }
+    if (showCropDialog) {
+        var leftFrac by remember { mutableStateOf(0.05f) }
+        var topFrac by remember { mutableStateOf(0.05f) }
+        var rightFrac by remember { mutableStateOf(0.95f) }
+        var bottomFrac by remember { mutableStateOf(0.95f) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCropDialog = false },
+            title = { Text("Crop Image") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { leftFrac = 0.125f; topFrac = 0.125f; rightFrac = 0.875f; bottomFrac = 0.875f }) {
+                            Text("Center 75%", fontSize = 11.sp)
+                        }
+                        OutlinedButton(onClick = { leftFrac = 0.2f; topFrac = 0.2f; rightFrac = 0.8f; bottomFrac = 0.8f }) {
+                            Text("Center 60%", fontSize = 11.sp)
+                        }
+                    }
+                    Text("Left: ${(leftFrac * 100).toInt()}% · Right: ${(rightFrac * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                    androidx.compose.material3.Slider(value = leftFrac, onValueChange = { leftFrac = it.coerceAtMost(rightFrac - 0.15f) }, valueRange = 0f..0.8f)
+                    androidx.compose.material3.Slider(value = rightFrac, onValueChange = { rightFrac = it.coerceAtLeast(leftFrac + 0.15f) }, valueRange = 0.2f..1f)
+                    Text("Top: ${(topFrac * 100).toInt()}% · Bottom: ${(bottomFrac * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                    androidx.compose.material3.Slider(value = topFrac, onValueChange = { topFrac = it.coerceAtMost(bottomFrac - 0.15f) }, valueRange = 0f..0.8f)
+                    androidx.compose.material3.Slider(value = bottomFrac, onValueChange = { bottomFrac = it.coerceAtLeast(topFrac + 0.15f) }, valueRange = 0.2f..1f)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showCropDialog = false
+                    onCrop(leftFrac, topFrac, rightFrac, bottomFrac)
+                }) { Text("Apply Crop") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showCropDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 

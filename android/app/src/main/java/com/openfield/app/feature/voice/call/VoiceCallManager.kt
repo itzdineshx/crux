@@ -417,7 +417,19 @@ class VoiceCallManager(
     fun setSpeakerphone(on: Boolean) {
         _isSpeakerphoneOn.value = on
         try {
-            audioManager?.isSpeakerphoneOn = on
+            val am = audioManager ?: return
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                if (on) {
+                    val speaker = am.availableCommunicationDevices
+                        .firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                    if (speaker != null) am.setCommunicationDevice(speaker)
+                } else {
+                    am.clearCommunicationDevice()
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                am.isSpeakerphoneOn = on
+            }
         } catch (ignored: Exception) {}
     }
 

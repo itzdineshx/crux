@@ -68,8 +68,10 @@ import com.openfield.app.core.components.ActiveContextBanner
 import com.openfield.app.core.components.ChatBottomComposer
 import com.openfield.app.core.components.ChatMessageBubble
 import com.openfield.app.core.components.ConfirmationDialog
+import com.openfield.app.core.components.ContextBudgetBar
 import com.openfield.app.core.components.OpenFieldLogo
 import com.openfield.app.core.components.ScreenTopBar
+import com.openfield.app.core.components.TokenBudgetEstimator
 import com.openfield.app.core.components.UnifiedOmnibar
 import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBackground
@@ -83,6 +85,7 @@ import com.openfield.app.core.theme.OpenFieldSecondaryBackground
 import com.openfield.app.core.theme.OpenFieldSecondaryText
 import com.openfield.app.data.repository.OpenFieldRepository
 import com.openfield.app.feature.ai.context.SharedContextHandoff
+import com.openfield.app.feature.ai.model.ModelInstallationState
 import com.openfield.app.feature.voice.SpeechSynthesisManager
 import com.openfield.app.feature.voice.rememberVoiceInput
 import kotlinx.coroutines.launch
@@ -325,6 +328,15 @@ fun ChatScreen(
                         )
                     }
                 }
+                val maxTokens = (modelState as? ModelInstallationState.Installed)?.activeModel?.contextLength
+                    ?: TokenBudgetEstimator.DEFAULT_MAX_TOKENS
+                val usedTokens = remember(messages, inputMessage) {
+                    TokenBudgetEstimator.estimateConversationTokens(
+                        messages = messages.map { it.text },
+                        draft = inputMessage
+                    )
+                }
+                ContextBudgetBar(usedTokens = usedTokens, maxTokens = maxTokens)
                 UnifiedOmnibar(
                     value = inputMessage,
                     onValueChange = { inputMessage = it },

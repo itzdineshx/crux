@@ -78,8 +78,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openfield.app.core.components.ChatMessageBubble
 import com.openfield.app.core.components.ConfirmationDialog
+import com.openfield.app.core.components.ContextBudgetBar
 import com.openfield.app.core.components.CruxLogo
 import com.openfield.app.core.components.OpenFieldLogo
+import com.openfield.app.core.components.TokenBudgetEstimator
 import com.openfield.app.core.components.UnifiedOmnibar
 import com.openfield.app.core.theme.OpenFieldBackground
 import com.openfield.app.core.theme.OpenFieldCardBackground
@@ -146,6 +148,7 @@ fun HomeScreen(
     var showMenu by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showModelDialog by remember { mutableStateOf(false) }
+    var showRecentTimeline by remember { mutableStateOf(false) }
 
     val voice = rememberVoiceInput { recognized ->
         inputMessage = if (inputMessage.isBlank()) recognized else "$inputMessage $recognized"
@@ -397,6 +400,13 @@ fun HomeScreen(
                                 enabled = messages.any { it.isUser } && !isGenerating
                             )
                             DropdownMenuItem(
+                                text = { Text("Recent Activity", color = OpenFieldNavyText) },
+                                onClick = {
+                                    showMenu = false
+                                    showRecentTimeline = true
+                                }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("Share as Markdown", color = if (messages.isNotEmpty()) OpenFieldNavyText else OpenFieldMutedText) },
                                 onClick = {
                                     showMenu = false
@@ -439,24 +449,35 @@ fun HomeScreen(
             }
         },
         bottomBar = {
-            UnifiedOmnibar(
-                value = inputMessage,
-                onValueChange = { inputMessage = it },
-                onSend = { prompt, imageUri, scopeId, scopeTitle, mode ->
-                    send(prompt, imageUri, scopeId, scopeTitle, mode)
-                },
-                onVoiceClick = voice.toggle,
-                isListening = voice.isListening,
-                voiceRecordingHint = voice.recordingHint,
-                onStopListening = voice.stop,
-                onCancelListening = voice.cancel,
-                isGenerating = isGenerating,
-                onStopGenerating = { repository.chatController.stopGeneration() },
-                placeholder = if (messages.isEmpty()) "Ask anything, attach image or pack…" else "Ask a follow-up…",
-                initialMode = conversationMode,
-                onNavigateToStudio = onNavigateToCreateWrite,
-                modifier = Modifier.imePadding()
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val maxTokens = (modelState as? ModelInstallationState.Installed)?.activeModel?.contextLength
+                    ?: TokenBudgetEstimator.DEFAULT_MAX_TOKENS
+                val usedTokens = remember(messages, inputMessage) {
+                    TokenBudgetEstimator.estimateConversationTokens(
+                        messages = messages.map { it.text },
+                        draft = inputMessage
+                    )
+                }
+                ContextBudgetBar(usedTokens = usedTokens, maxTokens = maxTokens)
+                UnifiedOmnibar(
+                    value = inputMessage,
+                    onValueChange = { inputMessage = it },
+                    onSend = { prompt, imageUri, scopeId, scopeTitle, mode ->
+                        send(prompt, imageUri, scopeId, scopeTitle, mode)
+                    },
+                    onVoiceClick = voice.toggle,
+                    isListening = voice.isListening,
+                    voiceRecordingHint = voice.recordingHint,
+                    onStopListening = voice.stop,
+                    onCancelListening = voice.cancel,
+                    isGenerating = isGenerating,
+                    onStopGenerating = { repository.chatController.stopGeneration() },
+                    placeholder = if (messages.isEmpty()) "Ask anything, attach image or pack…" else "Ask a follow-up…",
+                    initialMode = conversationMode,
+                    onNavigateToStudio = onNavigateToCreateWrite,
+                    modifier = Modifier.imePadding()
+                )
+            }
         },
         modifier = modifier
             .fillMaxSize()
@@ -650,6 +671,22 @@ fun HomeScreen(
         ModelManagementDialog(
             modelRepository = repository.modelRepository,
             onDismissRequest = { showModelDialog = false }
+        )
+    }
+    if (showRecentTimeline) {
+        com.openfield.app.feature.history.UnifiedActivitySheet(
+            repository = repository,
+            onDismiss = { showRecentTimeline = false },
+            onOpenChat = { id ->
+                activeSessionId = id
+                onNavigateToChat(id)
+            },
+            onOpenImage = onNavigateToImageAnalysis,
+            onOpenDocument = onNavigateToDocumentQA,
+            onOpenLearn = onNavigateToLearnExplain,
+            onOpenProblem = onNavigateToProblemSolver,
+            onOpenWrite = onNavigateToCreateWrite,
+            onOpenTools = onNavigateToTasks
         )
     }
 }

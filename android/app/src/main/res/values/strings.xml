@@ -9,5 +9,10 @@
     <string name="shortcut_document_desc">Ask questions grounded in personal documents</string>
     <string name="shortcut_problem">Solve a Problem</string>
     <string name="shortcut_problem_desc">Guided diagnostic troubleshooting workflow</string>
+    <string name="biometric_lock_title">Unlock CRUX</string>
+    <string name="biometric_lock_subtitle">Authenticate with biometrics or device PIN to access your local chats and documents.</string>
+    <string name="biometric_unlock_button">Unlock</string>
+    <string name="reload_model">Reload Model</string>
+    <string name="recent_activity">Recent Activity</string>
 </resources>
 

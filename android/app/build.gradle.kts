@@ -119,6 +119,9 @@ dependencies {
     // Background WorkManager for durable downloads
     implementation(libs.androidx.work.runtime.ktx)
 
+    // Optional Biometric App Lock (Apache-2.0 AndroidX)
+    implementation(libs.androidx.biometric)
+
     // LiteRT-LM Local AI Engine (exclude experimental 2.4.0 transitive artifacts from Google internal pom)
     implementation(libs.litertlm.android) {
         exclude(group = "org.jetbrains.kotlin")

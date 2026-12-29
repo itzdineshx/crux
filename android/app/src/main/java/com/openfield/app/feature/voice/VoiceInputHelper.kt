@@ -151,7 +151,7 @@ fun rememberVoiceInput(onText: (String) -> Unit): VoiceInputHandle {
             },
             text = {
                 Text(
-                    text = "OpenField needs microphone access to turn speech into text. Recognition runs on your phone by default.",
+                    text = "CRUX needs microphone access to turn speech into text. Recognition runs on your phone by default.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = OpenFieldSecondaryText
                 )

@@ -269,7 +269,7 @@ fun CreateWriteScreen(
             SectionTitle("Tone")
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 WritingTone.entries.forEach { t ->
                     ChoicePill(label = t.displayName, selected = tone == t, onClick = { controller.setTone(t) }, enabled = !isGenerating)

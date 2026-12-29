@@ -218,7 +218,7 @@ fun ProblemSolverScreen(
     Scaffold(
         topBar = {
             ScreenTopBar(
-                title = "Solve a Problem",
+                title = "Troubleshoot",
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 actions = {

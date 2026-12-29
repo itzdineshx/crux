@@ -209,6 +209,9 @@ class WritingController(
     }
 
     fun undoLastChange() {
+        generationRun++
+        activeJob?.cancel()
+        _isGenerating.value = false
         val previous = undoStack.removeLastOrNull() ?: return
         _documentContent.value = previous
         _previousContent.value = undoStack.lastOrNull()

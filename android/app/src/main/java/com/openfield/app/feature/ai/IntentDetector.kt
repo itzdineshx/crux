@@ -20,16 +20,23 @@ object IntentDetector {
         }
     }
 
-    private fun matchesLearn(p: String) =
-        p.startsWith("explain ") ||
-        p.startsWith("what is ") || p.startsWith("what are ") ||
-        p.startsWith("how does ") || p.startsWith("how do ") ||
-        p.startsWith("teach me ") || p.startsWith("learn about ") ||
-        p.startsWith("help me understand ") || p.startsWith("tell me about ") ||
-        p.startsWith("why does ") || p.startsWith("why do ") ||
-        p.startsWith("describe how ") || p.startsWith("what causes ") ||
-        p.contains("how does it work") || p.contains("how it works") ||
-        (p.contains("explain") && p.length < 80)
+    private fun matchesLearn(p: String): Boolean {
+        // Do not hijack simple arithmetic or short factual lookups into Learn mode
+        if (p.matches(Regex("^what is \\d+[\\s+\\-*/^x×÷a-z]*\\d+\\??$")) ||
+            p.contains(" plus ") || p.contains(" minus ") || p.contains(" divided by ") || p.contains(" times ")
+        ) {
+            return false
+        }
+        return p.startsWith("explain ") ||
+            p.startsWith("what is ") || p.startsWith("what are ") ||
+            p.startsWith("how does ") || p.startsWith("how do ") ||
+            p.startsWith("teach me ") || p.startsWith("learn about ") ||
+            p.startsWith("help me understand ") || p.startsWith("tell me about ") ||
+            p.startsWith("why does ") || p.startsWith("why do ") ||
+            p.startsWith("describe how ") || p.startsWith("what causes ") ||
+            p.contains("how does it work") || p.contains("how it works") ||
+            (p.contains("explain") && p.length < 80)
+    }
 
     private fun matchesSolve(p: String) =
         p.contains(" not working") || p.contains("doesn't work") || p.contains("does not work") ||

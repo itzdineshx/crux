@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Psychology
@@ -421,7 +425,33 @@ fun SettingsScreen(
                             }
                         },
                         confirmButton = {
-                            TextButton(onClick = { showBackendPicker = false }) { Text("Close") }
+                            if (isModelReady) {
+                                TextButton(onClick = {
+                                    showBackendPicker = false
+                                    val file = repository.modelRepository.getActiveModelFile()
+                                    if (file != null) {
+                                        val backend = if (selectedBackend == "GPU") {
+                                            com.openfield.app.feature.ai.engine.AiBackend.GPU
+                                        } else {
+                                            com.openfield.app.feature.ai.engine.AiBackend.CPU
+                                        }
+                                        scope.launch {
+                                            Toast.makeText(context, "Reloading model…", Toast.LENGTH_SHORT).show()
+                                            repository.aiEngine.unload()
+                                            val res = repository.aiEngine.initialize(file, backend)
+                                            val msg = if (res.isSuccess) "Model reloaded on ${if (selectedBackend == "GPU") "GPU" else "CPU"}" else "Reload failed: ${res.exceptionOrNull()?.message}"
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }) { Text("Reload Model", color = OpenFieldPrimaryBlue) }
+                            } else {
+                                TextButton(onClick = { showBackendPicker = false }) { Text("Close") }
+                            }
+                        },
+                        dismissButton = {
+                            if (isModelReady) {
+                                TextButton(onClick = { showBackendPicker = false }) { Text("Close") }
+                            }
                         }
                     )
                 }
@@ -471,7 +501,33 @@ fun SettingsScreen(
                             }
                         },
                         confirmButton = {
-                            TextButton(onClick = { showThreadsPicker = false }) { Text("Close") }
+                            if (isModelReady) {
+                                TextButton(onClick = {
+                                    showThreadsPicker = false
+                                    val file = repository.modelRepository.getActiveModelFile()
+                                    if (file != null) {
+                                        val backend = if (selectedBackend == "GPU") {
+                                            com.openfield.app.feature.ai.engine.AiBackend.GPU
+                                        } else {
+                                            com.openfield.app.feature.ai.engine.AiBackend.CPU
+                                        }
+                                        scope.launch {
+                                            Toast.makeText(context, "Reloading model (${selectedThreads}T)…", Toast.LENGTH_SHORT).show()
+                                            repository.aiEngine.unload()
+                                            val res = repository.aiEngine.initialize(file, backend)
+                                            val msg = if (res.isSuccess) "Model reloaded (${selectedThreads}T)" else "Reload failed: ${res.exceptionOrNull()?.message}"
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }) { Text("Reload Model", color = OpenFieldPrimaryBlue) }
+                            } else {
+                                TextButton(onClick = { showThreadsPicker = false }) { Text("Close") }
+                            }
+                        },
+                        dismissButton = {
+                            if (isModelReady) {
+                                TextButton(onClick = { showThreadsPicker = false }) { Text("Close") }
+                            }
                         }
                     )
                 }
@@ -1072,7 +1128,12 @@ fun SettingsScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(5.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             val modelLabel = if (isModelReady) "Model ${storageBreakdown.formattedModelSize}" else "Model: Not installed"
                             val packsLabel = "Packs & Docs (${storageBreakdown.formattedPacksDocsSize})"
                             val cacheLabel = "Cache (${storageBreakdown.formattedCacheSize})"
@@ -1084,7 +1145,7 @@ fun SettingsScreen(
                             ).forEach { (clr, lbl) ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Box(modifier = Modifier.size(5.dp).clip(CircleShape).background(clr))
-                                    Text(lbl, style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 10.sp))
+                                    Text(lbl, maxLines = 1, style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 10.sp))
                                 }
                             }
                         }
@@ -1106,6 +1167,37 @@ fun SettingsScreen(
             SettingsSectionHeader("INFO & PRIVACY")
             SettingsCard {
                 SettingsActionRow(icon = Icons.Default.Info, title = "About CRUX", subtitle = "v${BuildConfig.VERSION_NAME} · Apache 2.0", onClick = onNavigateToAbout)
+                SettingsDivider()
+                val lockPrefs = remember { context.getSharedPreferences("openfield_prefs", Context.MODE_PRIVATE) }
+                var biometricLockEnabled by remember {
+                    mutableStateOf(lockPrefs.getBoolean("biometric_lock_enabled", false))
+                }
+                SettingsToggleRow(
+                    icon = Icons.Default.Lock,
+                    title = "Biometric App Lock",
+                    subtitle = "Require fingerprint, face, or device PIN on launch",
+                    checked = biometricLockEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                            val canAuth = BiometricManager.from(context).canAuthenticate(authenticators)
+                            if (canAuth == BiometricManager.BIOMETRIC_SUCCESS) {
+                                biometricLockEnabled = true
+                                lockPrefs.edit().putBoolean("biometric_lock_enabled", true).apply()
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "Set up a device screen lock or biometric first.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } else {
+                            biometricLockEnabled = false
+                            lockPrefs.edit().putBoolean("biometric_lock_enabled", false).apply()
+                        }
+                    }
+                )
                 SettingsDivider()
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp),
@@ -1151,7 +1243,7 @@ fun SettingsScreen(
                             Text(if (metrics.coldInitTimeMs > 0) "${metrics.coldInitTimeMs} ms" else "—", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, color = OpenFieldNavyText))
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("RAM", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 9.5.sp))
+                            Text("Heap", style = MaterialTheme.typography.labelSmall.copy(color = OpenFieldSecondaryText, fontSize = 9.5.sp))
                             Text("${metrics.currentMemoryUsedMb} MB", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, color = OpenFieldNavyText))
                         }
                     }

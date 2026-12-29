@@ -399,6 +399,51 @@ class ImageAnalysisController(
         }
     }
 
+    /**
+     * Crops the prepared local image using normalized bounds in [0f..1f] and preserves
+     * the cropped preview URI for subsequent analysis.
+     */
+    fun cropImage(
+        context: Context,
+        leftFrac: Float,
+        topFrac: Float,
+        rightFrac: Float,
+        bottomFrac: Float
+    ) {
+        if (_isAnalyzing.value || _isAnswering.value) return
+        val appContext = context.applicationContext
+        val l = leftFrac.coerceIn(0f, 0.9f)
+        val t = topFrac.coerceIn(0f, 0.9f)
+        val r = rightFrac.coerceIn(l + 0.1f, 1f)
+        val b = bottomFrac.coerceIn(t + 0.1f, 1f)
+        prepJob?.cancel()
+        prepJob = scope.launch(Dispatchers.IO) {
+            try {
+                val srcPath = localImagePath ?: return@launch
+                val srcFile = File(srcPath)
+                if (!srcFile.exists()) return@launch
+                val bitmap = BitmapFactory.decodeFile(srcFile.absolutePath) ?: return@launch
+                val x = (bitmap.width * l).toInt().coerceIn(0, bitmap.width - 1)
+                val y = (bitmap.height * t).toInt().coerceIn(0, bitmap.height - 1)
+                val w = (bitmap.width * (r - l)).toInt().coerceIn(1, bitmap.width - x)
+                val h = (bitmap.height * (b - t)).toInt().coerceIn(1, bitmap.height - y)
+                val cropped = Bitmap.createBitmap(bitmap, x, y, w, h)
+                if (cropped != bitmap) bitmap.recycle()
+                val outFile = File(appContext.cacheDir, "vision_crop_${System.currentTimeMillis()}.jpg")
+                FileOutputStream(outFile).use { out ->
+                    cropped.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                }
+                cropped.recycle()
+                localImagePath = outFile.absolutePath
+                _selectedImageUri.value = Uri.fromFile(outFile)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _errorMessage.value = "Couldn't crop image: ${e.message}"
+            }
+        }
+    }
+
     fun reset() {
         stopAnalysis()
         analysisRun++
