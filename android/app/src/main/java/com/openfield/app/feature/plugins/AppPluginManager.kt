@@ -169,16 +169,15 @@ class AppPluginManager(private val context: Context) {
         val pm = context.packageManager
         return packageNames.any { pkg ->
             try {
-                pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(pkg, 0)
+                }
                 true
             } catch (_: Throwable) {
-                @Suppress("DEPRECATION")
-                try {
-                    pm.getPackageInfo(pkg, 0)
-                    true
-                } catch (_: Throwable) {
-                    false
-                }
+                false
             }
         }
     }
