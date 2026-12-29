@@ -80,6 +80,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openfield.app.feature.voice.VoiceLanguageManager
 import com.openfield.app.feature.voice.VoiceLanguageStatus
 import com.openfield.app.feature.voice.VoiceNetworkState
@@ -810,6 +813,18 @@ fun SettingsScreen(
                 SettingsDivider()
 
                 val voiceLanguageManager = repository.voiceLanguageManager
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner, voiceLanguageManager) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            voiceLanguageManager.refreshAllLanguageStatuses()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                    }
+                }
                 val selectedVoiceLang by voiceLanguageManager.selectedLanguage.collectAsState()
                 val selectedVoiceTags by voiceLanguageManager.selectedLanguageTags.collectAsState()
                 val onlineSpeechOptIn by voiceLanguageManager.allowOnlineFallback.collectAsState()
@@ -832,8 +847,16 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "When Offline Mode is off, allow Android's speech provider to process microphone audio online if on-device recognition is unavailable.",
-                            style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp, lineHeight = 15.sp)
+                            text = if (settings.offlineMode) {
+                                "Offline Mode is ON — turn it off above to allow online voice recognition for languages without offline packs (e.g., Tamil)."
+                            } else {
+                                "Allow Android's speech provider to process microphone audio online when an offline pack is unavailable."
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = if (settings.offlineMode) Color(0xFFB45309) else OpenFieldSecondaryText,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp
+                            )
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -878,7 +901,14 @@ fun SettingsScreen(
                                     }
                                 } else {
                                     if (!voiceLanguageManager.toggleLanguageSelection(lang.tag)) {
-                                        Toast.makeText(context, "Download pack first or enable Online Fallback", Toast.LENGTH_SHORT).show()
+                                        val msg = when {
+                                            status is VoiceLanguageStatus.Unsupported && settings.offlineMode ->
+                                                "No offline pack for ${lang.displayName}. Turn off Offline Mode & enable Online Fallback to use it."
+                                            status is VoiceLanguageStatus.Unsupported ->
+                                                "No offline pack for ${lang.displayName}. Enable Online Fallback above to use it."
+                                            else -> "Download pack first or enable Online Fallback"
+                                        }
+                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                     }
                                 }
                             }
@@ -889,9 +919,15 @@ fun SettingsScreen(
                             checked = isChecked,
                             onCheckedChange = {
                                 if (!voiceLanguageManager.toggleLanguageSelection(lang.tag)) {
-                                    val msg = if (isChecked) "Keep at least one voice language selected"
-                                    else "Download pack first or enable Online Fallback"
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    val msg = when {
+                                        isChecked -> "Keep at least one voice language selected"
+                                        status is VoiceLanguageStatus.Unsupported && settings.offlineMode ->
+                                            "No offline pack for ${lang.displayName}. Turn off Offline Mode & enable Online Fallback to use it."
+                                        status is VoiceLanguageStatus.Unsupported ->
+                                            "No offline pack for ${lang.displayName}. Enable Online Fallback above to use it."
+                                        else -> "Download pack first or enable Online Fallback"
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                 }
                             },
                             enabled = isUsable || isChecked,
@@ -963,8 +999,11 @@ fun SettingsScreen(
                                     )
                                 }
                                 is VoiceLanguageStatus.Unsupported -> {
-                                    val msg = if (allowOnlineFallback) "Online ready (no offline pack from Google)"
-                                    else "Offline pack unavailable from Google on this device"
+                                    val msg = when {
+                                        allowOnlineFallback -> "Online ready · Google has no offline pack for this language"
+                                        settings.offlineMode -> "No Google offline pack · Turn off Offline Mode & enable Online Fallback"
+                                        else -> "No Google offline pack · Enable Online Fallback above to use"
+                                    }
                                     Text(
                                         text = msg,
                                         style = MaterialTheme.typography.bodySmall.copy(color = OpenFieldSecondaryText, fontSize = 11.sp)
@@ -1015,7 +1054,7 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            is VoiceLanguageStatus.NotInstalled, is VoiceLanguageStatus.Unknown -> {
+                            is VoiceLanguageStatus.NotInstalled -> {
                                 TextButton(
                                     onClick = {
                                         val net = voiceLanguageManager.getNetworkState()
@@ -1032,7 +1071,27 @@ fun SettingsScreen(
                                     Text("Download", color = OpenFieldPrimaryBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
-                            is VoiceLanguageStatus.Unsupported -> {}
+                            is VoiceLanguageStatus.Unknown -> {
+                                TextButton(
+                                    onClick = { voiceLanguageManager.refreshAllLanguageStatuses() },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Check", color = OpenFieldPrimaryBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            is VoiceLanguageStatus.Unsupported -> {
+                                TextButton(
+                                    onClick = {
+                                        val opened = voiceLanguageManager.openSystemSpeechSettings()
+                                        if (!opened) {
+                                            Toast.makeText(context, "Open Android Settings > Languages > On-device speech recognition", Toast.LENGTH_LONG).show()
+                                        }
+                                    },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Google Settings", color = OpenFieldPrimaryBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
                     }
                 }

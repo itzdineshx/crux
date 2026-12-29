@@ -710,8 +710,8 @@ class VoiceLanguageManager(
             },
             onScheduled = {
                 val isUnmetered = getNetworkState() == VoiceNetworkState.UNMETERED
-                if (!isUnmetered) {
-                    // Google's speech download manager enforces Wi-Fi for scheduled packs; do not spin forever on mobile data.
+                if (!isUnmetered && !forceOnMetered) {
+                    // Google's speech download manager enforces Wi-Fi for scheduled packs unless user chose Download Now.
                     activeDownloads.remove(languageTag)
                     updateStatus(languageTag, VoiceLanguageStatus.Downloading(null, isWaitingForWifi = true))
                     stopPolling()
