@@ -54,12 +54,24 @@ class LiteRtLmEngine : LocalAiEngine {
     private var configuredBackend: AiBackend = AiBackend.CPU
     @Volatile
     private var configuredCpuThreads: Int = DEFAULT_CPU_THREADS
+    @Volatile
+    private var configuredThinkingEnabled: Boolean = false
+    private val sessionThinkingModes = HashMap<String, Boolean>()
 
     fun setRuntimePreferences(backend: AiBackend, cpuThreads: Int) {
         configuredBackend = if (backend == AiBackend.GPU) AiBackend.GPU else AiBackend.CPU
         val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, MAX_CPU_THREADS)
         configuredCpuThreads = cpuThreads.coerceIn(1, maxThreads)
     }
+
+    fun setThinkingEnabled(enabled: Boolean) {
+        if (configuredThinkingEnabled != enabled) {
+            configuredThinkingEnabled = enabled
+            trimMemory(clearAll = true)
+        }
+    }
+
+    fun isThinkingEnabled(): Boolean = configuredThinkingEnabled
 
     fun getRuntimePreferences(): Pair<AiBackend, Int> = configuredBackend to configuredCpuThreads
 
@@ -262,13 +274,15 @@ class LiteRtLmEngine : LocalAiEngine {
             synchronized(sessionConversations) {
                 val existing = sessionConversations[sessionId]
                 val existingConfig = sessionConfigs[sessionId]
-                if (existing != null && existing.isAlive && existingConfig == config) {
+                val existingThinking = sessionThinkingModes[sessionId]
+                if (existing != null && existing.isAlive && existingConfig == config && existingThinking == configuredThinkingEnabled) {
                     return existing
                 }
                 if (existing != null) {
                     try { existing.close() } catch (ignored: Exception) {}
                     sessionConversations.remove(sessionId)
                     sessionConfigs.remove(sessionId)
+                    sessionThinkingModes.remove(sessionId)
                 }
             }
         }
@@ -280,7 +294,19 @@ class LiteRtLmEngine : LocalAiEngine {
             seed = 0
         )
 
-        val systemInstruction = config.systemPrompt?.let {
+        val isQwen = currentCapabilities?.modelId?.startsWith("qwen", ignoreCase = true) == true
+        val thinkingDirective = when {
+            isQwen && configuredThinkingEnabled -> "/think"
+            isQwen && !configuredThinkingEnabled -> "/no_think\nAnswer directly and concisely."
+            !isQwen && configuredThinkingEnabled -> "Think step by step and show your reasoning clearly before giving the final answer."
+            else -> "Answer directly and concisely without unnecessary preamble."
+        }
+        val effectiveSystemPrompt = listOfNotNull(
+            config.systemPrompt?.takeIf { it.isNotBlank() },
+            thinkingDirective
+        ).joinToString("\n\n")
+
+        val systemInstruction = effectiveSystemPrompt.takeIf { it.isNotBlank() }?.let {
             Contents.of(it)
         }
 
@@ -296,6 +322,7 @@ class LiteRtLmEngine : LocalAiEngine {
             synchronized(sessionConversations) {
                 sessionConversations.put(sessionId, conversation)?.close()
                 sessionConfigs[sessionId] = config
+                sessionThinkingModes[sessionId] = configuredThinkingEnabled
                 if (sessionConversations.size > 2) {
                     val oldest = sessionConversations.entries.iterator()
                     val evictedEntry = oldest.next()
@@ -303,6 +330,7 @@ class LiteRtLmEngine : LocalAiEngine {
                     val evicted = evictedEntry.value
                     oldest.remove()
                     sessionConfigs.remove(evictedKey)
+                    sessionThinkingModes.remove(evictedKey)
                     try { evicted.close() } catch (ignored: Exception) {}
                 }
             }
@@ -371,6 +399,15 @@ class LiteRtLmEngine : LocalAiEngine {
         }
     }.flowOn(Dispatchers.Default)
 
+    private fun applyModelPromptDirective(prompt: String): String {
+        val isQwen = currentCapabilities?.modelId?.startsWith("qwen", ignoreCase = true) == true
+        return if (isQwen) {
+            if (configuredThinkingEnabled) "$prompt\n/think" else "$prompt\n/no_think"
+        } else {
+            prompt
+        }
+    }
+
     override fun generateStream(
         prompt: String,
         config: AiGenerationConfig
@@ -379,7 +416,7 @@ class LiteRtLmEngine : LocalAiEngine {
         promptLabel = prompt,
         config = config,
         closeOnFinish = true,
-        messageBuilder = { Message.user(Contents.of(prompt)) }
+        messageBuilder = { Message.user(Contents.of(applyModelPromptDirective(prompt))) }
     )
 
     override fun generateConversationStream(
@@ -391,7 +428,7 @@ class LiteRtLmEngine : LocalAiEngine {
         promptLabel = prompt,
         config = config,
         closeOnFinish = false,
-        messageBuilder = { Message.user(Contents.of(prompt)) }
+        messageBuilder = { Message.user(Contents.of(applyModelPromptDirective(prompt))) }
     )
 
     override fun generateWithImageStream(
@@ -439,6 +476,7 @@ class LiteRtLmEngine : LocalAiEngine {
             }
             sessionConversations.clear()
             sessionConfigs.clear()
+            sessionThinkingModes.clear()
         }
         activeConversation = null
 

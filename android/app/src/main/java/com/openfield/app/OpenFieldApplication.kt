@@ -43,7 +43,9 @@ class OpenFieldApplication : Application() {
             else -> AiBackend.CPU
         }
         val savedThreads = prefs.getInt("inference_cpu_threads", LiteRtLmEngine.DEFAULT_CPU_THREADS)
+        val savedThinking = prefs.getBoolean("inference_thinking_mode", false)
         aiEngine.setRuntimePreferences(savedBackend, savedThreads)
+        aiEngine.setThinkingEnabled(savedThinking)
 
         repository = OpenFieldRepository.initialize(
             context = this,

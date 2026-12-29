@@ -384,6 +384,73 @@ fun SettingsScreen(
                     value = "${selectedThreads.coerceIn(1, availableCores)}T",
                     onClick = { showThreadsPicker = true }
                 )
+                SettingsDivider()
+                var thinkingModeEnabled by remember {
+                    mutableStateOf(inferencePrefs.getBoolean("inference_thinking_mode", false))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val next = !thinkingModeEnabled
+                            thinkingModeEnabled = next
+                            inferencePrefs.edit().putBoolean("inference_thinking_mode", next).apply()
+                            (repository.aiEngine as? com.openfield.app.feature.ai.engine.LiteRtLmEngine)
+                                ?.setThinkingEnabled(next)
+                            Toast.makeText(
+                                context,
+                                if (next) "Thinking mode ON (Gemma & Qwen3)" else "Thinking mode OFF — fast direct answers",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Psychology,
+                        contentDescription = null,
+                        tint = OpenFieldPrimaryBlue,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Thinking Mode (Gemma & Qwen3)",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = OpenFieldNavyText
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Off = fast direct answers (/no_think); On = step-by-step reasoning (slower)",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = OpenFieldSecondaryText,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp
+                            )
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = thinkingModeEnabled,
+                        onCheckedChange = { next ->
+                            thinkingModeEnabled = next
+                            inferencePrefs.edit().putBoolean("inference_thinking_mode", next).apply()
+                            (repository.aiEngine as? com.openfield.app.feature.ai.engine.LiteRtLmEngine)
+                                ?.setThinkingEnabled(next)
+                            Toast.makeText(
+                                context,
+                                if (next) "Thinking mode ON (Gemma & Qwen3)" else "Thinking mode OFF — fast direct answers",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = OpenFieldPrimaryBlue
+                        )
+                    )
+                }
 
                 if (showBackendPicker) {
                     AlertDialog(
